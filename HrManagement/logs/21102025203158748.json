@@ -1,0 +1,7 @@
+{
+  "Timestamp": "2025-10-21 20:31:58 748",
+  "Message": "Execution Timeout Expired.  The timeout period elapsed prior to completion of the operation or the server is not responding.",
+  "StackTrace": "   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()\r\n   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)\r\n--- End of stack trace from previous location ---\r\n   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)\r\n   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)\r\n--- End of stack trace from previous location ---\r\n   at Dapper.SqlMapper.QueryAsync[T](IDbConnection cnn, Type effectiveType, CommandDefinition command) in /_/Dapper/SqlMapper.Async.cs:line 434\r\n   at HrManagement.WebApi.UserChatAPIController.GetChatList() in D:\\Projects\\Dotnet Project\\Revital 19-08-2025\\Revital\\revital\\HrManagement\\WebApi\\UserChatAPIController.cs:line 55",
+  "Source": "Core Microsoft SqlClient Data Provider",
+  "InnerException": "The wait operation timed out."
+}

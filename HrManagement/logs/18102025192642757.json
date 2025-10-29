@@ -1,0 +1,7 @@
+{
+  "Timestamp": "2025-10-18 19:26:42 757",
+  "Message": "'Newtonsoft.Json.Linq.JArray' does not contain a definition for 'ranges'",
+  "StackTrace": "   at CallSite.Target(Closure, CallSite, Object)\r\n   at System.Dynamic.UpdateDelegates.UpdateAndExecute1[T0,TRet](CallSite site, T0 arg0)\r\n   at CallSite.Target(Closure, CallSite, Object)\r\n   at HrManagement.WebApi.ScheduleManagementAPIController.SendScheduleEmail(EmployeeSchedule schedule, String action)",
+  "Source": "Anonymously Hosted DynamicMethods Assembly",
+  "InnerException": null
+}

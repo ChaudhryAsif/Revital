@@ -1,0 +1,7 @@
+{
+  "Timestamp": "2025-10-18 15:32:39 136",
+  "Message": "'Newtonsoft.Json.Linq.JArray' does not contain a definition for 'ranges'",
+  "StackTrace": "   at CallSite.Target(Closure, CallSite, Object)\r\n   at HrManagement.WebApi.ScheduleManagementAPIController.SendScheduleEmail(EmployeeSchedule schedule, String action) in D:\\Projects\\Dotnet Project\\Revital 19-08-2025\\Revital\\revital\\HrManagement\\WebApi\\ScheduleManagementAPIController.cs:line 263",
+  "Source": "Anonymously Hosted DynamicMethods Assembly",
+  "InnerException": null
+}

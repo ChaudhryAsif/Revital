@@ -1,0 +1,12 @@
+{
+  "Timestamp": "2025-10-22 00:07:23 174",
+  "Message": "The process cannot access the file \u0027D:\\Projects\\Dotnet Project\\Revital 19-08-2025\\Revital\\revital\\HrManagement\\wwwroot\\scripts\\Community\\chat\\index.js\u0027 because it is being used by another process.",
+  "StackTrace": "   at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)\r\n   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable\u00601 unixCreateMode)\r\n   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable\u00601 unixCreateMode)\r\n   at Microsoft.AspNetCore.Http.SendFileFallback.SendFileAsync(Stream destination, String filePath, Int64 offset, Nullable\u00601 count, CancellationToken cancellationToken)\r\n   at Microsoft.AspNetCore.Http.SendFileResponseExtensions.SendFileAsyncCore(HttpResponse response, String fileName, Int64 offset, Nullable\u00601 count, CancellationToken cancellationToken)\r\n   at Microsoft.AspNetCore.Http.SendFileResponseExtensions.SendFileAsyncCore(HttpResponse response, IFileInfo file, Int64 offset, Nullable\u00601 count, CancellationToken cancellationToken)\r\n   at Microsoft.AspNetCore.StaticFiles.StaticFileContext.SendAsync()\r\n   at Microsoft.AspNetCore.StaticFiles.StaticFileContext.ServeStaticFile(HttpContext context, RequestDelegate next)\r\n   at HrManagement.Middleware.GlobalExceptionMiddleware.Invoke(HttpContext context)",
+  "Source": "System.Private.CoreLib",
+  "InnerException": null,
+  "Path": {
+    "Value": "/scripts/community/chat/index.js",
+    "HasValue": true
+  },
+  "Method": "GET"
+}

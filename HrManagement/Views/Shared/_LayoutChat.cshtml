@@ -1,0 +1,568 @@
+﻿@using Microsoft.AspNetCore.Http
+@using Newtonsoft.Json;
+@inject IHttpContextAccessor HttpContextAccessor
+
+@{
+    Layout = "/Views/Shared/_LayoutBase.cshtml";
+    var userName = HttpContextAccessor.HttpContext?.Session?.GetString("UserName");
+    var ProfilePhoto = (HttpContextAccessor.HttpContext?.Session?.GetString("ProfilePhoto") == "" || HttpContextAccessor.HttpContext?.Session?.GetString("ProfilePhoto") == null) ? "/Images/userimage.png" : HttpContextAccessor.HttpContext?.Session?.GetString("ProfilePhoto");
+    var UserRoles = HttpContextAccessor.HttpContext?.Session?.GetString("UserRoles");
+    var UserRoleName = HttpContextAccessor.HttpContext?.Session?.GetString("UserRoleName");
+    var UserSites = HttpContextAccessor.HttpContext?.Session?.GetString("UserSites");
+    var UserId = HttpContextAccessor.HttpContext?.Session?.GetString("UserId").Trim();
+    var FirstName = HttpContextAccessor.HttpContext?.Session?.GetString("FirstName");
+    var LastName = HttpContextAccessor.HttpContext?.Session?.GetString("LastName");
+    var PhoneNumber = HttpContextAccessor.HttpContext?.Session?.GetString("PhoneNumber");
+    var EmployeeCode = HttpContextAccessor.HttpContext?.Session?.GetInt32("EmployeeCode");
+    var Department = HttpContextAccessor.HttpContext?.Session?.GetString("Department");
+    var DepartmentSubCategories = HttpContextAccessor.HttpContext?.Session?.GetString("DepartmentSubCategoryName");
+    // var Site = HttpContextAccessor.HttpContext?.Session?.GetString("Site");
+    //var RoleResources = HttpContextAccessor.HttpContext?.Session.GetString("RoleResources");
+    var RoleResources = "";
+    if (HttpContextAccessor.HttpContext?.Session?.GetString("RoleResources") != null)
+    {
+        RoleResources = (HttpContextAccessor.HttpContext?.Session?.GetString("RoleResources") as string);
+    }
+    var FullName = FirstName + " " + LastName;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>@ViewData["Title"] - My HR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="@Url.Content("/js/spin.js")"></script>
+    <script src="@Url.Content("/js/common.js")"></script>
+
+    <script src="@Url.Content("/lib/echarts/echarts.min.js")"></script>
+
+    @await RenderSectionAsync("PageCSS", required: false)
+
+    <style>
+        /* --- Include all your custom CSS from your Razor view --- */
+        :root {
+            --sidebar-width: 320px;
+            --rightpanel-width: 320px;
+        }
+
+        html,
+        body {
+            height: 100%;
+            background: #f5f7fb;
+            margin: 0;
+        }
+
+        .app-shell {
+            display: grid;
+            grid-template-columns: var(--sidebar-width) 1fr var(--rightpanel-width);
+            grid-template-rows: 56px 1fr;
+            grid-template-areas: "topbar topbar topbar" "sidebar main right";
+            height: 100vh;
+        }
+
+        .topbar {
+            grid-area: topbar;
+        }
+
+        .sidebar {
+            grid-area: sidebar;
+            background: #fff;
+            border-right: 1px solid #e9ecef;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+            .sidebar .search {
+                padding: 12px;
+                border-bottom: 1px solid #e9ecef;
+            }
+
+        .chat-list {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+        }
+
+            .chat-list > .p-2.border-bottom {
+                flex-shrink: 0;
+            }
+
+        #chatList {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .chat-item {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f3f5;
+            cursor: pointer;
+        }
+
+            .chat-item:hover {
+                background: #f8f9fa;
+            }
+
+            .chat-item.active {
+                background: #e9f2ff;
+            }
+
+        .presence-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+
+        .presence-online {
+            background: #28a745;
+        }
+
+        .presence-offline {
+            background: #adb5bd;
+        }
+
+        .main {
+            grid-area: main;
+            background: #fff;
+            border-right: 1px solid #e9ecef;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .chat-header {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .chat-history {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            background: #f8fafc;
+            padding: 16px;
+        }
+
+        .bubble {
+            max-width: 70%;
+            padding: 10px 12px;
+            border-radius: 14px;
+            margin: 4px 0;
+            position: relative;
+        }
+
+            .bubble.me {
+                background: #d1e7ff;
+                margin-left: auto;
+                border-top-right-radius: 4px;
+            }
+
+            .bubble.them {
+                background: #fff;
+                border: 1px solid #eef2f7;
+                border-top-left-radius: 4px;
+            }
+
+            .bubble .meta {
+                font-size: 12px;
+                color: #6c757d;
+                margin-top: 4px;
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                justify-content: flex-end;
+            }
+
+            .bubble.them .meta {
+                justify-content: flex-start;
+            }
+
+        .dropdown-menu {
+            z-index: 1050; /* Bootstrap default or higher if needed */
+        }
+
+        .message-media img {
+            max-width: 220px;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .message-media video {
+            max-width: 260px;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .message-media audio {
+            width: 260px;
+            display: block;
+        }
+
+        .message-doc {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            background: #f1f3f5;
+            border-radius: 8px;
+        }
+
+        .typing {
+            height: 22px;
+            padding: 0 12px;
+            color: #6c757d;
+            font-style: italic;
+            flex-shrink: 0;
+        }
+
+        .chat-input {
+            padding: 10px 12px;
+            border-top: 1px solid #e9ecef;
+            background: #fff;
+            flex-shrink: 0;
+        }
+
+        .rightpanel {
+            grid-area: right;
+            background: #fff;
+            border-left: 1px solid #e9ecef;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+            .rightpanel .head {
+                padding: 10px 12px;
+                border-bottom: 1px solid #e9ecef;
+                flex-shrink: 0;
+            }
+
+            .rightpanel .content {
+                padding: 12px;
+                overflow-y: auto;
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+
+        .media-grid img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .toolbar-btn {
+            border: none;
+            background: transparent;
+            padding: 6px 8px;
+        }
+
+        .truncate-1 {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .truncate-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        #chatList::-webkit-scrollbar,
+        .chat-history::-webkit-scrollbar,
+        .rightpanel .content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #chatList::-webkit-scrollbar-thumb,
+        .chat-history::-webkit-scrollbar-thumb,
+        .rightpanel .content::-webkit-scrollbar-thumb {
+            background-color: rgba(0, 0, 0, .2);
+            border-radius: 3px;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        .topbar img {
+            object-fit: cover;
+        }
+
+        .dropdown-menu {
+            font-size: 0.9rem;
+        }
+
+        emoji-picker {
+            z-index: 1000;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.15);
+        }
+
+        .custom-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+            .custom-dropdown .dropdown-toggle {
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                font-size: 1rem;
+                display: flex;
+                align-items: center;
+                color: #6c757d;
+                padding: 4px 6px;
+                border-radius: 4px;
+                transition: background 0.2s;
+            }
+
+                .custom-dropdown .dropdown-toggle:hover {
+                    background: rgba(0,0,0,0.05);
+                }
+
+            .custom-dropdown .dropdown-menu {
+                display: none;
+                position: absolute;
+                top: 110%;
+                right: 0;
+                min-width: 160px;
+                background: #fff;
+                border: 1px solid #ddd;
+                border-radius: 8px;
+                box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+                z-index: 1000;
+                padding: 4px 0;
+            }
+
+        /* FIX: For messages on the right (me), open dropdown to the left */
+        .bubble.me .custom-dropdown .dropdown-menu {
+            right: auto;
+            left: auto;
+            transform: translateX(-100%);
+            margin-left: -20px;
+        }
+
+        /* For messages on the left (them), keep dropdown on the right */
+        .bubble.them .custom-dropdown .dropdown-menu {
+            right: auto;
+            left: 0;
+        }
+
+            .custom-dropdown.active .dropdown-menu {
+            display: block;
+            }
+
+            .custom-dropdown .dropdown-menu li a {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 14px;
+                color: #495057;
+                text-decoration: none;
+                font-size: 0.875rem;
+                transition: background 0.15s, color 0.15s;
+            }
+
+                .custom-dropdown .dropdown-menu li a:hover {
+                    background: #f8f9fa;
+                    color: #000;
+                }
+
+            .custom-dropdown .dropdown-divider {
+                margin: 4px 0;
+                border-color: #e9ecef;
+            }
+
+    </style>
+    </head>
+
+<body>
+    <script type="text/javascript">
+        var curPage;
+        var txtWait = "Please wait..";
+        spin();
+    </script>
+    <noscript>
+        <div style="padding:100px 20px; position: fixed;text-align:center; width: 100%; height:100%; z-index:999999999999999" class="alert alert-danger">
+            <h1>
+                <i style="font-size:100px" class="fa fa-exclamation-circle fa-5x"></i>
+            </h1>
+            <h1>OOPSS...</h1>
+            @* <h3 style="text-transform:uppercase">@Resources.Strings.txtJavascriptDisabledError</h3> *@
+            <h3 style="text-transform:uppercase">Error</h3>
+        </div>
+    </noscript>
+@*     <div class="d-none" id="spin">
+    </div> *@
+    <div class="app-shell">
+        <nav class="navbar navbar-expand navbar-dark bg-dark border-bottom topbar px-3">
+            <div class="d-flex align-items-center">
+                <img src="/images/Revital-Health-mini.png" alt="Company Logo" height="36" class="me-2">
+                <span class="fw-bold fs-4 text-white d-none d-sm-inline">Revital Health</span>
+
+            </div>
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <button class="btn btn-outline-light btn-sm d-lg-none" id="toggleSidebar">
+                    <i class="bi bi-list"></i>
+                </button>
+                <button class="btn btn-outline-light btn-sm d-xl-none" id="toggleRight">
+                    <i class="bi bi-layout-sidebar-inset-reverse"></i>
+                </button>
+                <div class="dropdown">
+                    <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle text-white" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
+                        <img src="/profile-photos/img_1740304073560.png" alt="User" class="rounded-circle me-2" width="36" height="36">
+                        <span class="fw-semibold text-white d-none d-md-inline">@FullName</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userMenu">
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="/Home/Logout"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+          @RenderBody()
+    </div>
+
+      
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Other core libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/emoji-picker-element@@^1/index.js" type="module"></script>
+
+    <script src="~/lib/moment.js/moment.min.js"></script>
+    <script src="~/assets/plugins/global/plugins.bundle.js"></script>
+    <script src="~/assets/js/scripts.bundle.js"></script>
+    <script src="~/src/js/components/blockui.js"></script>
+    <script src="~/src/js/components/menu.js"></script>
+    <script src="~/scripts/common-theme.js"></script>
+    <script src="~/assets/js/widgets.bundle.js"></script>
+    <script src="~/assets/js/custom/widgets.js"></script>
+    <script src="~/assets/plugins/custom/datatables/datatables.bundle.js"></script>
+    <script src="~/scripts/ellipsis.min.js"></script>
+    <script src="~/scripts/multiselect/multiple-select.min.js"></script>
+    <script src="~/js/bread-crumbs.js"></script>
+    <script src="@Url.Content("/js/util.js")"></script>
+    <script src="@Url.Content("/dist/js/prism.js")"></script>
+    <script src="@Url.Content("/js/common-ajax.js")" asp-append-version="true"></script>
+    <script src="@Url.Content("/scripts/image-compression.js")"></script>
+
+    <script src="@Url.Content("/scripts/sitelayout.js")" asp-append-version="true"></script>
+
+
+    <script>
+        // var globalRoles = @Html.Raw(UserRoles);
+        var UserId = "@UserId";
+        var FullName = "@FullName";
+        var Phone = "@PhoneNumber";
+        var EmployeeCode = "@EmployeeCode";
+        var UserRoleName = "@UserRoleName";
+        // var Department = "Department";
+        var UserSites = JSON.parse( @(Html.Raw(JsonConvert.SerializeObject(UserSites))));
+        var UserDepartments = JSON.parse( @(Html.Raw(JsonConvert.SerializeObject(Department))));
+        var UserDepartmentSubCategories = JSON.parse( @(Html.Raw(JsonConvert.SerializeObject(DepartmentSubCategories))));
+        var _RoleResources = @(Html.Raw(JsonConvert.SerializeObject(RoleResources)))
+        var UserControls = JSON.parse(_RoleResources);
+        console.log(UserControls);
+        localStorage.setItem("UserId", UserId);
+        localStorage.setItem("FullName", FullName);
+
+    </script>
+
+    <script>
+        var sitePath = getVirtualDirectory();
+        function showSpinner() {
+            spin();
+        }
+        function hideSpinner() {
+            unspin();
+        }
+        $(document).on("click",".btn-logout", function(){
+           localStorage.removeItem("jwtToken");
+        });
+        $(document).ready(function () {
+        
+        });
+    </script>
+   
+    <script>
+        const userId = UserId; // Ensure this is set server-side
+
+        // ✅ Build connection only once
+        if (!window.chatConnection) {
+            window.chatConnection = new signalR.HubConnectionBuilder()
+                .withUrl(`/chathub?userId=${userId}`)
+                .withAutomaticReconnect()
+                .configureLogging(signalR.LogLevel.Information)
+                .build();
+
+            // ✅ Start connection only if disconnected
+            if (window.chatConnection.state === signalR.HubConnectionState.Disconnected) {
+                window.chatConnection.start()
+                    .then(() => console.log("✅ SignalR connected"))
+                    .catch(err => console.error("❌ SignalR connection error:", err));
+            }
+
+            // ✅ Optional: handle disconnects
+            window.chatConnection.onclose(() => {
+                console.warn("🔌 SignalR disconnected");
+            });
+        }
+    </script>
+
+   @*  <script>
+        const userId = UserId;
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl(`/chathub?userId=${userId}`)
+            .withAutomaticReconnect()
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        window.chatConnection = connection;
+
+        connection.start()
+            .then(() => console.log("✅ SignalR connected successfully"))
+            .catch(err => console.error("❌ SignalR connection error:", err));
+    </script> *@
+   <script>
+               document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(el => {
+                el.addEventListener('click', function (e) {
+                e.preventDefault();
+                const dropdown = bootstrap.Dropdown.getOrCreateInstance(el);
+                dropdown.toggle();
+            });
+        });
+
+   </script>
+
+    <script>
+        // Initialize dropdowns inside chatHistory
+        document.addEventListener("DOMContentLoaded", function () {
+            document.querySelectorAll('#chatHistory [data-bs-toggle="dropdown"]').forEach(el => {
+                bootstrap.Dropdown.getOrCreateInstance(el, {
+                    boundary: 'viewport' // ensures dropdown shows outside scrollable div
+                });
+            });
+        });
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

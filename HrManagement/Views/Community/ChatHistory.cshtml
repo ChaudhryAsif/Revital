@@ -1,0 +1,527 @@
+﻿@{
+    ViewData["Title"] = "Chat History";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section PageCSS {
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .app-sidebar .menu-link,
+        .app-sidebar .menu-link a,
+        .app-sidebar a {
+            text-decoration: none !important;
+        }
+
+        .chat-history-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .history-sidebar {
+            border-right: 1px solid #e9ecef;
+            height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+
+        .history-main {
+            height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+
+        .chat-card {
+            padding: 12px;
+            border-bottom: 1px solid #f1f3f5;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+
+            .chat-card:hover {
+                background: #f8f9fa;
+            }
+
+            .chat-card.active {
+                background: #e9f2ff;
+                border-left: 3px solid #0d6efd;
+            }
+
+        .unread-badge {
+            background: #dc3545;
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 600;
+            min-width: 20px;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .message-group {
+            margin-bottom: 20px;
+        }
+
+        .date-divider {
+            text-align: center;
+            margin: 20px 0;
+            position: relative;
+        }
+
+            .date-divider::before {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 0;
+                right: 0;
+                height: 1px;
+                background: #dee2e6;
+                z-index: 0;
+            }
+
+            .date-divider span {
+                background: #fff;
+                padding: 5px 15px;
+                position: relative;
+                z-index: 1;
+                color: #6c757d;
+                font-size: 0.875rem;
+            }
+
+        .message-bubble {
+            max-width: 70%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+            .message-bubble.me {
+                background: #d1e7ff;
+                margin-left: auto;
+            }
+
+            .message-bubble.them {
+                background: #f1f3f5;
+            }
+
+            .message-bubble.unread {
+                border-left: 3px solid #dc3545;
+            }
+
+        .message-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.75rem;
+        }
+
+        .read-status {
+            color: #0d6efd;
+        }
+
+        .unread-status {
+            color: #dc3545;
+            font-weight: 600;
+        }
+
+        .media-thumbnail {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        /* ✅ ADD CUSTOM DROPDOWN STYLES */
+        .custom-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+            .custom-dropdown .dropdown-toggle {
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                font-size: 1rem;
+                display: flex;
+                align-items: center;
+                color: #6c757d;
+                padding: 4px 6px;
+                border-radius: 4px;
+                transition: background 0.2s;
+                z-index: 10;
+            }
+
+                .custom-dropdown .dropdown-toggle:hover {
+                    background: rgba(0,0,0,0.05);
+                }
+
+            .custom-dropdown .dropdown-menu {
+                display: none;
+                position: absolute;
+                top: 110%;
+                right: 0;
+                min-width: 160px;
+                background: #fff;
+                border: 1px solid #ddd;
+                border-radius: 8px;
+                box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+                z-index: 1000;
+                padding: 4px 0;
+            }
+
+        /* FIX: For messages on the right (me), open dropdown to the left */
+        .bubble.me .custom-dropdown .dropdown-menu,
+        .message-bubble.me .custom-dropdown .dropdown-menu {
+            right: auto;
+            left: auto;
+            transform: translateX(-100%);
+            margin-left: -20px;
+        }
+
+        /* For messages on the left (them), keep dropdown on the right */
+        .bubble.them .custom-dropdown .dropdown-menu,
+        .message-bubble.them .custom-dropdown .dropdown-menu {
+            right: auto;
+            left: 0;
+        }
+
+        .custom-dropdown.active .dropdown-menu {
+            display: block;
+        }
+
+        .custom-dropdown .dropdown-menu li a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            color: #495057;
+            text-decoration: none;
+            font-size: 0.875rem;
+            transition: background 0.15s, color 0.15s;
+        }
+
+            .custom-dropdown .dropdown-menu li a:hover {
+                background: #f8f9fa;
+                color: #000;
+            }
+
+        .custom-dropdown .dropdown-divider {
+            margin: 4px 0;
+            border-color: #e9ecef;
+        }
+
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .filter-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .media-edit-overlay {
+            position: relative;
+            display: inline-block;
+        }
+
+            .media-edit-overlay .edit-icon {
+                position: absolute;
+                top: 5px;
+                right: 5px;
+                background: rgba(0, 0, 0, 0.6);
+                color: white;
+                border-radius: 50%;
+                width: 28px;
+                height: 28px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                opacity: 0;
+                transition: opacity 0.2s;
+            }
+
+            .media-edit-overlay:hover .edit-icon {
+                opacity: 1;
+            }
+
+        .message-doc {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            min-width: 200px;
+            max-width: 100%;
+        }
+
+            .message-doc a {
+                text-decoration: none;
+                color: #212529;
+                font-weight: 500;
+            }
+
+                .message-doc a:hover {
+                    color: #0d6efd;
+                }
+
+            .message-doc .bi {
+                flex-shrink: 0;
+            }
+    </style>
+}
+
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="bi bi-clock-history me-2"></i>Chat History</h2>
+            <p class="text-muted mb-0">View and search through your conversation history</p>
+        </div>
+@*         <a href="/Community/Chat" class="btn btn-primary">
+            <i class="bi bi-arrow-left me-2"></i>Back to Chat
+        </a> *@
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-chat-dots fs-1 text-primary"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Total Chats</h6>
+                            <h3 class="mb-0" id="totalChats">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-envelope fs-1 text-success"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Total Messages</h6>
+                            <h3 class="mb-0" id="totalMessages">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-envelope-open fs-1 text-danger"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Total Unread</h6>
+                            <h3 class="mb-0" id="totalUnread">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-image fs-1 text-info"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Media Shared</h6>
+                            <h3 class="mb-0" id="totalMedia">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Documents card on a new row if needed, or adjust columns to fit 5 cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-file-earmark fs-1 text-warning"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Documents</h6>
+                            <h3 class="mb-0" id="totalDocs">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Message Modal -->
+<div class="modal fade" id="editMessageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Message</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <textarea class="form-control" id="editMessageInput" rows="3" placeholder="Type your message..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveEditMessage">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- Main Content -->
+    <div class="row">
+        <div class="col-12">
+            <div class="chat-history-container">
+                <div class="row g-0">
+                    <!-- Sidebar - Chat List -->
+                    <div class="col-md-4 col-lg-3">
+                        <div class="p-3 border-bottom">
+                            <h5 class="mb-3">Conversations</h5>
+                            <div class="input-group mb-2">
+                                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control" id="searchChats" placeholder="Search chats...">
+                            </div>
+                        </div>
+                        <div class="history-sidebar" id="chatListHistory">
+                            <!-- Chat items will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Main - Message History -->
+                    <div class="col-md-8 col-lg-9">
+                        <div class="p-3 border-bottom">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h5 class="mb-1" id="selectedChatTitle">Select a chat to view history</h5>
+                                    <small class="text-muted" id="selectedChatSubtitle"></small>
+                                </div>
+                                <button class="btn btn-sm btn-outline-primary" id="exportHistoryBtn">
+                                    <i class="bi bi-download me-1"></i>Export
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Filters -->
+                        <div class="filter-section mx-3 mt-3">
+                            <div class="row g-2">
+                                <div class="col-md-4">
+                                    <input type="text" class="form-control form-control-sm" id="searchMessages"
+                                           placeholder="Search in messages...">
+                                </div>
+                                <div class="col-md-3">
+                                    <select class="form-select form-select-sm" id="filterType">
+                                        <option value="">All Types</option>
+                                        <option value="text">Text</option>
+                                        <option value="image">Images</option>
+                                        <option value="video">Videos</option>
+                                        <option value="audio">Audio</option>
+                                        <option value="doc">Documents</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="date" class="form-control form-control-sm" id="filterDate">
+                                </div>
+                                <div class="col-md-2">
+                                    <button class="btn btn-sm btn-secondary w-100" id="clearFilters">
+                                        <i class="bi bi-x-circle me-1"></i>Clear
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Messages Area -->
+                        <div class="history-main p-3" id="messagesHistory">
+                            <div class="text-center text-muted py-5">
+                                <i class="bi bi-chat-quote display-1 mb-3 d-block"></i>
+                                <p>Select a conversation to view message history</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Media Replace Modal -->
+<div class="modal fade" id="mediaReplaceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Replace Media</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Current File:</label>
+                    <div id="currentMediaPreview" class="border rounded p-2 mb-3"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="replaceFileInput" class="form-label">Select New File:</label>
+                    <input type="file" class="form-control" id="replaceFileInput" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">
+                </div>
+                <div id="newMediaPreview" class="border rounded p-2 mb-3" style="display:none;">
+                    <label class="form-label">New File Preview:</label>
+                    <div id="newMediaContent"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmReplaceBtn">Replace</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Media Preview Modal -->
+<div class="modal fade" id="mediaPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Media Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center" id="mediaPreviewBody">
+                <!-- Media content will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="~/scripts/community/chat/chathistory.js" asp-append-version="true"></script>
+}
+
+@* @section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="~/scripts/community/chat/chathistory.js" asp-append-version="true"></script>
+} *@
