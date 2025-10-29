@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageIcon>favicon.ico</PackageIcon>
+    <UserSecretsId>044e5d0e-2e8f-46d4-a781-b064f79dd574</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
