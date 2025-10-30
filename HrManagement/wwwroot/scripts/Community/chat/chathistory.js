@@ -7,16 +7,8 @@
         searchText: '',
         messageType: '',
         date: ''
-    },
-    currentMediaReplace: {
-        messageId: null,
-        messageType: null,
-        currentUrl: null
     }
 };
-
-// Add these variables at the top after historyState declaration
-let editingMessageId = null;
 
 HRMSUtil.onDOMContentLoaded(function () {
     loadChatStatistics();
@@ -64,16 +56,6 @@ function initializeEventListeners() {
     // Export history
     $('#exportHistoryBtn').on('click', function () {
         exportChatHistory();
-    });
-
-    // Replace file input change
-    $('#replaceFileInput').on('change', function (e) {
-        previewNewMedia(e.target.files[0]);
-    });
-
-    // Confirm replace
-    $('#confirmReplaceBtn').on('click', function () {
-        handleMediaReplace();
     });
 }
 
@@ -183,7 +165,7 @@ function loadMessages(chatId, chatType) {
     });
 }
 
-// Update the renderMessages function to include edit/delete menu
+// ✅ UPDATED: Render messages - NO 3-dot menu, images at 150px max
 function renderMessages(messages) {
     const $container = $('#messagesHistory').empty();
 
@@ -216,27 +198,31 @@ function renderMessages(messages) {
             if (msg.Type === 'text' || msg.Type === 'Text') {
                 content = `<div>${escapeHtml(msg.Body || msg.MessageText)}</div>`;
             } else if (msg.Type === 'image' || msg.Type === 'Image') {
+                // ✅ Set max-width to 150px (same as Chat page)
                 content = `
-        <div class="message-media">
-            <img src="${msg.Url || msg.MediaUrl}" class="clickable-media" 
-                 data-url="${msg.Url || msg.MediaUrl}" alt="Image">
-        </div>`;
+                    <div class="message-media">
+                        <img src="${msg.Url || msg.MediaUrl}" 
+                             class="clickable-media" 
+                             data-url="${msg.Url || msg.MediaUrl}" 
+                             alt="Image"
+                             style="max-width: 150px; max-height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer;">
+                    </div>`;
             } else if (msg.Type === 'video' || msg.Type === 'Video') {
                 content = `
-        <div class="message-media">
-            <video src="${msg.Url || msg.MediaUrl}" controls style="max-width: 300px;"></video>
-        </div>`;
+                    <div class="message-media">
+                        <video src="${msg.Url || msg.MediaUrl}" controls style="max-width: 150px;"></video>
+                    </div>`;
             } else if (msg.Type === 'audio' || msg.Type === 'Audio') {
                 content = `
-        <div class="message-media">
-            <audio src="${msg.Url || msg.MediaUrl}" controls></audio>
-        </div>`;
+                    <div class="message-media">
+                        <audio src="${msg.Url || msg.MediaUrl}" controls class="w-100"></audio>
+                    </div>`;
             } else if (msg.Type === 'doc' || msg.Type === 'Document') {
                 const fileName = msg.NameFile || msg.FileName || 'Document';
                 const fileUrl = msg.Url || msg.MediaUrl || '#';
                 const fileSize = msg.Size || msg.FileSize || '';
 
-                // ✅ FIX: Check if it's actually a video file by extension
+                // Check file extension
                 let ext = '';
                 if (fileName.includes('.')) {
                     ext = fileName.split('.').pop().toLowerCase();
@@ -244,30 +230,29 @@ function renderMessages(messages) {
                     ext = fileUrl.split('.').pop().toLowerCase();
                 }
 
-                // ✅ If it's a video extension, render as video player instead of document
+                // Render based on file type
                 if (['mp4', 'webm', 'ogg', 'mov', 'avi'].includes(ext)) {
                     content = `
-            <div class="message-media">
-                <video src="${fileUrl}" controls style="max-width: 300px;"></video>
-            </div>`;
-                }
-                // ✅ If it's an image extension, render as image instead of document
-                else if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+                        <div class="message-media">
+                            <video src="${fileUrl}" controls style="max-width: 150px;"></video>
+                        </div>`;
+                } else if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+                    // ✅ Set max-width to 150px (same as Chat page)
                     content = `
-            <div class="message-media">
-                <img src="${fileUrl}" class="clickable-media" 
-                     data-url="${fileUrl}" alt="Image">
-            </div>`;
-                }
-                // ✅ If it's an audio extension, render as audio player instead of document
-                else if (['mp3', 'wav', 'ogg', 'aac', 'm4a'].includes(ext)) {
+                        <div class="message-media">
+                            <img src="${fileUrl}" 
+                                 class="clickable-media" 
+                                 data-url="${fileUrl}" 
+                                 alt="Image"
+                                 style="max-width: 150px; max-height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer;">
+                        </div>`;
+                } else if (['mp3', 'wav', 'ogg', 'aac', 'm4a'].includes(ext)) {
                     content = `
-            <div class="message-media">
-                <audio src="${fileUrl}" controls></audio>
-            </div>`;
-                }
-                // Otherwise, render as document with appropriate icon
-                else {
+                        <div class="message-media">
+                            <audio src="${fileUrl}" controls class="w-100"></audio>
+                        </div>`;
+                } else {
+                    // Document with icon
                     let iconClass = 'bi-file-earmark-text text-secondary';
                     if (ext === 'pdf') {
                         iconClass = 'bi-file-earmark-pdf text-danger';
@@ -280,15 +265,15 @@ function renderMessages(messages) {
                     }
 
                     content = `
-            <div class="d-flex align-items-center gap-2 p-2">
-                <i class="bi ${iconClass} fs-3"></i>
-                <div class="flex-grow-1" style="min-width: 0;">
-                    <a href="${fileUrl}" target="_blank" download title="${fileName}">
-                        ${fileName}
-                    </a>
-                    ${fileSize ? `<small class="text-muted d-block">${fileSize}</small>` : ''}
-                </div>
-            </div>`;
+                        <div class="message-doc">
+                            <i class="bi ${iconClass} fs-3"></i>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <a href="${fileUrl}" target="_blank" download title="${fileName}">
+                                    ${fileName}
+                                </a>
+                                ${fileSize ? `<small class="text-muted d-block">${fileSize}</small>` : ''}
+                            </div>
+                        </div>`;
                 }
             }
 
@@ -299,56 +284,25 @@ function renderMessages(messages) {
                 ? `<span class="unread-status">● Unread</span>`
                 : (isMe && msg.IsRead ? `<span class="read-status">✓✓ Read</span>` : '');
 
-            // ✅ Show appropriate options based on message type
-            const dropdownMenu = isMe ? `
-    <div class="custom-dropdown chat-menu">
-        <button class="dropdown-toggle btn btn-sm p-0" type="button">
-            <i class="bi bi-three-dots-vertical"></i>
-        </button>
-        <ul class="dropdown-menu shadow-sm">
-            ${(msg.Type === 'text' || msg.Type === 'Text') ?
-                    `<li><a class="dropdown-item edit-msg" href="#" data-message-id="${messageId}"><i class="bi bi-pencil me-2 text-primary"></i>Edit</a></li>
-                <li><hr class="dropdown-divider"></li>`
-                    : ''}
-            ${(msg.Type === 'image' || msg.Type === 'Image' || msg.Type === 'video' || msg.Type === 'Video' || msg.Type === 'audio' || msg.Type === 'Audio' || msg.Type === 'doc' || msg.Type === 'Document') ?
-                    `<li><a class="dropdown-item replace-media-btn" href="#" data-message-id="${messageId}" data-type="${msg.Type.toLowerCase()}" data-url="${msg.Url || msg.MediaUrl}"><i class="bi bi-arrow-repeat me-2 text-info"></i>Replace</a></li>
-                <li><hr class="dropdown-divider"></li>`
-                    : ''}
-            <li><a class="dropdown-item delete-msg text-danger" href="#" data-message-id="${messageId}"><i class="bi bi-trash me-2"></i>Delete</a></li>
-        </ul>
-    </div>` : '';
-
+            // ✅ NO DROPDOWN MENU - This is a read-only page
             $container.append(`
                 <div class="d-flex ${isMe ? 'justify-content-end' : 'justify-content-start'} mb-2">
-                    <div class="message-bubble ${bubbleClass} ${unreadClass} position-relative" data-message-id="${messageId}">
+                    <div class="message-bubble ${bubbleClass} ${unreadClass}" data-message-id="${messageId}">
                         ${senderName}
                         ${content}
                         <div class="message-status small text-muted mt-1">
                             <span>${msg.At || msg.CreatedDate || ''}</span>
-                            ${readStatus}
                         </div>
-                        ${dropdownMenu}
                     </div>
                 </div>
             `);
         });
     });
 
-    // Attach event listeners
+    // Attach event listeners for clickable media
     $('.clickable-media').on('click', function () {
         const url = $(this).data('url');
         showMediaPreview(url);
-    });
-
-    // ✅ Initialize custom dropdowns
-    initCustomDropdowns();
-
-    $('.replace-media-btn').on('click', function (e) {
-        e.preventDefault();
-        const messageId = $(this).data('message-id');
-        const type = $(this).data('type');
-        const url = $(this).data('url');
-        openReplaceModal(messageId, type, url);
     });
 }
 
@@ -411,183 +365,20 @@ function applyFilters() {
     renderMessages(filtered);
 }
 
-function openReplaceModal(messageId, messageType, currentUrl) {
-    historyState.currentMediaReplace = {
-        messageId: messageId,
-        messageType: messageType,
-        currentUrl: currentUrl
-    };
-
-    // Show current media
-    let currentPreview = '';
-    if (messageType === 'image') {
-        currentPreview = `<img src="${currentUrl}" class="img-fluid" alt="Current">`;
-    } else if (messageType === 'video') {
-        currentPreview = `<video src="${currentUrl}" controls class="w-100"></video>`;
-    } else if (messageType === 'audio') {
-        currentPreview = `<audio src="${currentUrl}" controls class="w-100"></audio>`;
-    } else if (messageType === 'doc') {
-        currentPreview = `<a href="${currentUrl}" target="_blank">View Current Document</a>`;
-    }
-
-    $('#currentMediaPreview').html(currentPreview);
-    $('#newMediaPreview').hide();
-    $('#replaceFileInput').val('');
-
-    // ✅ Use Bootstrap 5 native modal
-    const modalElement = document.getElementById('mediaReplaceModal');
-    const modal = new bootstrap.Modal(modalElement);
-    modal.show();
-}
-
-function previewNewMedia(file) {
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        let preview = '';
-        if (file.type.startsWith('image/')) {
-            preview = `<img src="${e.target.result}" class="img-fluid" alt="New">`;
-        } else if (file.type.startsWith('video/')) {
-            preview = `<video src="${e.target.result}" controls class="w-100"></video>`;
-        } else if (file.type.startsWith('audio/')) {
-            preview = `<audio src="${e.target.result}" controls class="w-100"></audio>`;
-        } else {
-            preview = `<p>File: ${file.name} (${(file.size / 1024).toFixed(2)} KB)</p>`;
-        }
-
-        $('#newMediaContent').html(preview);
-        $('#newMediaPreview').show();
-    };
-    reader.readAsDataURL(file);
-}
-
-// Handle Media Replace Function
-function handleMediaReplace() {
-    const fileInput = document.getElementById('replaceFileInput');
-    const file = fileInput.files[0];
-
-    if (!file) {
-        Swal.fire('Warning', 'Please select a file to replace', 'warning');
-        return;
-    }
-
-    // Add file validation like in Chat.cshtml
-    const allowedTypes = [
-        "image/jpeg", "image/png", "image/gif", "image/webp",
-        "video/mp4", "video/webm", "video/ogg",
-        "audio/mpeg", "audio/wav", "audio/ogg",
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-powerpoint",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "text/plain"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-        Swal.fire({
-            text: "File type not allowed.",
-            icon: "warning",
-            confirmButtonText: "Ok",
-            customClass: { confirmButton: "btn btn-primary" }
-        });
-        return;
-    }
-
-    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-    if (file.size > MAX_FILE_SIZE) {
-        Swal.fire({
-            text: "File size must be less than 10 MB.",
-            icon: "warning",
-            confirmButtonText: "Ok",
-            customClass: { confirmButton: "btn btn-primary" }
-        });
-        return;
-    }
-
-    const formData = new FormData();
-    formData.append('MessageId', historyState.currentMediaReplace.messageId);
-    formData.append('MediaFile', file);
-    formData.append('MessageType', historyState.currentMediaReplace.messageType);
-
-    const token = localStorage.getItem('jwtToken');
-    const url = sitePath + "api/UserChatAPI/ReplaceMedia";
-
-    // Show loading indicator
-    Swal.fire({
-        title: 'Uploading...',
-        text: 'Please wait while we replace the file',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => {
-            Swal.showLoading();
-        }
-    });
-
-    $.ajax({
-        url: url,
-        type: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        data: formData,
-        processData: false,
-        contentType: false,
-        success: function (resp) {
-            Swal.close();
-
-            if (resp.StatusCode === 200) {
-                // ✅ Close modal
-                const modalElement = document.getElementById('mediaReplaceModal');
-                const modal = bootstrap.Modal.getInstance(modalElement);
-                modal.hide();
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Success',
-                    text: 'Media replaced successfully',
-                    timer: 1500,
-                    showConfirmButton: false
-                });
-
-                // ✅ Reload messages to show updated media
-                loadMessages(historyState.selectedChatId, historyState.selectedChatType);
-            } else {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: resp.Message || 'Failed to replace media'
-                });
-            }
-        },
-        error: function (xhr, status, error) {
-            Swal.close();
-            console.error('Replace media error:', error);
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: 'An error occurred while replacing media. Please try again.'
-            });
-        }
-    });
-}
-
 function showMediaPreview(url) {
     const ext = url.split('.').pop().toLowerCase();
     let content = '';
 
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
-        content = `<img src="${url}" class="img-fluid" alt="Preview">`;
-    } else if (['mp4', 'webm', 'ogg'].includes(ext)) {
-        content = `<video src="${url}" controls class="w-100"></video>`;
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+        content = `<img src="${url}" class="img-fluid" style="max-width: 100%; max-height: 80vh; object-fit: contain;" alt="Preview">`;
+    } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
+        content = `<video src="${url}" controls class="w-100" style="max-height: 80vh;"></video>`;
     } else {
         content = `<p>Preview not available</p>`;
     }
 
     $('#mediaPreviewBody').html(content);
 
-    // ✅ Use Bootstrap 5 native modal
     const modalElement = document.getElementById('mediaPreviewModal');
     const modal = new bootstrap.Modal(modalElement);
     modal.show();
@@ -664,369 +455,4 @@ function loadChatStatistics() {
         $('#totalDocs').text(0);
         $('#totalUnread').text(0);
     });
-}
-
-// ✅ Add custom dropdown initialization function
-function initCustomDropdowns() {
-    document.querySelectorAll('.custom-dropdown .dropdown-toggle').forEach(btn => {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            const parent = btn.closest('.custom-dropdown');
-            document.querySelectorAll('.custom-dropdown').forEach(d => d !== parent && d.classList.remove('active'));
-            parent.classList.toggle('active');
-        });
-    });
-}
-
-// ✅ Close dropdowns when clicking outside
-document.addEventListener('click', () => {
-    document.querySelectorAll('.custom-dropdown').forEach(d => d.classList.remove('active'));
-});
-
-// ✅ Edit message handler
-$(document).on('click', '.edit-msg', function (e) {
-    e.preventDefault();
-
-    const messageId = $(this).data('message-id');
-    editingMessageId = messageId;
-
-    const msgObj = historyState.messages.find(m => (m.MessageId || m.Id) === messageId);
-
-    if (!msgObj) return;
-
-    // Set textarea value
-    $('#editMessageInput').val(msgObj.Body || msgObj.MessageText);
-
-    // Show Bootstrap modal
-    const modalElement = document.getElementById('editMessageModal');
-    const modal = new bootstrap.Modal(modalElement);
-    modal.show();
-});
-
-// ✅ Save edited message
-$('#saveEditMessage').on('click', function () {
-    const newText = $('#editMessageInput').val().trim();
-    if (!newText) {
-        Swal.fire('Warning', 'Message cannot be empty.', 'warning');
-        return;
-    }
-
-    if (!editingMessageId) return;
-
-    editMessageApi(editingMessageId, newText, (success, msg) => {
-        if (success) {
-            // Update state
-            const msgObj = historyState.messages.find(m => (m.MessageId || m.Id) === editingMessageId);
-            if (msgObj) {
-                msgObj.Body = newText;
-                msgObj.MessageText = newText;
-            }
-
-            // Re-render messages
-            renderMessages(historyState.messages);
-
-            // Close modal
-            const modalEl = document.getElementById('editMessageModal');
-            const modal = bootstrap.Modal.getInstance(modalEl);
-            modal.hide();
-            editingMessageId = null;
-        } else {
-            Swal.fire('Error', msg || 'Failed to edit message', 'error');
-        }
-    });
-});
-
-// ✅ Edit message API call
-function editMessageApi(messageId, newText, callback) {
-    const token = localStorage.getItem('jwtToken');
-
-    fetch(sitePath + 'api/UserChatAPI/EditMessage', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-            MessageId: messageId,
-            MessageText: newText
-        })
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Message updated',
-                    timer: 1000,
-                    showConfirmButton: false
-                });
-                callback(true);
-            } else {
-                callback(false, data.message);
-            }
-        })
-        .catch(err => {
-            console.error('Edit message failed:', err);
-            callback(false, err.message);
-        });
-}
-
-// ✅ Delete message handler
-$(document).on('click', '.delete-msg', function (e) {
-    e.preventDefault();
-
-    const messageId = $(this).data('message-id');
-
-    Swal.fire({
-        title: 'Delete Message?',
-        text: 'This action cannot be undone.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Yes, delete it!',
-        cancelButtonText: 'Cancel'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            deleteMessageApi(messageId, (success, msg) => {
-                if (success) {
-                    // Remove from state
-                    historyState.messages = historyState.messages.filter(m => (m.MessageId || m.Id) !== messageId);
-
-                    // Remove from DOM
-                    $(`.message-bubble[data-message-id="${messageId}"]`).closest('.d-flex').remove();
-
-                    console.log('Message deleted successfully');
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Delete Failed',
-                        text: msg || 'Failed to delete message'
-                    });
-                }
-            });
-        }
-    });
-});
-
-// ✅ Delete message API call
-function deleteMessageApi(messageId, callback) {
-    const token = localStorage.getItem('jwtToken');
-
-    fetch(sitePath + 'api/UserChatAPI/DeleteMessage', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-            MessageId: messageId
-        })
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Message deleted',
-                    timer: 1000,
-                    showConfirmButton: false
-                });
-                callback(true);
-            } else {
-                callback(false, data.message);
-            }
-        })
-        .catch(err => {
-            console.error('Delete message failed:', err);
-            callback(false, err.message);
-        });
-        
-    // handle file previews before sending
-
-    // Document file attachment with preview
-    document.getElementById("fileDoc")?.addEventListener("change", function (e) {
-        var file = e.target.files[0];
-
-        if (file) {
-            const fileSize = (file.size / 1024).toFixed(2);
-            const fileSizeDisplay = fileSize > 1024
-                ? (fileSize / 1024).toFixed(2) + ' MB'
-                : fileSize + ' KB';
-
-            const ext = file.name.split('.').pop().toLowerCase();
-            let iconClass = 'bi-file-earmark-text text-primary';
-            if (ext === 'pdf') iconClass = 'bi-file-earmark-pdf text-danger';
-            else if (ext === 'doc' || ext === 'docx') iconClass = 'bi-file-earmark-word text-primary';
-            else if (ext === 'xls' || ext === 'xlsx') iconClass = 'bi-file-earmark-excel text-success';
-            else if (ext === 'ppt' || ext === 'pptx') iconClass = 'bi-file-earmark-ppt text-warning';
-
-            const currentTime = new Date().toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            });
-
-            const previewArea = document.querySelector(".chat-input");
-
-            // Remove any existing preview
-            const existingPreview = previewArea.querySelector(".file-preview");
-            if (existingPreview) existingPreview.remove();
-
-            const preview = document.createElement("div");
-            preview.classList.add("file-preview", "file-preview-doc");
-            preview.innerHTML = `
-                <i class="bi ${iconClass}"></i>
-                <div class="file-info">
-                    <a href="#" class="file-name" title="${file.name}">${file.name}</a>
-                    <div class="file-meta">
-                        <span>${fileSizeDisplay}</span>
-                        <span>${currentTime}</span>
-                    </div>
-                </div>
-                <button class="btn btn-sm btn-outline-danger" id="removeAttachment" style="margin-left: auto;">×</button>
-            `;
-            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
-
-            document.getElementById("removeAttachment").onclick = () => {
-                preview.remove();
-                e.target.value = '';
-            };
-        }
-    });
-
-    // Image file attachment with preview
-    document.getElementById("fileImage")?.addEventListener("change", function (e) {
-        var file = e.target.files[0];
-
-        if (file) {
-            const currentTime = new Date().toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            });
-
-            const previewArea = document.querySelector(".chat-input");
-
-            // Remove any existing preview
-            const existingPreview = previewArea.querySelector(".file-preview");
-            if (existingPreview) existingPreview.remove();
-
-            const preview = document.createElement("div");
-            preview.classList.add("file-preview", "file-preview-image");
-            preview.innerHTML = `
-                <img src="${URL.createObjectURL(file)}" alt="Preview">
-                <div class="file-meta text-end mt-2 pe-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
-                <button class="btn-close" id="removeAttachment" aria-label="Close"></button>
-            `;
-            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
-
-            document.getElementById("removeAttachment").onclick = () => {
-                preview.remove();
-                e.target.value = '';
-            };
-        }
-    });
-
-    // Video file attachment with preview
-    document.getElementById("fileVideo")?.addEventListener("change", function (e) {
-        var file = e.target.files[0];
-
-        if (file) {
-            const currentTime = new Date().toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            });
-
-            const previewArea = document.querySelector(".chat-input");
-
-            // Remove any existing preview
-            const existingPreview = previewArea.querySelector(".file-preview");
-            if (existingPreview) existingPreview.remove();
-
-            const preview = document.createElement("div");
-            preview.classList.add("file-preview", "file-preview-video");
-            preview.innerHTML = `
-                <video src="${URL.createObjectURL(file)}" controls></video>
-                <div class="file-meta text-end mt-2 pe-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
-                <button class="btn-close" id="removeAttachment" aria-label="Close"></button>
-            `;
-            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
-
-            document.getElementById("removeAttachment").onclick = () => {
-                preview.remove();
-                e.target.value = '';
-            };
-        }
-    });
-
-    // Audio file attachment with preview
-    document.getElementById("fileAudio")?.addEventListener("change", function (e) {
-        var file = e.target.files[0];
-
-        if (file) {
-            const currentTime = new Date().toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            });
-
-            const previewArea = document.querySelector(".chat-input");
-
-            // Remove any existing preview
-            const existingPreview = previewArea.querySelector(".file-preview");
-            if (existingPreview) existingPreview.remove();
-
-            const preview = document.createElement("div");
-            preview.classList.add("file-preview", "file-preview-audio");
-            preview.innerHTML = `
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <i class="bi bi-music-note-beamed fs-4 text-primary"></i>
-                    <div class="flex-grow-1">
-                        <div class="fw-semibold text-truncate" style="max-width: 200px;">${file.name}</div>
-                    </div>
-                    <button class="btn btn-sm btn-outline-danger" id="removeAttachment">×</button>
-                </div>
-                <audio src="${URL.createObjectURL(file)}" controls class="w-100"></audio>
-                <div class="file-meta text-end mt-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
-            `;
-            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
-
-            document.getElementById("removeAttachment").onclick = () => {
-                preview.remove();
-                e.target.value = '';
-            };
-        }
-    });
-
-    // UPDATE the SignalR MediaReplaced listener at the end of the file
-
-    // Listen for media replacement via SignalR
-    if (window.chatConnection && !window.chatConnection._mediaReplacedAttached) {
-        window.chatConnection.on("MediaReplaced", (data) => {
-            console.log("📁 Media replaced:", data);
-
-            if (data && data.MessageId) {
-                // Find and update the message in state
-                const msg = historyState.messages.find(m => (m.MessageId || m.Id) === data.MessageId);
-                if (msg) {
-                    msg.Url = data.MediaUrl;
-                    msg.MediaUrl = data.MediaUrl;
-                    msg.NameFile = data.FileName;
-                    msg.FileName = data.FileName;
-                    msg.Size = data.FileSize;
-                    msg.FileSize = data.FileSize;
-                    msg.Type = data.MessageType; // ✅ Update the type!
-
-                    // Re-render messages if we're viewing this chat
-                    if (historyState.selectedChatId) {
-                        renderMessages(historyState.messages);
-                    }
-                }
-            }
-        });
-
-        window.chatConnection._mediaReplacedAttached = true;
-    }
 }

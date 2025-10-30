@@ -1,12 +1,17 @@
 ﻿const state = {
     chats: [],
     activeChatId: null,
-    messages: {},  
+    messages: {},
     me: { id: UserId }
 };
 
 let attachedFile = null;
 let attachedType = null; // image, video, audio, doc
+let currentMediaReplace = {
+    messageId: null,
+    messageType: null,
+    currentUrl: null
+};
 
 HRMSUtil.onDOMContentLoaded(function () {
     loadDataChatlist();
@@ -33,17 +38,10 @@ HRMSUtil.onDOMContentLoaded(function () {
         state.chats = filtered;
         renderChatList();
     });
-
-
-
 });
 
-
-
-
-
 function loadDataChatlist() {
-    const url = sitePath + "api/UserChatAPI/chatlist"; 
+    const url = sitePath + "api/UserChatAPI/chatlist";
     Ajax.get(url, function (resp) {
         if (resp.StatusCode === 200) {
             state.chats = resp.data || [];
@@ -51,8 +49,8 @@ function loadDataChatlist() {
             if (state.chats.length > 0) {
                 const firstChat = state.chats[0];
                 if (firstChat && firstChat.Id) {
-                    setActiveChat(firstChat.Id);    
-                        firstChat.Unread = 0;
+                    setActiveChat(firstChat.Id);
+                    firstChat.Unread = 0;
                     getMessages(firstChat.Id, firstChat.Type);
                 }
             }
@@ -62,15 +60,6 @@ function loadDataChatlist() {
         }
     });
 }
-//function scrollChatToBottom() {
-//    requestAnimationFrame(() => {
-//        const chatHistory = document.getElementById('chatHistory');
-//        if (chatHistory) {
-//            chatHistory.scrollTop = chatHistory.scrollHeight;
-//        }
-//    });
-//}
-
 
 // ===== Render chat list =====
 function renderChatList() {
@@ -91,7 +80,7 @@ function renderChatList() {
                     <img src="${avatar}" class="rounded-circle me-2" width="44" height="44" alt="">
                     <div class="flex-grow-1">
                         <div class="d-flex justify-content-between">
-                            <div class="truncate-1">${presence ||''}<strong>${c.Title}</strong></div>
+                            <div class="truncate-1">${presence || ''}<strong>${c.Title}</strong></div>
                             <small class="text-muted">${c.LastAt || ''}</small>
                         </div>
                        <div class="d-flex justify-content-between align-items-center">
@@ -105,12 +94,10 @@ function renderChatList() {
                 </div>
             </div>`;
 
-
         $list.append(item);
     });
 }
 
-// ===== Set active chat =====
 // ===== Set active chat =====
 function setActiveChat(chatId) {
     state.activeChatId = chatId;
@@ -152,7 +139,6 @@ function setActiveChat(chatId) {
                         chat.members = JSON.parse(chat.MembersJson);
                     } catch (e) {
                         console.error("Invalid MembersJson", e);
-                    
                     }
                 }
 
@@ -165,14 +151,13 @@ function setActiveChat(chatId) {
                     renderGroupInfo(chat);
                 }
             }
-
         }
     }
 }
 
 $('#chatList').on('click', '.chat-item', function () {
     const chatId = $(this).data('id');
-    const type = $(this).data('type'); 
+    const type = $(this).data('type');
     console.log(chatId, type);
     $('.chat-item').removeClass('active');
     $(this).addClass('active');
@@ -183,11 +168,9 @@ $('#chatList').on('click', '.chat-item', function () {
     setActiveChat(chatId, type);
     getMessages(chatId, type);
     renderChatList();
-
 });
 
 function getMessages(chatId, type) {
-
     const url = sitePath + `api/UserChatAPI/GetMessages?chatId=${chatId}&type=${type}`;
     Ajax.get(url, function (resp) {
         if (resp.StatusCode === 200) {
@@ -207,15 +190,13 @@ function getMessages(chatId, type) {
             }));
 
             renderMessages(chatId);
-         
-
         } else {
             alert("Error occurred. Please contact your system administrator.");
         }
     });
 }
 
-// Render messages dynamically
+// ✅ UPDATED: Render messages with smaller image preview (150px max)
 function renderMessages(chatId) {
     const list = state.messages[chatId] || [];
     const chat = state.chats.find(c => c.Id === chatId);
@@ -230,71 +211,99 @@ function renderMessages(chatId) {
         const isMe = m.from === state.me.id;
         const side = isMe ? 'me' : 'them';
         let bodyHtml = '';
-        console.log(m);
+
         if (m.type === 'text') {
             bodyHtml = `<div>${escapeHtml(m.body)}</div>`;
         } else if (m.type === 'image') {
-            bodyHtml = `<div class="message-media"><img src="${m.url}" class="img-fluid clickable-media" data-url="${m.url}" alt=""></div>`;
+            // ✅ Reduced image size to 150px max (half of 300px)
+            bodyHtml = `<div class="message-media">
+                <img src="${m.url}" 
+                     class="img-fluid clickable-media message-image" 
+                     data-url="${m.url}" 
+                     alt="" 
+                     style="max-width: 150px; max-height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer;">
+            </div>`;
         } else if (m.type === 'video') {
-            bodyHtml = `<div class="message-media"><video src="${m.url}" controls></video></div>`;
+            bodyHtml = `<div class="message-media"><video src="${m.url}" controls style="max-width: 150px;"></video></div>`;
         } else if (m.type === 'audio') {
-            bodyHtml = `<div class="message-media"><audio src="${m.url}" controls></audio></div>`;
+            bodyHtml = `<div class="message-media"><audio src="${m.url}" controls class="w-100"></audio></div>`;
         } else if (m.type === 'doc') {
             bodyHtml = `
-    <div class="message-doc">
-      <i class="bi bi-file-earmark-text"></i>
-      <a href="${m.url || '#'}" target="_blank" download>
-        ${m.nameFile || 'document'}
-      </a>
-      <small class="text-muted">${m.size || ''}</small>
-    </div>`;
+                <div class="message-doc">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <a href="${m.url || '#'}" target="_blank" download>
+                        ${m.nameFile || 'document'}
+                    </a>
+                    <small class="text-muted">${m.size || ''}</small>
+                </div>`;
         }
 
-        console.log(m);
         const nameLabel = chat?.Type === 'group' && !isMe ? `<div class="text-muted small mb-1">${escapeHtml(m.name || '')}</div>` : '';
         const meta = `<div class="meta"><span>${m.at}</span> <span>${statusIcon(m.status, isMe)}</span></div>`;
 
+        // Update dropdown menu - keep both Replace and Delete for media
+        const dropdownMenu = isMe ? `
+            <div class="custom-dropdown chat-menu">
+                <button class="dropdown-toggle btn btn-sm p-0" type="button">
+                    <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                <ul class="dropdown-menu shadow-sm">
+                    ${m.type === 'text' ? `
+                    <li><a class="dropdown-item edit-msg" href="#"><i class="bi bi-pencil me-2 text-primary"></i>Edit</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    ` : `
+                    <li><a class="dropdown-item replace-media-btn" href="#" data-message-id="${m.id}" data-type="${m.type}" data-url="${m.url}"><i class="bi bi-arrow-repeat me-2 text-info"></i>Replace</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    `}
+                    <li><a class="dropdown-item delete-msg text-danger" href="#"><i class="bi bi-trash me-2"></i>Delete</a></li>
+                </ul>
+            </div>` : '';
+
         const bubble = `
-<div class="bubble ${side} position-relative" data-message-id="${m.id}">
-    ${nameLabel}
-    ${bodyHtml}
-    ${meta}
-
-    <!--  <li><a class="dropdown-item reply-msg" href="#"><i class="bi bi-reply me-2 text-success"></i>Reply</a></li>  -->
-
-    <!-- Custom Dropdown -->
-    ${isMe ? `<div class="custom-dropdown chat-menu">
-        <button class="dropdown-toggle btn btn-sm p-0" type="button">
-            <i class="bi bi-three-dots-vertical"></i>
-        </button>
-        <ul class="dropdown-menu shadow-sm">
-            ${isMe ? `
-            <li><a class="dropdown-item edit-msg" href="#"><i class="bi bi-pencil me-2 text-primary"></i>Edit</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item delete-msg text-danger" href="#"><i class="bi bi-trash me-2"></i>Delete</a></li>
-            ` : ''}
-        </ul>
-    </div>` : ''}
-    
-</div>`;
+            <div class="bubble ${side} position-relative" data-message-id="${m.id}">
+                ${nameLabel}
+                ${bodyHtml}
+                ${meta}
+                ${dropdownMenu}
+            </div>`;
 
         const row = `<div class="d-flex ${isMe ? 'justify-content-end' : 'justify-content-start'} mb-1">${bubble}</div>`;
         $h.append(row);
     });
+
     initCustomDropdowns();
+
+    // Add event listener for replace button
+    $('.replace-media-btn').on('click', function (e) {
+        e.preventDefault();
+        const messageId = $(this).data('message-id');
+        const type = $(this).data('type');
+        const url = $(this).data('url');
+        openReplaceModal(messageId, type, url);
+    });
+
+    // Add clickable media handler
+    $('.clickable-media').on('click', function () {
+        const url = $(this).data('url');
+        showMediaPreview(url);
+    });
+
     $h.scrollTop($h.prop('scrollHeight'));
 }
 
-function sendMessage(fileId = null) {  
+function sendMessage(fileId = null) {
     const chatId = state.activeChatId;
     const chat = state.chats.find(c => c.Id === chatId);
     if (!chat) return;
+
     const messageInput = $('#messageInput').val().trim();
     const fileInput = document.querySelector(fileId);
     const file = fileInput?.files[0] || null;
+
     if (!messageInput && !file) {
         return;
     }
+
     if (file) {
         const validation = validateFile(file);
         if (!validation.valid) {
@@ -307,6 +316,7 @@ function sendMessage(fileId = null) {
             return;
         }
     }
+
     const formData = new FormData();
     formData.append('SenderId', state.me.id);
     formData.append('ReceiverId', chat.Type === 'direct' ? chat.Id : '');
@@ -314,6 +324,7 @@ function sendMessage(fileId = null) {
     formData.append('MessageType', file ? getFileType(file) : 'text');
     formData.append('MessageText', messageInput || '');
     if (file) formData.append('MediaFile', file);
+
     const token = localStorage.getItem('jwtToken');
 
     $.ajax({
@@ -331,12 +342,14 @@ function sendMessage(fileId = null) {
         success: function (response) {
             if (response.StatusCode === 200) {
                 $('#messageInput').val('');
-                $('#fileInput').val('');
+                if (fileId) {
+                    $(fileId).val('');
+                }
                 attachedFile = null;
                 attachedType = null;
                 document.querySelector(".file-preview")?.remove();
 
-                ///getMessages(chatId, chat.Type);
+                // ✅ Message will be appended via SignalR ReceiveMessage event
             } else {
                 Swal.fire({
                     text: response.Message || "Error occurred. Please contact your system administrator.",
@@ -354,7 +367,9 @@ function sendMessage(fileId = null) {
                 });
 
                 $('#messageInput').val('');
-                $('#fileInput').val('');
+                if (fileId) {
+                    $(fileId).val('');
+                }
                 attachedFile = null;
                 attachedType = null;
                 document.querySelector(".file-preview")?.remove();
@@ -362,7 +377,9 @@ function sendMessage(fileId = null) {
         },
         error: function (err) {
             $('#messageInput').val('');
-            $('#fileInput').val('');
+            if (fileId) {
+                $(fileId).val('');
+            }
             attachedFile = null;
             attachedType = null;
             document.querySelector(".file-preview")?.remove();
@@ -403,8 +420,6 @@ function validateFile(file) {
     return { valid: true };
 }
 
-
-
 $('#messageInput').on('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -412,6 +427,7 @@ $('#messageInput').on('keydown', function (e) {
     }
 });
 
+// ✅ UPDATED: SignalR ReceiveMessage handler - properly appends new messages
 if (window.chatConnection && !window.chatConnection._receiveMessageAttached) {
     window.chatConnection.on("ReceiveMessage", (message) => {
         console.log("📩 New message received:", message);
@@ -424,10 +440,28 @@ if (window.chatConnection && !window.chatConnection._receiveMessageAttached) {
             (message.IsGroup && activeId === String(message.GroupId));
 
         if (isCurrentChat) {
+            // ✅ Add message to state
             if (!state.messages[state.activeChatId]) {
                 state.messages[state.activeChatId] = [];
             }
-            state.messages[state.activeChatId].push(message);
+
+            // ✅ Map SignalR message to state message format
+            const mappedMessage = {
+                id: message.MessageId,
+                from: message.SenderId,
+                type: message.MessageType?.toLowerCase() === 'document' ? 'doc' : message.MessageType?.toLowerCase(),
+                body: message.MessageText,
+                url: message.MediaUrl,
+                nameFile: message.FileName,
+                size: message.FileSize,
+                name: message.Name,
+                at: message.At || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+                status: message.Status || 'sent'
+            };
+
+            state.messages[state.activeChatId].push(mappedMessage);
+
+            // ✅ Append message to DOM
             appendMessage(message);
         } else {
             const chatId = message.IsGroup ? message.GroupId : message.SenderId;
@@ -450,7 +484,6 @@ if (window.chatConnection && !window.chatConnection._receiveMessageAttached) {
                 const icon = typeIcon[type] || "";
                 const label = typeLabel[type] || "Message";
 
-                // Use message text if available, otherwise show icon + label
                 const previewText = message.MessageText || `${icon} ${label}`;
 
                 chat.Last = previewText;
@@ -460,7 +493,6 @@ if (window.chatConnection && !window.chatConnection._receiveMessageAttached) {
                     minute: "numeric",
                     hour12: true
                 });
-
 
                 state.chats = [
                     chat,
@@ -472,54 +504,12 @@ if (window.chatConnection && !window.chatConnection._receiveMessageAttached) {
         }
     });
 
-    // ✅ Prevent duplicate listeners
     window.chatConnection._receiveMessageAttached = true;
 }
 
-
-
-
-//if (window.chatConnection) {
-//    window.chatConnection.on("ReceiveMessage", (message) => {
-//        console.log("📩 New message received:", message);
-
-//        if (!message || !message.MessageId) return;
-
-//        const activeId = String(state.activeChatId);
-//        const isCurrentChat =
-//            (!message.IsGroup && (activeId === String(message.ReceiverId) || activeId === String(message.SenderId))) ||
-//            (message.IsGroup && activeId === String(message.GroupId));
-
-//        if (isCurrentChat) {
-           
-//            if (!state.messages[state.activeChatId]) {
-//                state.messages[state.activeChatId] = [];
-//            }
-//            state.messages[state.activeChatId].push(message);
-
-//            appendMessage(message);
-//            //markMessagesAsRead(state.activeChatId);
-//        } else {
-//            console.log("🔔 Message for another chat:", message);
-
-//            const chatId = message.IsGroup ? message.GroupId : message.SenderId;
-//            const chat = state.chats.find(c => String(c.Id) === String(chatId));
-//            if (chat) {
-//                chat.UnreadCount = (chat.UnreadCount || 0) + 1;
-//                updateChatListUI(chat.Id, chat.UnreadCount);
-//            }
-//        }
-//    });
-//} else {
-//    console.warn("⚠️ No SignalR connection found. window.chatConnection is undefined.");
-//}
-
-
-
-
+// ✅ UPDATED: appendMessage function with smaller image preview
 function appendMessage(m) {
-
-    console.log(m);
+    console.log("Appending message:", m);
 
     const $h = $('#chatHistory');
     const chat = state.chats.find(c => c.Id === state.activeChatId);
@@ -528,26 +518,32 @@ function appendMessage(m) {
     let bodyHtml = '';
 
     // Detect message type
-    const type = m.MessageType.toLowerCase();
+    const type = m.MessageType?.toLowerCase() || 'text';
 
     if (type === 'text') {
         bodyHtml = `<div>${escapeHtml(m.MessageText || m.body)}</div>`;
     } else if (type === 'image') {
-        bodyHtml = `<div class="message-media"><img src="${m.MediaUrl}" class="img-fluid clickable-media" data-url="${m.MediaUrl}" alt=""></div>`;
+        // ✅ Reduced image size to 150px max (half of 300px)
+        bodyHtml = `<div class="message-media">
+            <img src="${m.MediaUrl}" 
+                 class="img-fluid clickable-media message-image" 
+                 data-url="${m.MediaUrl}" 
+                 alt="" 
+                 style="max-width: 150px; max-height: 150px; object-fit: cover; border-radius: 8px; cursor: pointer;">
+        </div>`;
     } else if (type === 'video') {
-        bodyHtml = `<div class="message-media"><video src="${m.MediaUrl}" controls></video></div>`;
+        bodyHtml = `<div class="message-media"><video src="${m.MediaUrl}" controls style="max-width: 150px;"></video></div>`;
     } else if (type === 'audio') {
-        bodyHtml = `<div class="message-media"><audio src="${m.MediaUrl}" controls></audio></div>`;
-    } else if (type === 'doc') {
+        bodyHtml = `<div class="message-media"><audio src="${m.MediaUrl}" controls class="w-100"></audio></div>`;
+    } else if (type === 'doc' || type === 'document') {
         bodyHtml = `
-  <div class="message-doc">
-    <i class="bi bi-file-earmark-text"></i>
-    <a href="${m.Url}" download target="_blank">
-      ${m.FileName || 'document'}
-    </a>
-    <small class="text-muted">${m.FileSize|| ''}</small>
-  </div>`;
-
+            <div class="message-doc">
+                <i class="bi bi-file-earmark-text"></i>
+                <a href="${m.MediaUrl || m.Url}" download target="_blank">
+                    ${m.FileName || m.nameFile || 'document'}
+                </a>
+                <small class="text-muted">${m.FileSize || m.size || ''}</small>
+            </div>`;
     }
 
     // Optional group sender name
@@ -558,22 +554,79 @@ function appendMessage(m) {
     // Time + status
     const meta = `<div class="meta">
                     <span>${m.At || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    <span>${statusIcon(m.Status || m.Status, isMe)}</span>
+                    <span>${statusIcon(m.Status || 'sent', isMe)}</span>
                  </div>`;
+
+    // Dropdown menu with both Replace and Delete for media
+    const dropdownMenu = isMe ? `
+        <div class="custom-dropdown chat-menu">
+            <button class="dropdown-toggle btn btn-sm p-0" type="button">
+                <i class="bi bi-three-dots-vertical"></i>
+            </button>
+            <ul class="dropdown-menu shadow-sm">
+                ${type === 'text' ? `
+                <li><a class="dropdown-item edit-msg" href="#"><i class="bi bi-pencil me-2 text-primary"></i>Edit</a></li>
+                <li><hr class="dropdown-divider"></li>
+                ` : `
+                <li><a class="dropdown-item replace-media-btn" href="#" data-message-id="${m.MessageId}" data-type="${type}" data-url="${m.MediaUrl}"><i class="bi bi-arrow-repeat me-2 text-info"></i>Replace</a></li>
+                <li><hr class="dropdown-divider"></li>
+                `}
+                <li><a class="dropdown-item delete-msg text-danger" href="#" data-message-id="${m.MessageId}"><i class="bi bi-trash me-2"></i>Delete</a></li>
+            </ul>
+        </div>` : '';
 
     // Bubble layout
     const bubble = `
-        <div class="bubble ${side}">
+        <div class="bubble ${side} position-relative" data-message-id="${m.MessageId}">
             ${nameLabel}
             ${bodyHtml}
             ${meta}
+            ${dropdownMenu}
         </div>`;
 
     const row = `<div class="d-flex ${isMe ? 'justify-content-end' : 'justify-content-start'} mb-1">${bubble}</div>`;
 
     // Append new message and scroll down
     $h.append(row);
+
+    // Re-initialize dropdowns
+    initCustomDropdowns();
+
+    // Add event listeners
+    $('.replace-media-btn').off('click').on('click', function (e) {
+        e.preventDefault();
+        const messageId = $(this).data('message-id');
+        const type = $(this).data('type');
+        const url = $(this).data('url');
+        openReplaceModal(messageId, type, url);
+    });
+
+    $('.clickable-media').off('click').on('click', function () {
+        const url = $(this).data('url');
+        showMediaPreview(url);
+    });
+
     $h.scrollTop($h.prop('scrollHeight'));
+}
+
+// ✅ Show full-size media in modal
+function showMediaPreview(url) {
+    const ext = url.split('.').pop().toLowerCase();
+    let content = '';
+
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+        content = `<img src="${url}" class="img-fluid" style="max-width: 100%; max-height: 80vh; object-fit: contain;" alt="Preview">`;
+    } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
+        content = `<video src="${url}" controls class="w-100" style="max-height: 80vh;"></video>`;
+    } else {
+        content = `<p>Preview not available</p>`;
+    }
+
+    $('#mediaPreviewBody').html(content);
+
+    const modalElement = document.getElementById('mediaPreviewModal');
+    const modal = new bootstrap.Modal(modalElement);
+    modal.show();
 }
 
 function markMessagesAsRead(chatId) {
@@ -583,7 +636,6 @@ function markMessagesAsRead(chatId) {
         type: "POST",
         headers: { 'Authorization': `Bearer ${token}` },
         success: function (resp) {
-            // Optionally update UI read icons
             if (state.messages[chatId]) {
                 state.messages[chatId].forEach(m => {
                     if (m.from !== state.me.id) m.status = 'read';
@@ -593,16 +645,13 @@ function markMessagesAsRead(chatId) {
         }
     });
 }
-//helper
+
 function escapeHtml(s) {
     return $('<div>').text(s || '').html();
 }
 
-
 function statusIcon(status, isMe) {
-    console.log(status);
-
-    if (!isMe) return ''; 
+    if (!isMe) return '';
 
     if (status === 'sent') {
         return '<i class="bi bi-check"></i>';
@@ -616,7 +665,6 @@ function statusIcon(status, isMe) {
     return '';
 }
 
-
 function getFileType(file) {
     const type = file.type.split('/')[0];
     if (type === 'image') return 'image';
@@ -624,8 +672,6 @@ function getFileType(file) {
     if (type === 'audio') return 'audio';
     return 'doc';
 }
-
-
 
 function renderGroupInfo(chat) {
     $("#infoGroup").show();
@@ -667,17 +713,12 @@ function renderGroupInfo(chat) {
     });
 }
 
-
 function showUserInfo(chat) {
-
-    console.log(chat);
-
     $("#infoGroup").hide();
     $("#infoUser").show();
     $("#infoAvatar").attr("src", chat.Avatar || "https://via.placeholder.com/120");
     $("#infoName").text(chat.Title || "—");
 
-    // ✅ Add presence dot
     let presenceDot = '';
     let presenceText = '';
 
@@ -721,55 +762,11 @@ $('#attachVideo').click(() => $('#fileVideo').click());
 $('#attachAudio').click(() => $('#fileAudio').click());
 $('#attachDoc').click(() => $('#fileDoc').click());
 
-
-//$('#fileImage').on('change', function () {
-//    const f = this.files[0]; if (!f) return;
-//    let fileId = "#fileImage";
-//    sendMessage(fileId);
-//    //const url = URL.createObjectURL(f);
-//    //const chatId = state.activeChatId; if (!chatId) return;
-//    //const msg = { id: Date.now(), from: state.me.id, type: 'image', url, at: timeNow(), status: 'sent' };
-//    //appendOutgoingMessage(f);
-//    this.value = '';
-//});
-
-
-//$('#fileVideo').on('change', function () {
-//    const f = this.files[0]; if (!f) return;
-//    let fileId = "#fileVideo";
-//    sendMessage(fileId);
-//    //const url = URL.createObjectURL(f);
-//    //const chatId = state.activeChatId; if (!chatId) return;
-//    //const msg = { id: Date.now(), from: state.me.id, type: 'video', url, at: timeNow(), status: 'sent' };
-//    //appendOutgoingMessage(chatId, msg);
-//    this.value = '';
-//});
-//$('#fileAudio').on('change', function () {
-//    const f = this.files[0]; if (!f) return;
-//    let fileId = "#fileAudio";
-//    sendMessage(fileId);
-//    //const url = URL.createObjectURL(f);
-//    //const chatId = state.activeChatId; if (!chatId) return;
-//    //const msg = { id: Date.now(), from: state.me.id, type: 'audio', url, at: timeNow(), status: 'sent' };
-//    //appendOutgoingMessage(chatId, msg);
-//    this.value = '';
-//});
-//$('#fileDoc').on('change', function () {
-//    const f = this.files[0]; if (!f) return;
-//    let fileId = "#fileDoc";
-//    sendMessage(fileId);
-//    //const chatId = state.activeChatId; if (!chatId) return;
-//    //const msg = { id: Date.now(), from: state.me.id, type: 'doc', nameFile: f.name, size: formatSize(f.size), at: timeNow(), status: 'sent' };
-//    //appendOutgoingMessage(chatId, msg);
-//    this.value = '';
-//});
-
-
 document.addEventListener('DOMContentLoaded', function () {
     const btn = document.getElementById('emojiBtn');
     const input = document.getElementById('messageInput');
 
-    if (!btn || !input) return; // safety check
+    if (!btn || !input) return;
 
     const wrapper = document.createElement('div');
     wrapper.id = 'emojiWrapper';
@@ -886,18 +883,13 @@ $(document).on('click', '.edit-msg', function (e) {
 
     const bubble = $(this).closest('.bubble');
     editingMessageId = bubble.data('message-id');
-    console.log(editingMessageId);
     const chatId = state.activeChatId;
     const msgObj = state.messages[chatId].find(m => m.id === editingMessageId);
 
-    console.log(msgObj);
-
     if (!msgObj) return;
 
-    // Set textarea value
     $('#editMessageInput').val(msgObj.body);
 
-    // Show Bootstrap modal
     const modal = new bootstrap.Modal(document.getElementById('editMessageModal'));
     modal.show();
 });
@@ -911,14 +903,11 @@ $('#saveEditMessage').on('click', function () {
 
     editMessageApi(editingMessageId, newText, (success, msg) => {
         if (success) {
-            // Update state
             const msgObj = state.messages[chatId].find(m => m.id === editingMessageId);
             if (msgObj) msgObj.body = newText;
 
-            // Re-render messages
             renderMessages(chatId);
 
-            // Close modal
             const modalEl = document.getElementById('editMessageModal');
             const modal = bootstrap.Modal.getInstance(modalEl);
             modal.hide();
@@ -932,7 +921,7 @@ $('#saveEditMessage').on('click', function () {
 function editMessageApi(messageId, newText, callback) {
     const token = localStorage.getItem('jwtToken');
 
-    fetch('/api/UserChatAPI/EditMessage', {
+    fetch(sitePath + 'api/UserChatAPI/EditMessage', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -962,7 +951,6 @@ function editMessageApi(messageId, newText, callback) {
             callback(false, err.message);
         });
 }
-
 
 $(document).on('click', '.delete-msg', function (e) {
     e.preventDefault();
@@ -1034,23 +1022,19 @@ function deleteMessageApi(messageId, callback) {
 if (window.chatConnection && !window.chatConnection._messageDeletedAttached) {
     window.chatConnection.on("MessageDeleted", (data) => {
         console.log("🗑️ Message deleted:", data);
-        
+
         if (data && data.MessageId) {
-            // Remove from current chat if it's visible
             const chatId = state.activeChatId;
             if (chatId && state.messages[chatId]) {
                 state.messages[chatId] = state.messages[chatId].filter(m => m.id !== data.MessageId);
-                
-                // Remove from DOM
                 $(`.bubble[data-message-id="${data.MessageId}"]`).closest('.d-flex').remove();
             }
         }
     });
-    
+
     window.chatConnection._messageDeletedAttached = true;
 }
 
-// When file is chosen (for image)
 document.getElementById("fileImage").addEventListener("change", function (e) {
     var file = e.target.files[0];
     attachedFile = "#fileImage";
@@ -1075,7 +1059,6 @@ document.getElementById("fileImage").addEventListener("change", function (e) {
     }
 });
 
-// Video file attachment
 document.getElementById("fileVideo").addEventListener("change", function (e) {
     var file = e.target.files[0];
     attachedFile = "#fileVideo";
@@ -1100,7 +1083,6 @@ document.getElementById("fileVideo").addEventListener("change", function (e) {
     }
 });
 
-// Audio file attachment
 document.getElementById("fileAudio").addEventListener("change", function (e) {
     var file = e.target.files[0];
     attachedFile = "#fileAudio";
@@ -1131,19 +1113,17 @@ document.getElementById("fileAudio").addEventListener("change", function (e) {
     }
 });
 
-// Document file attachment
 document.getElementById("fileDoc").addEventListener("change", function (e) {
     var file = e.target.files[0];
     attachedFile = "#fileDoc";
     attachedType = "doc";
 
     if (file) {
-        const fileSize = (file.size / 1024).toFixed(2); // KB
-        const fileSizeDisplay = fileSize > 1024 
-            ? (fileSize / 1024).toFixed(2) + ' MB' 
+        const fileSize = (file.size / 1024).toFixed(2);
+        const fileSizeDisplay = fileSize > 1024
+            ? (fileSize / 1024).toFixed(2) + ' MB'
             : fileSize + ' KB';
-        
-        // Get file extension icon
+
         const ext = file.name.split('.').pop().toLowerCase();
         let iconClass = 'bi-file-earmark-text';
         if (ext === 'pdf') iconClass = 'bi-file-earmark-pdf';
@@ -1175,7 +1155,6 @@ document.getElementById("fileDoc").addEventListener("change", function (e) {
     }
 });
 
-// Send button click handler
 document.getElementById("sendBtn").addEventListener("click", function () {
     const messageText = document.getElementById("messageInput").value.trim();
 
@@ -1186,3 +1165,162 @@ document.getElementById("sendBtn").addEventListener("click", function () {
 
     sendMessage(attachedFile);
 });
+
+// ✅ Replace Media Functions
+function openReplaceModal(messageId, messageType, currentUrl) {
+    currentMediaReplace = {
+        messageId: messageId,
+        messageType: messageType,
+        currentUrl: currentUrl
+    };
+
+    let currentPreview = '';
+    if (messageType === 'image') {
+        currentPreview = `<img src="${currentUrl}" class="img-fluid" alt="Current">`;
+    } else if (messageType === 'video') {
+        currentPreview = `<video src="${currentUrl}" controls class="w-100"></video>`;
+    } else if (messageType === 'audio') {
+        currentPreview = `<audio src="${currentUrl}" controls class="w-100"></audio>`;
+    } else if (messageType === 'doc') {
+        currentPreview = `<a href="${currentUrl}" target="_blank">View Current Document</a>`;
+    }
+
+    $('#currentMediaPreview').html(currentPreview);
+    $('#newMediaPreview').hide();
+    $('#replaceFileInput').val('');
+
+    const modalElement = document.getElementById('mediaReplaceModal');
+    const modal = new bootstrap.Modal(modalElement);
+    modal.show();
+}
+
+function previewNewMedia(file) {
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        let preview = '';
+        if (file.type.startsWith('image/')) {
+            preview = `<img src="${e.target.result}" class="img-fluid" alt="New">`;
+        } else if (file.type.startsWith('video/')) {
+            preview = `<video src="${e.target.result}" controls class="w-100"></video>`;
+        } else if (file.type.startsWith('audio/')) {
+            preview = `<audio src="${e.target.result}" controls class="w-100"></audio>`;
+        } else {
+            preview = `<p>File: ${file.name} (${(file.size / 1024).toFixed(2)} KB)</p>`;
+        }
+
+        $('#newMediaContent').html(preview);
+        $('#newMediaPreview').show();
+    };
+    reader.readAsDataURL(file);
+}
+
+function handleMediaReplace() {
+    const fileInput = document.getElementById('replaceFileInput');
+    const file = fileInput.files[0];
+
+    if (!file) {
+        Swal.fire('Warning', 'Please select a file to replace', 'warning');
+        return;
+    }
+
+    const validation = validateFile(file);
+    if (!validation.valid) {
+        Swal.fire({
+            text: validation.message,
+            icon: "warning",
+            confirmButtonText: "Ok",
+            customClass: { confirmButton: "btn btn-primary" }
+        });
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('MessageId', currentMediaReplace.messageId);
+    formData.append('MediaFile', file);
+    formData.append('MessageType', currentMediaReplace.messageType);
+
+    const token = localStorage.getItem('jwtToken');
+    const url = sitePath + "api/UserChatAPI/ReplaceMedia";
+
+    Swal.fire({
+        title: 'Uploading...',
+        text: 'Please wait while we replace the file',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    $.ajax({
+        url: url,
+        type: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function (resp) {
+            Swal.close();
+
+            if (resp.StatusCode === 200) {
+                const modalElement = document.getElementById('mediaReplaceModal');
+                const modal = bootstrap.Modal.getInstance(modalElement);
+                modal.hide();
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Success',
+                    text: 'Media replaced successfully',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+
+                const chatId = state.activeChatId;
+                const chat = state.chats.find(c => c.Id === chatId);
+                if (chat) {
+                    getMessages(chatId, chat.Type);
+                }
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: resp.Message || 'Failed to replace media'
+                });
+            }
+        },
+        error: function (xhr, status, error) {
+            Swal.close();
+            console.error('Replace media error:', error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'An error occurred while replacing media. Please try again.'
+            });
+        }
+    });
+}
+
+if (window.chatConnection && !window.chatConnection._mediaReplacedAttached) {
+    window.chatConnection.on("MediaReplaced", (data) => {
+        console.log("📁 Media replaced:", data);
+
+        if (data && data.MessageId) {
+            const chatId = state.activeChatId;
+            if (chatId && state.messages[chatId]) {
+                const msg = state.messages[chatId].find(m => m.id === data.MessageId);
+                if (msg) {
+                    msg.url = data.MediaUrl;
+                    msg.nameFile = data.FileName;
+                    msg.size = data.FileSize;
+                    msg.type = data.MessageType.toLowerCase();
+
+                    renderMessages(chatId);
+                }
+            }
+        }
+    });
+
+    window.chatConnection._mediaReplacedAttached = true;
+}
