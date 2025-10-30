@@ -278,6 +278,144 @@
             .message-doc .bi {
                 flex-shrink: 0;
             }
+
+        .file-preview {
+            background: #e3f2fd;
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 8px;
+            margin-bottom: 8px;
+            display: inline-block;
+            max-width: 100%;
+        }
+
+        .file-preview-doc {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #e3f2fd;
+            border-radius: 12px;
+            min-width: 250px;
+            position: relative;
+        }
+
+            .file-preview-doc i {
+                font-size: 2rem;
+                color: #1976d2;
+            }
+
+            .file-preview-doc .file-info {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .file-preview-doc .file-name {
+                font-weight: 500;
+                color: #1565c0;
+                margin-bottom: 2px;
+                text-decoration: none;
+                display: block;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .file-preview-doc .file-meta {
+                font-size: 0.75rem;
+                color: #666;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+        .file-preview-image,
+        .file-preview-video {
+            background: #e3f2fd;
+            border-radius: 12px;
+            padding: 8px;
+            overflow: hidden;
+        }
+
+            .file-preview-image img {
+                max-width: 100%;
+                border-radius: 8px;
+                display: block;
+            }
+
+            .file-preview-video video {
+                width: 100%;
+                max-width: 300px;
+                border-radius: 8px;
+            }
+
+        .file-preview-audio {
+            background: #e3f2fd;
+            border-radius: 12px;
+            padding: 12px;
+            min-width: 250px;
+        }
+
+            .file-preview-audio audio {
+                width: 100%;
+            }
+
+        .file-preview .btn-close {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            opacity: 0.7;
+        }
+
+            .file-preview .btn-close:hover {
+                opacity: 1;
+                background: rgba(0, 0, 0, 0.7);
+            }
+
+        /* Message bubble styling for files */
+        .message-bubble .message-doc {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            min-width: 200px;
+            max-width: 100%;
+        }
+
+            .message-bubble .message-doc i {
+                font-size: 1.8rem;
+                flex-shrink: 0;
+            }
+
+            .message-bubble .message-doc a {
+                text-decoration: none;
+                color: #0d6efd;
+                font-weight: 500;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+                .message-bubble .message-doc a:hover {
+                    text-decoration: underline;
+                }
+
+            .message-bubble .message-doc small {
+                color: #6c757d;
+                font-size: 0.75rem;
+            }
     </style>
 }
 
@@ -520,8 +658,3 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="~/scripts/community/chat/chathistory.js" asp-append-version="true"></script>
 }
-
-@* @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="~/scripts/community/chat/chathistory.js" asp-append-version="true"></script>
-} *@

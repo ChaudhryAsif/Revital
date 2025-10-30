@@ -601,23 +601,34 @@ namespace HrManagement.WebApi
                     return BadRequest(new { StatusCode = 400, Message = "Message not found or you don't have permission." });
                 }
 
-                // Delete old file
+                // Delete old file if it exists
                 if (!string.IsNullOrEmpty(message.MediaUrl))
                 {
-                    var oldFilePath = Path.Combine(_env.WebRootPath, message.MediaUrl.TrimStart('/'));
+                    var oldFilePath = Path.Combine(_env.WebRootPath, message.MediaUrl.TrimStart('/').Replace("/", "\\"));
                     if (System.IO.File.Exists(oldFilePath))
                     {
-                        System.IO.File.Delete(oldFilePath);
+                        try
+                        {
+                            System.IO.File.Delete(oldFilePath);
+                        }
+                        catch (Exception ex)
+                        {
+                            ExceptionLogger.LogException(ex);
+                        }
                     }
                 }
 
                 // Upload new file
                 var uploadPath = Path.Combine(_env.WebRootPath, "Uploads", "ChatMedia");
-                if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+                if (!Directory.Exists(uploadPath))
+                {
+                    Directory.CreateDirectory(uploadPath);
+                }
 
                 var fileName = $"{Guid.NewGuid()}_{Path.GetFileName(MediaFile.FileName)}";
                 var originalFileName = Path.GetFileName(MediaFile.FileName);
 
+                // ✅ Validate file type
                 var allowedTypes = new[]
                 {
             "image/jpeg", "image/png", "image/gif", "image/webp",
@@ -640,9 +651,10 @@ namespace HrManagement.WebApi
 
                 if (MediaFile.Length > 10 * 1024 * 1024)
                 {
-                    return BadRequest(new { StatusCode = 400, Message = "File too large." });
+                    return BadRequest(new { StatusCode = 400, Message = "File too large. Maximum size is 10 MB." });
                 }
 
+                // Save the new file
                 var filePath = Path.Combine(uploadPath, fileName);
                 using (var stream = new FileStream(filePath, FileMode.Create))
                 {
@@ -651,15 +663,37 @@ namespace HrManagement.WebApi
 
                 var mediaUrl = Path.Combine("/Uploads/ChatMedia", fileName).Replace("\\", "/");
                 var fileSize = (MediaFile.Length / 1024).ToString() + " KB";
-                var mediaThumbnailUrl = (MessageType?.ToLower() == "image" || MessageType?.ToLower() == "video") ? mediaUrl : null;
 
-                // Update database
+                // ✅ Determine actual message type based on file content type
+                string actualMessageType = "doc"; // default
+                if (MediaFile.ContentType.StartsWith("image/"))
+                {
+                    actualMessageType = "image";
+                }
+                else if (MediaFile.ContentType.StartsWith("video/"))
+                {
+                    actualMessageType = "video";
+                }
+                else if (MediaFile.ContentType.StartsWith("audio/"))
+                {
+                    actualMessageType = "audio";
+                }
+
+                // ✅ Determine media thumbnail
+                string mediaThumbnailUrl = null;
+                if (actualMessageType == "image" || actualMessageType == "video")
+                {
+                    mediaThumbnailUrl = mediaUrl;
+                }
+
+                // ✅ Update database - INCLUDING MessageType field
                 await connection.ExecuteAsync(@"
             UPDATE ChatMessages 
             SET MediaUrl = @MediaUrl, 
                 MediaThumbnailUrl = @MediaThumbnailUrl,
                 FileName = @FileName,
                 FileSize = @FileSize,
+                MessageType = @MessageType,
                 ModifiedById = @UserId,
                 ModifiedBy = @ModifiedBy,
                 ModifiedDate = GETDATE()
@@ -670,22 +704,33 @@ namespace HrManagement.WebApi
                         MediaThumbnailUrl = mediaThumbnailUrl,
                         FileName = originalFileName,
                         FileSize = fileSize,
+                        MessageType = actualMessageType, // ✅ Update the type!
                         MessageId,
                         UserId = loggedInUserId,
                         ModifiedBy = fullName
                     }
                 );
 
-                // Notify via SignalR
+                // Notify via SignalR with correct type
                 await _hubContext.Clients.All.SendAsync("MediaReplaced", new
                 {
                     MessageId,
                     MediaUrl = mediaUrl,
                     FileName = originalFileName,
-                    FileSize = fileSize
+                    FileSize = fileSize,
+                    MessageType = actualMessageType // ✅ Send correct type
                 });
 
-                return Ok(new { StatusCode = 200, Message = "Media replaced successfully" });
+                return Ok(new
+                {
+                    StatusCode = 200,
+                    Message = "Media replaced successfully",
+                    Data = new
+                    {
+                        MediaUrl = mediaUrl,
+                        MessageType = actualMessageType
+                    }
+                });
             }
             catch (Exception ex)
             {

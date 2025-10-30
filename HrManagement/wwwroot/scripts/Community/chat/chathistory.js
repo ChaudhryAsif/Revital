@@ -217,28 +217,26 @@ function renderMessages(messages) {
                 content = `<div>${escapeHtml(msg.Body || msg.MessageText)}</div>`;
             } else if (msg.Type === 'image' || msg.Type === 'Image') {
                 content = `
-                    <div class="message-media media-edit-overlay">
-                        <img src="${msg.Url || msg.MediaUrl}" class="media-thumbnail clickable-media" 
-                             data-url="${msg.Url || msg.MediaUrl}" alt="Image">
-                    </div>`;
+        <div class="message-media">
+            <img src="${msg.Url || msg.MediaUrl}" class="clickable-media" 
+                 data-url="${msg.Url || msg.MediaUrl}" alt="Image">
+        </div>`;
             } else if (msg.Type === 'video' || msg.Type === 'Video') {
                 content = `
-                    <div class="message-media">
-                        <video src="${msg.Url || msg.MediaUrl}" controls style="max-width: 300px;"></video>
-                    </div>`;
+        <div class="message-media">
+            <video src="${msg.Url || msg.MediaUrl}" controls style="max-width: 300px;"></video>
+        </div>`;
             } else if (msg.Type === 'audio' || msg.Type === 'Audio') {
                 content = `
-                    <div class="message-media">
-                        <audio src="${msg.Url || msg.MediaUrl}" controls></audio>
-                    </div>`;
-            } // In the renderMessages function, update the document section:
-            else if (msg.Type === 'doc' || msg.Type === 'Document') {
-                // Get file extension
+        <div class="message-media">
+            <audio src="${msg.Url || msg.MediaUrl}" controls></audio>
+        </div>`;
+            } else if (msg.Type === 'doc' || msg.Type === 'Document') {
                 const fileName = msg.NameFile || msg.FileName || 'Document';
                 const fileUrl = msg.Url || msg.MediaUrl || '#';
                 const fileSize = msg.Size || msg.FileSize || '';
 
-                // Get extension from URL if filename doesn't have it
+                // ✅ FIX: Check if it's actually a video file by extension
                 let ext = '';
                 if (fileName.includes('.')) {
                     ext = fileName.split('.').pop().toLowerCase();
@@ -246,30 +244,52 @@ function renderMessages(messages) {
                     ext = fileUrl.split('.').pop().toLowerCase();
                 }
 
-                // Determine icon based on file extension
-                let iconClass = 'bi-file-earmark-text';
-                if (ext === 'pdf') {
-                    iconClass = 'bi-file-earmark-pdf text-danger';
-                } else if (ext === 'doc' || ext === 'docx') {
-                    iconClass = 'bi-file-earmark-word text-primary';
-                } else if (ext === 'xls' || ext === 'xlsx') {
-                    iconClass = 'bi-file-earmark-excel text-success';
-                } else if (ext === 'ppt' || ext === 'pptx') {
-                    iconClass = 'bi-file-earmark-ppt text-warning';
-                } else if (ext === 'txt') {
-                    iconClass = 'bi-file-earmark-text text-secondary';
+                // ✅ If it's a video extension, render as video player instead of document
+                if (['mp4', 'webm', 'ogg', 'mov', 'avi'].includes(ext)) {
+                    content = `
+            <div class="message-media">
+                <video src="${fileUrl}" controls style="max-width: 300px;"></video>
+            </div>`;
                 }
+                // ✅ If it's an image extension, render as image instead of document
+                else if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+                    content = `
+            <div class="message-media">
+                <img src="${fileUrl}" class="clickable-media" 
+                     data-url="${fileUrl}" alt="Image">
+            </div>`;
+                }
+                // ✅ If it's an audio extension, render as audio player instead of document
+                else if (['mp3', 'wav', 'ogg', 'aac', 'm4a'].includes(ext)) {
+                    content = `
+            <div class="message-media">
+                <audio src="${fileUrl}" controls></audio>
+            </div>`;
+                }
+                // Otherwise, render as document with appropriate icon
+                else {
+                    let iconClass = 'bi-file-earmark-text text-secondary';
+                    if (ext === 'pdf') {
+                        iconClass = 'bi-file-earmark-pdf text-danger';
+                    } else if (ext === 'doc' || ext === 'docx') {
+                        iconClass = 'bi-file-earmark-word text-primary';
+                    } else if (ext === 'xls' || ext === 'xlsx') {
+                        iconClass = 'bi-file-earmark-excel text-success';
+                    } else if (ext === 'ppt' || ext === 'pptx') {
+                        iconClass = 'bi-file-earmark-ppt text-warning';
+                    }
 
-                content = `
-        <div class="d-flex align-items-center gap-2 p-2 border rounded bg-light" style="min-width: 200px;">
-            <i class="bi ${iconClass} fs-3"></i>
-            <div class="flex-grow-1" style="min-width: 0;">
-                <a href="${fileUrl}" target="_blank" download class="text-decoration-none d-block text-truncate fw-semibold" style="max-width: 200px;" title="${fileName}">
-                    ${fileName}
-                </a>
-                ${fileSize ? `<small class="text-muted d-block">${fileSize}</small>` : ''}
-            </div>
-        </div>`;
+                    content = `
+            <div class="d-flex align-items-center gap-2 p-2">
+                <i class="bi ${iconClass} fs-3"></i>
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <a href="${fileUrl}" target="_blank" download title="${fileName}">
+                        ${fileName}
+                    </a>
+                    ${fileSize ? `<small class="text-muted d-block">${fileSize}</small>` : ''}
+                </div>
+            </div>`;
+                }
             }
 
             const senderName = !isMe && msg.Name ? `<div class="small text-muted mb-1">${msg.Name}</div>` : '';
@@ -442,6 +462,7 @@ function previewNewMedia(file) {
     reader.readAsDataURL(file);
 }
 
+// Handle Media Replace Function
 function handleMediaReplace() {
     const fileInput = document.getElementById('replaceFileInput');
     const file = fileInput.files[0];
@@ -451,13 +472,60 @@ function handleMediaReplace() {
         return;
     }
 
+    // Add file validation like in Chat.cshtml
+    const allowedTypes = [
+        "image/jpeg", "image/png", "image/gif", "image/webp",
+        "video/mp4", "video/webm", "video/ogg",
+        "audio/mpeg", "audio/wav", "audio/ogg",
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "text/plain"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        Swal.fire({
+            text: "File type not allowed.",
+            icon: "warning",
+            confirmButtonText: "Ok",
+            customClass: { confirmButton: "btn btn-primary" }
+        });
+        return;
+    }
+
+    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+    if (file.size > MAX_FILE_SIZE) {
+        Swal.fire({
+            text: "File size must be less than 10 MB.",
+            icon: "warning",
+            confirmButtonText: "Ok",
+            customClass: { confirmButton: "btn btn-primary" }
+        });
+        return;
+    }
+
     const formData = new FormData();
     formData.append('MessageId', historyState.currentMediaReplace.messageId);
     formData.append('MediaFile', file);
     formData.append('MessageType', historyState.currentMediaReplace.messageType);
-    const token = localStorage.getItem('jwtToken');
 
+    const token = localStorage.getItem('jwtToken');
     const url = sitePath + "api/UserChatAPI/ReplaceMedia";
+
+    // Show loading indicator
+    Swal.fire({
+        title: 'Uploading...',
+        text: 'Please wait while we replace the file',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
 
     $.ajax({
         url: url,
@@ -467,21 +535,40 @@ function handleMediaReplace() {
         processData: false,
         contentType: false,
         success: function (resp) {
+            Swal.close();
+
             if (resp.StatusCode === 200) {
-                // ✅ Use Bootstrap 5 native modal
+                // ✅ Close modal
                 const modalElement = document.getElementById('mediaReplaceModal');
                 const modal = bootstrap.Modal.getInstance(modalElement);
                 modal.hide();
 
-                Swal.fire('Success', 'Media replaced successfully', 'success');
-                // Reload messages
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Success',
+                    text: 'Media replaced successfully',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+
+                // ✅ Reload messages to show updated media
                 loadMessages(historyState.selectedChatId, historyState.selectedChatType);
             } else {
-                Swal.fire('Error', resp.Message || 'Failed to replace media', 'error');
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: resp.Message || 'Failed to replace media'
+                });
             }
         },
-        error: function () {
-            Swal.fire('Error', 'An error occurred while replacing media', 'error');
+        error: function (xhr, status, error) {
+            Swal.close();
+            console.error('Replace media error:', error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'An error occurred while replacing media. Please try again.'
+            });
         }
     });
 }
@@ -754,4 +841,192 @@ function deleteMessageApi(messageId, callback) {
             console.error('Delete message failed:', err);
             callback(false, err.message);
         });
+        
+    // handle file previews before sending
+
+    // Document file attachment with preview
+    document.getElementById("fileDoc")?.addEventListener("change", function (e) {
+        var file = e.target.files[0];
+
+        if (file) {
+            const fileSize = (file.size / 1024).toFixed(2);
+            const fileSizeDisplay = fileSize > 1024
+                ? (fileSize / 1024).toFixed(2) + ' MB'
+                : fileSize + ' KB';
+
+            const ext = file.name.split('.').pop().toLowerCase();
+            let iconClass = 'bi-file-earmark-text text-primary';
+            if (ext === 'pdf') iconClass = 'bi-file-earmark-pdf text-danger';
+            else if (ext === 'doc' || ext === 'docx') iconClass = 'bi-file-earmark-word text-primary';
+            else if (ext === 'xls' || ext === 'xlsx') iconClass = 'bi-file-earmark-excel text-success';
+            else if (ext === 'ppt' || ext === 'pptx') iconClass = 'bi-file-earmark-ppt text-warning';
+
+            const currentTime = new Date().toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            });
+
+            const previewArea = document.querySelector(".chat-input");
+
+            // Remove any existing preview
+            const existingPreview = previewArea.querySelector(".file-preview");
+            if (existingPreview) existingPreview.remove();
+
+            const preview = document.createElement("div");
+            preview.classList.add("file-preview", "file-preview-doc");
+            preview.innerHTML = `
+                <i class="bi ${iconClass}"></i>
+                <div class="file-info">
+                    <a href="#" class="file-name" title="${file.name}">${file.name}</a>
+                    <div class="file-meta">
+                        <span>${fileSizeDisplay}</span>
+                        <span>${currentTime}</span>
+                    </div>
+                </div>
+                <button class="btn btn-sm btn-outline-danger" id="removeAttachment" style="margin-left: auto;">×</button>
+            `;
+            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
+
+            document.getElementById("removeAttachment").onclick = () => {
+                preview.remove();
+                e.target.value = '';
+            };
+        }
+    });
+
+    // Image file attachment with preview
+    document.getElementById("fileImage")?.addEventListener("change", function (e) {
+        var file = e.target.files[0];
+
+        if (file) {
+            const currentTime = new Date().toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            });
+
+            const previewArea = document.querySelector(".chat-input");
+
+            // Remove any existing preview
+            const existingPreview = previewArea.querySelector(".file-preview");
+            if (existingPreview) existingPreview.remove();
+
+            const preview = document.createElement("div");
+            preview.classList.add("file-preview", "file-preview-image");
+            preview.innerHTML = `
+                <img src="${URL.createObjectURL(file)}" alt="Preview">
+                <div class="file-meta text-end mt-2 pe-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
+                <button class="btn-close" id="removeAttachment" aria-label="Close"></button>
+            `;
+            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
+
+            document.getElementById("removeAttachment").onclick = () => {
+                preview.remove();
+                e.target.value = '';
+            };
+        }
+    });
+
+    // Video file attachment with preview
+    document.getElementById("fileVideo")?.addEventListener("change", function (e) {
+        var file = e.target.files[0];
+
+        if (file) {
+            const currentTime = new Date().toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            });
+
+            const previewArea = document.querySelector(".chat-input");
+
+            // Remove any existing preview
+            const existingPreview = previewArea.querySelector(".file-preview");
+            if (existingPreview) existingPreview.remove();
+
+            const preview = document.createElement("div");
+            preview.classList.add("file-preview", "file-preview-video");
+            preview.innerHTML = `
+                <video src="${URL.createObjectURL(file)}" controls></video>
+                <div class="file-meta text-end mt-2 pe-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
+                <button class="btn-close" id="removeAttachment" aria-label="Close"></button>
+            `;
+            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
+
+            document.getElementById("removeAttachment").onclick = () => {
+                preview.remove();
+                e.target.value = '';
+            };
+        }
+    });
+
+    // Audio file attachment with preview
+    document.getElementById("fileAudio")?.addEventListener("change", function (e) {
+        var file = e.target.files[0];
+
+        if (file) {
+            const currentTime = new Date().toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            });
+
+            const previewArea = document.querySelector(".chat-input");
+
+            // Remove any existing preview
+            const existingPreview = previewArea.querySelector(".file-preview");
+            if (existingPreview) existingPreview.remove();
+
+            const preview = document.createElement("div");
+            preview.classList.add("file-preview", "file-preview-audio");
+            preview.innerHTML = `
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <i class="bi bi-music-note-beamed fs-4 text-primary"></i>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold text-truncate" style="max-width: 200px;">${file.name}</div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger" id="removeAttachment">×</button>
+                </div>
+                <audio src="${URL.createObjectURL(file)}" controls class="w-100"></audio>
+                <div class="file-meta text-end mt-2" style="color: #666; font-size: 0.75rem;">${currentTime}</div>
+            `;
+            previewArea.insertBefore(preview, previewArea.querySelector('.input-group'));
+
+            document.getElementById("removeAttachment").onclick = () => {
+                preview.remove();
+                e.target.value = '';
+            };
+        }
+    });
+
+    // UPDATE the SignalR MediaReplaced listener at the end of the file
+
+    // Listen for media replacement via SignalR
+    if (window.chatConnection && !window.chatConnection._mediaReplacedAttached) {
+        window.chatConnection.on("MediaReplaced", (data) => {
+            console.log("📁 Media replaced:", data);
+
+            if (data && data.MessageId) {
+                // Find and update the message in state
+                const msg = historyState.messages.find(m => (m.MessageId || m.Id) === data.MessageId);
+                if (msg) {
+                    msg.Url = data.MediaUrl;
+                    msg.MediaUrl = data.MediaUrl;
+                    msg.NameFile = data.FileName;
+                    msg.FileName = data.FileName;
+                    msg.Size = data.FileSize;
+                    msg.FileSize = data.FileSize;
+                    msg.Type = data.MessageType; // ✅ Update the type!
+
+                    // Re-render messages if we're viewing this chat
+                    if (historyState.selectedChatId) {
+                        renderMessages(historyState.messages);
+                    }
+                }
+            }
+        });
+
+        window.chatConnection._mediaReplacedAttached = true;
+    }
 }
