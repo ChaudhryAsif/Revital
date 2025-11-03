@@ -1,0 +1,751 @@
+﻿@{
+    ViewData["Title"] = "Template Designer";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+
+    <link href="@Url.Content("/assets/plugins/global/plugins.bundle.css")" rel="stylesheet" />
+    <link href="@Url.Content("/assets/css/style.bundle.css")" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            overflow: hidden;
+        }
+
+        /* Main Layout */
+        .designer-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Top Header */
+        .designer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: #fff;
+            border-bottom: 1px solid #e5e7eb;
+            height: 60px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #6b7280;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+            .back-btn:hover {
+                background: #f3f4f6;
+                color: #111827;
+            }
+
+        .header-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .header-right {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-link {
+            background: transparent;
+            color: #3b82f6;
+        }
+
+            .btn-link:hover {
+                background: #eff6ff;
+            }
+
+        .btn-outline {
+            background: #fff;
+            border: 1px solid #d1d5db;
+            color: #374151;
+        }
+
+            .btn-outline:hover {
+                background: #f9fafb;
+            }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: #fff;
+        }
+
+            .btn-primary:hover {
+                background: #2563eb;
+            }
+
+        /* Toolbar */
+        .designer-toolbar {
+            display: flex;
+            align-items: center;
+            padding: 8px 20px;
+            background: #fff;
+            border-bottom: 1px solid #e5e7eb;
+            gap: 15px;
+            height: 50px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 5px;
+            padding-right: 15px;
+            border-right: 1px solid #e5e7eb;
+        }
+
+            .toolbar-group:last-child {
+                border-right: none;
+                margin-left: auto;
+            }
+
+        .toolbar-btn {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #6b7280;
+            position: relative;
+        }
+
+            .toolbar-btn:hover {
+                background: #f3f4f6;
+                color: #111827;
+            }
+
+            .toolbar-btn.active {
+                background: #3b82f6;
+                color: #fff;
+            }
+
+            .toolbar-btn .badge {
+                position: absolute;
+                top: -4px;
+                right: -4px;
+                background: #10b981;
+                color: white;
+                font-size: 10px;
+                padding: 2px 5px;
+                border-radius: 10px;
+                font-weight: 600;
+            }
+
+        /* Text Formatting Toolbar (Hidden by default) */
+        .text-formatting-toolbar {
+            display: none;
+            align-items: center;
+            padding: 8px 20px;
+            background: #fff;
+            border-bottom: 1px solid #e5e7eb;
+            gap: 10px;
+        }
+
+            .text-formatting-toolbar.show {
+                display: flex;
+            }
+
+        .format-select {
+            padding: 6px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        /* Main Content Area */
+        .designer-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Left Sidebar */
+        .left-sidebar {
+            width: 340px;
+            background: #fff;
+            border-right: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s;
+        }
+
+            .left-sidebar.hidden {
+                transform: translateX(-100%);
+            }
+
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .sidebar-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #6b7280;
+            font-size: 18px;
+        }
+
+            .close-btn:hover {
+                color: #111827;
+            }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* Element Grid */
+        .element-section {
+            margin-bottom: 25px;
+        }
+
+        .section-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #6b7280;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .element-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .element-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 10px;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: grab;
+            transition: all 0.2s;
+        }
+
+            .element-item:hover {
+                border-color: #3b82f6;
+                box-shadow: 0 2px 8px rgba(59, 130, 246, 0.15);
+            }
+
+            .element-item:active {
+                cursor: grabbing;
+            }
+
+            .element-item i {
+                font-size: 24px;
+                margin-bottom: 8px;
+                color: #6b7280;
+            }
+
+            .element-item.fillable i {
+                color: #3b82f6;
+            }
+
+            .element-item span {
+                font-size: 12px;
+                color: #374151;
+                font-weight: 500;
+            }
+
+            .element-item.fillable span {
+                color: #3b82f6;
+            }
+
+        .drag-handle {
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: #d1d5db;
+        }
+
+        /* Canvas Area */
+        .canvas-area {
+            flex: 1;
+            background: #f5f7fa;
+            overflow-y: auto;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .canvas-wrapper {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .page-container {
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            min-height: 1100px;
+            padding: 60px;
+            position: relative;
+        }
+
+        .page-add-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            margin: 0 auto;
+            background: #fff;
+            border: 2px dashed #d1d5db;
+            border-radius: 50%;
+            cursor: pointer;
+            color: #9ca3af;
+            transition: all 0.2s;
+        }
+
+            .page-add-btn:hover {
+                border-color: #3b82f6;
+                color: #3b82f6;
+                background: #eff6ff;
+            }
+
+        /* Document Element */
+        .doc-element {
+            position: relative;
+            margin-bottom: 20px;
+            border: 2px solid transparent;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+            .doc-element:hover {
+                border-color: #3b82f6;
+            }
+
+            .doc-element.selected {
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            }
+
+        .element-toolbar {
+            position: absolute;
+            top: -35px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            background: #1f2937;
+            padding: 4px;
+            border-radius: 6px;
+            gap: 2px;
+            z-index: 10;
+        }
+
+        .doc-element.selected .element-toolbar {
+            display: flex;
+        }
+
+        .element-toolbar-btn {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+            .element-toolbar-btn:hover {
+                background: #374151;
+            }
+
+        .element-drag-handle {
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: move;
+            color: #d1d5db;
+            display: none;
+        }
+
+        .doc-element:hover .element-drag-handle {
+            display: block;
+        }
+
+        /* Right Properties Panel */
+        .right-panel {
+            width: 320px;
+            background: #fff;
+            border-left: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s;
+        }
+
+            .right-panel.hidden {
+                transform: translateX(100%);
+            }
+
+        .properties-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .property-group {
+            margin-bottom: 20px;
+        }
+
+        .property-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+
+        .property-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .margin-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .margin-input {
+            padding: 6px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* Editable Content */
+        [contenteditable="true"] {
+            outline: none;
+        }
+
+            [contenteditable="true"]:focus {
+                background: #eff6ff;
+            }
+    </style>
+</head>
+<body>
+    <div class="designer-container">
+        <!-- Header -->
+        <div class="designer-header">
+            <div class="header-left">
+                <a href="@Url.Action("Index", "Template")" class="back-btn">
+                    <i class="fas fa-chevron-left"></i> Back
+                </a>
+                <span class="header-title">New Template</span>
+            </div>
+            <div class="header-right">
+                <button class="btn btn-link" id="btnPublish">Publish</button>
+                <button class="btn btn-outline" id="btnUseTemplate">Use Template</button>
+                <button class="btn btn-primary" id="btnSave">Save</button>
+            </div>
+        </div>
+
+        <!-- Main Toolbar -->
+        <div class="designer-toolbar">
+            <div class="toolbar-group">
+                <button class="toolbar-btn active" id="btnAddElement" title="Add an Element">
+                    <i class="fas fa-plus"></i>
+                    <span class="badge">New</span>
+                </button>
+                <button class="toolbar-btn" id="btnPages" title="Pages">
+                    <i class="far fa-file"></i>
+                </button>
+                <button class="toolbar-btn" id="btnVariables" title="Document Variables">
+                    <i class="fas fa-code"></i>
+                </button>
+                <button class="toolbar-btn" id="btnSettings" title="Settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+                <button class="toolbar-btn" id="btnHelp" title="Help">
+                    <i class="far fa-question-circle"></i>
+                </button>
+            </div>
+            <div class="toolbar-group">
+                <button class="toolbar-btn" id="btnUndo" title="Undo">
+                    <i class="fas fa-undo"></i>
+                </button>
+                <button class="toolbar-btn" id="btnRedo" title="Redo">
+                    <i class="fas fa-redo"></i>
+                </button>
+                <button class="toolbar-btn" id="btnMore" title="More">
+                    <i class="fas fa-ellipsis-h"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Text Formatting Toolbar -->
+        <div class="text-formatting-toolbar" id="textFormattingToolbar">
+            <select class="format-select" id="fontFamily">
+                <option value="Open Sans">Open Sans</option>
+                <option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Courier New">Courier New</option>
+            </select>
+            <select class="format-select" id="fontSize">
+                <option value="12px">12px</option>
+                <option value="14px">14px</option>
+                <option value="16px">16px</option>
+                <option value="18px">18px</option>
+                <option value="24px">24px</option>
+                <option value="32px" selected>32px</option>
+            </select>
+            <select class="format-select" id="textStyle">
+                <option value="normal">Normal</option>
+                <option value="heading1">Heading 1</option>
+                <option value="heading2" selected>Heading 2</option>
+                <option value="heading3">Heading 3</option>
+            </select>
+            <div class="toolbar-group">
+                <button class="toolbar-btn" data-command="bold" title="Bold">
+                    <i class="fas fa-bold"></i>
+                </button>
+                <button class="toolbar-btn" data-command="italic" title="Italic">
+                    <i class="fas fa-italic"></i>
+                </button>
+                <button class="toolbar-btn" data-command="underline" title="Underline">
+                    <i class="fas fa-underline"></i>
+                </button>
+                <button class="toolbar-btn" data-command="strikethrough" title="Strikethrough">
+                    <i class="fas fa-strikethrough"></i>
+                </button>
+            </div>
+            <div class="toolbar-group">
+                <button class="toolbar-btn" data-command="justifyLeft" title="Align Left">
+                    <i class="fas fa-align-left"></i>
+                </button>
+                <button class="toolbar-btn active" data-command="justifyCenter" title="Align Center">
+                    <i class="fas fa-align-center"></i>
+                </button>
+                <button class="toolbar-btn" data-command="justifyRight" title="Align Right">
+                    <i class="fas fa-align-right"></i>
+                </button>
+                <button class="toolbar-btn" data-command="justifyFull" title="Justify">
+                    <i class="fas fa-align-justify"></i>
+                </button>
+            </div>
+            <div class="toolbar-group">
+                <button class="toolbar-btn" data-command="insertUnorderedList" title="Bullet List">
+                    <i class="fas fa-list-ul"></i>
+                </button>
+                <button class="toolbar-btn" title="Line Spacing">
+                    <i class="fas fa-text-height"></i>
+                </button>
+                <button class="toolbar-btn" title="Text Color">
+                    <i class="fas fa-font"></i>
+                </button>
+                <button class="toolbar-btn" title="Highlight">
+                    <i class="fas fa-highlighter"></i>
+                </button>
+                <button class="toolbar-btn" title="More">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="designer-content">
+            <!-- Left Sidebar -->
+            <div class="left-sidebar" id="leftSidebar">
+                <div class="sidebar-header">
+                    <h3 class="sidebar-title">Add an Element</h3>
+                    <button class="close-btn" id="closeSidebar">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="sidebar-content">
+                    <!-- Blocks Section -->
+                    <div class="element-section">
+                        <div class="section-label">BLOCKS</div>
+                        <div class="element-grid">
+                            <div class="element-item" data-type="text" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-font"></i>
+                                <span>Text</span>
+                            </div>
+                            <div class="element-item" data-type="image" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="far fa-image"></i>
+                                <span>Image</span>
+                            </div>
+                            <div class="element-item" data-type="video" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-video"></i>
+                                <span>Video</span>
+                            </div>
+                            <div class="element-item" data-type="table" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-table"></i>
+                                <span>Table</span>
+                            </div>
+                            <div class="element-item" data-type="product-list" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-list-alt"></i>
+                                <span>Product list</span>
+                            </div>
+                            <div class="element-item" data-type="page-break" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-minus"></i>
+                                <span>Page break</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fillable Fields Section -->
+                    <div class="element-section">
+                        <div class="section-label">FILLABLE FIELDS</div>
+                        <div class="element-grid">
+                            <div class="element-item fillable" data-type="signature" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-signature"></i>
+                                <span>Signature</span>
+                            </div>
+                            <div class="element-item fillable" data-type="text-field" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-text-width"></i>
+                                <span>Text Field</span>
+                            </div>
+                            <div class="element-item fillable" data-type="date" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="far fa-calendar-alt"></i>
+                                <span>Date</span>
+                            </div>
+                            <div class="element-item fillable" data-type="initials" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="fas fa-user-edit"></i>
+                                <span>Initials</span>
+                            </div>
+                            <div class="element-item fillable" data-type="checkbox" draggable="true">
+                                <span class="drag-handle">⋮⋮⋮⋮</span>
+                                <i class="far fa-check-square"></i>
+                                <span>Checkbox</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas Area -->
+            <div class="canvas-area" id="canvasArea">
+                <div class="canvas-wrapper">
+                    <div class="page-container" id="page-1" data-page="1">
+                        <!-- Elements will be added here -->
+                    </div>
+                    <button class="page-add-btn" id="addPageBtn">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Properties Panel -->
+            <div class="right-panel" id="rightPanel">
+                <div class="sidebar-header">
+                    <h3 class="sidebar-title">Properties</h3>
+                    <button class="close-btn" id="closeProperties">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="properties-content">
+                    <div class="property-group">
+                        <label class="property-label">Background color</label>
+                        <input type="color" class="property-input" id="bgColor" value="#ffffff">
+                    </div>
+                    <div class="property-group">
+                        <label class="property-label">Margin</label>
+                        <div class="margin-grid">
+                            <input type="number" class="margin-input" placeholder="Top" id="marginTop" value="0">
+                            <input type="number" class="margin-input" placeholder="Right" id="marginRight" value="10">
+                            <input type="number" class="margin-input" placeholder="Bottom" id="marginBottom" value="10">
+                            <input type="number" class="margin-input" placeholder="Left" id="marginLeft" value="0">
+                        </div>
+                    </div>
+                    <div class="property-group">
+                        <label class="property-label">Padding</label>
+                        <div class="margin-grid">
+                            <input type="number" class="margin-input" placeholder="Top" id="paddingTop" value="10">
+                            <input type="number" class="margin-input" placeholder="Right" id="paddingRight" value="10">
+                            <input type="number" class="margin-input" placeholder="Bottom" id="paddingBottom" value="10">
+                            <input type="number" class="margin-input" placeholder="Left" id="paddingLeft" value="10">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="@Url.Content("/lib/jquery/jquery.min.js")"></script>
+    <script src="@Url.Content("/scripts/Template/designer.js")"></script>
+</body>
+</html>
