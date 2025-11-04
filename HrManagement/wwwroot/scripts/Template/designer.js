@@ -1,4 +1,6 @@
-﻿const TemplateDesigner = (() => {
+﻿"use strict";
+
+const TemplateDesigner = (() => {
     let selectedElement = null;
     let elementCounter = 0;
 
@@ -49,6 +51,56 @@
         $('#bgColor').on('change', updateElementProperty);
         $('#marginTop, #marginRight, #marginBottom, #marginLeft').on('input', updateElementMargin);
         $('#paddingTop, #paddingRight, #paddingBottom, #paddingLeft').on('input', updateElementPadding);
+
+        // ✅ FIX: Use event delegation for element actions
+        $(document).on('click', '.doc-element', function (e) {
+            // Only select if clicking the element itself, not toolbar buttons
+            if (!$(e.target).closest('.element-toolbar-btn').length) {
+                e.stopPropagation();
+                selectElement(this);
+            }
+        });
+
+        // ✅ FIX: Event delegation for delete button
+        $(document).on('click', '[data-action="delete"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            $element.remove();
+            $('#rightPanel').addClass('hidden');
+            $('#textFormattingToolbar').removeClass('show');
+            selectedElement = null;
+        });
+
+        // ✅ FIX: Event delegation for duplicate button
+        $(document).on('click', '[data-action="duplicate"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            const clone = $element.clone();
+            clone.attr('id', `element-${++elementCounter}`);
+            clone.removeClass('selected');
+            $element.after(clone);
+        });
+
+        // ✅ FIX: Event delegation for image upload
+        $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
+            if (!$(e.target).is('img')) {
+                $(this).find('.image-upload').click();
+            }
+        });
+
+        $(document).on('change', '.image-upload', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const $element = $(this).closest('.doc-element');
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    $element.find('.element-content').html(`
+                        <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                    `);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
     };
 
     // Toggle Sidebar
@@ -62,7 +114,6 @@
     // Drag and Drop
     const initDragAndDrop = () => {
         const elementItems = document.querySelectorAll('.element-item');
-        const canvasArea = document.querySelector('#canvasArea');
         const pageContainer = document.querySelector('.page-container');
 
         // Make elements draggable
@@ -169,7 +220,7 @@
                         <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
                         <div class="element-content">
                             <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Contact</label>
-                            <div style="padding: 40px; border: 2px dashed #ef4444; border-radius: 6px; text-align: center; background: #fef2f2;">
+                            <div style="padding: 40px; border: 2px dashed #ef4444; border-radius: 6px; text-align: center; background: #fef2f2; position: relative;">
                                 <i class="fas fa-signature" style="font-size: 32px; color: #ef4444; margin-bottom: 10px;"></i>
                                 <p style="color: #ef4444; font-weight: 500;">Signature</p>
                                 <span style="position: absolute; top: 10px; right: 10px; background: #ef4444; color: white; padding: 2px 8px; border-radius: 10px; font-size: 12px;">*</span>
@@ -244,6 +295,45 @@
                 `;
                 break;
 
+            case 'checkbox':
+                elementHTML = `
+                    <div class="doc-element" id="${elementId}" data-type="checkbox">
+                        <div class="element-toolbar">
+                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+                        </div>
+                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+                        <div class="element-content">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" style="width: 18px; height: 18px; cursor: pointer;">
+                                <span contenteditable="true" style="font-size: 14px; color: #374151;">Checkbox Label</span>
+                            </label>
+                        </div>
+                    </div>
+                `;
+                break;
+
+            case 'initials':
+                elementHTML = `
+                    <div class="doc-element" id="${elementId}" data-type="initials">
+                        <div class="element-toolbar">
+                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+                        </div>
+                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+                        <div class="element-content">
+                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Initials</label>
+                            <div style="padding: 30px; border: 2px dashed #3b82f6; border-radius: 6px; text-align: center; background: #eff6ff;">
+                                <i class="fas fa-user-edit" style="font-size: 28px; color: #3b82f6; margin-bottom: 8px;"></i>
+                                <p style="color: #3b82f6; font-weight: 500; font-size: 14px;">IN</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                break;
+
             default:
                 elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="${type}">
@@ -261,9 +351,6 @@
         const $element = $(elementHTML);
         $(container).append($element);
 
-        // Attach element events
-        attachElementEvents($element);
-
         // Select the new element
         selectElement($element[0]);
 
@@ -271,50 +358,6 @@
         if (type === 'text') {
             $('#textFormattingToolbar').addClass('show');
         }
-    };
-
-    // Attach Element Events
-    const attachElementEvents = ($element) => {
-        // Click to select
-        $element.on('click', function (e) {
-            e.stopPropagation();
-            selectElement(this);
-        });
-
-        // Toolbar actions
-        $element.find('[data-action="delete"]').on('click', function (e) {
-            e.stopPropagation();
-            $element.remove();
-            $('#rightPanel').addClass('hidden');
-            $('#textFormattingToolbar').removeClass('show');
-        });
-
-        $element.find('[data-action="duplicate"]').on('click', function (e) {
-            e.stopPropagation();
-            const clone = $element.clone(true);
-            clone.attr('id', `element-${++elementCounter}`);
-            $element.after(clone);
-        });
-
-        // Image upload
-        $element.find('.element-content').on('click', function () {
-            if ($element.data('type') === 'image') {
-                $(this).find('.image-upload').click();
-            }
-        });
-
-        $element.find('.image-upload').on('change', function (e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (event) {
-                    $element.find('.element-content').html(`
-                        <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                    `);
-                };
-                reader.readAsDataURL(file);
-            }
-        });
     };
 
     // Select Element
