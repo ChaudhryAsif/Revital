@@ -366,6 +366,23 @@
           "AllowedRoles": "1,2,3,4"
         }
       }
+    },
+    "template-management": {
+      "EnabledBySite": false,
+      "Title": "Templates",
+      "BgColor": "#00A7E1",
+      "Forms": [],
+      "FormLink": {},
+      "DashboardLinks": {
+        "template-designer": {
+          "IconFa": "fa fa-file-text",
+          "addClass": "template-designer",
+          "Text": "Template Designer",
+          "Link": "Template/Designer",
+          "Target": "_blank",
+          "AllowedRoles": "1" // ✅ Only Role 1 (Admin)
+        }
+      }
     }
   }
 }
