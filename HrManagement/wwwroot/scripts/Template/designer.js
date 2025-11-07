@@ -65,6 +65,28 @@ const TemplateDesigner = (() => {
             }
         });
 
+        // Detect current text style when clicking on contenteditable elements
+        $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
+            e.stopPropagation();
+
+            // Make sure the parent element is selected
+            const $docElement = $(this).closest('.doc-element');
+            if ($docElement.length) {
+                // Select the parent element if not already selected
+                if (!$docElement.hasClass('selected')) {
+                    selectElement($docElement[0]);
+                } else {
+                    // Just update the toolbar if already selected
+                    updateTextStyleDropdown(this);
+                }
+            }
+        });
+
+        // Also update when selecting text
+        $(document).on('mouseup', '[contenteditable="true"]', function () {
+            updateTextStyleDropdown(this);
+        });
+
         // Add page button
         $('#addPageBtn').on('click', addNewPage);
 
