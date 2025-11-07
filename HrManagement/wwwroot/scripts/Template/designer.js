@@ -38,7 +38,22 @@ const TemplateDesigner = (() => {
 
         // Font controls
         $('#fontFamily').on('change', function () {
-            document.execCommand('fontName', false, $(this).val());
+            const selectedFont = $(this).val();
+
+            // Get current selection
+            const selection = window.getSelection();
+            if (selection.rangeCount > 0 && selectedElement) {
+                const $element = $(selectedElement);
+                const $editableElement = $(selection.anchorNode).closest('[contenteditable="true"]');
+
+                if ($editableElement.length && $element.find($editableElement).length) {
+                    // Apply font to the current contenteditable element
+                    $editableElement.css('font-family', selectedFont);
+                } else {
+                    // Apply to all contenteditable elements in the selected element
+                    $element.find('[contenteditable="true"]').css('font-family', selectedFont);
+                }
+            }
         });
 
         $('#fontSize').on('change', function () {
@@ -214,7 +229,7 @@ const TemplateDesigner = (() => {
 
         switch (type) {
             case 'text':
-                elementHTML = `
+                    elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="text">
                         <div class="element-toolbar">
                             <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
@@ -231,8 +246,8 @@ const TemplateDesigner = (() => {
                             <i class="fas fa-grip-vertical"></i>
                         </div>
                         <div class="element-content" style="padding: 15px; border: 2px solid #e5e7eb; border-radius: 6px; background: #f9fafb;">
-                            <h2 contenteditable="true" style="font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
-                            <p contenteditable="true" style="color: #6b7280; font-size: 14px;">Add text to your document.</p>
+                            <h2 contenteditable="true" style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
+                            <p contenteditable="true" style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
                         </div>
                     </div>
                 `;
@@ -423,6 +438,13 @@ const TemplateDesigner = (() => {
             // Small delay to ensure proper rendering
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
+
+                // Update the dropdown to show current text style
+                const $content = $(element).find('.element-content');
+                const firstEditableElement = $content.find('[contenteditable="true"]').first();
+                if (firstEditableElement.length) {
+                    updateTextStyleDropdown(firstEditableElement[0]);
+                }
             }, 50);
         }
 
@@ -577,6 +599,235 @@ const TemplateDesigner = (() => {
             $('#textFormattingToolbar').removeClass('show');
         }
     });
+
+    // Detect current text style when clicking on contenteditable elements
+    $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
+        e.stopPropagation();
+        updateTextStyleDropdown(this);
+    });
+
+    // Also update when selecting text
+    $(document).on('mouseup', '[contenteditable="true"]', function () {
+        updateTextStyleDropdown(this);
+    });
+
+    // Text style control
+    $('#textStyle').on('change', function () {
+        const style = $(this).val();
+        applyTextStyle(style);
+    });
+
+    // Apply Text Style (Heading 1, Heading 2, etc.)
+    const applyTextStyle = (style) => {
+        if (!selectedElement) return;
+
+        const selection = window.getSelection();
+        if (selection.rangeCount === 0) return;
+
+        const $element = $(selectedElement);
+        const $content = $element.find('.element-content');
+
+        // Get the current contenteditable element or create a new one
+        let targetElement = $(selection.anchorNode).closest('[contenteditable="true"]');
+
+        if (!targetElement.length) {
+            // If no contenteditable element is selected, target the first one
+            targetElement = $content.find('[contenteditable="true"]').first();
+        }
+
+        if (!targetElement.length) return;
+
+        // Style configurations matching the original website
+        const styleConfig = {
+            'normal': {
+                tag: 'p',
+                fontSize: '14px',
+                fontWeight: 'normal',
+                lineHeight: '1.6',
+                margin: '0 0 10px 0'
+            },
+            'heading1': {
+                tag: 'h1',
+                fontSize: '48px',
+                fontWeight: '700',
+                lineHeight: '1.2',
+                margin: '0 0 16px 0'
+            },
+            'heading2': {
+                tag: 'h2',
+                fontSize: '32px',
+                fontWeight: '600',
+                lineHeight: '1.3',
+                margin: '0 0 14px 0'
+            },
+            'heading3': {
+                tag: 'h3',
+                fontSize: '24px',
+                fontWeight: '600',
+                lineHeight: '1.4',
+                margin: '0 0 12px 0'
+            },
+            'heading4': {
+                tag: 'h4',
+                fontSize: '20px',
+                fontWeight: '600',
+                lineHeight: '1.4',
+                margin: '0 0 10px 0'
+            },
+            'heading5': {
+                tag: 'h5',
+                fontSize: '16px',
+                fontWeight: '600',
+                lineHeight: '1.5',
+                margin: '0 0 8px 0'
+            }
+        };
+
+        const config = styleConfig[style] || styleConfig['normal'];
+
+        // Get current content and styles
+        const currentContent = targetElement.html();
+        const currentAlign = targetElement.css('text-align') || 'left';
+        const currentColor = targetElement.css('color') || '#111827';
+        const currentFontFamily = targetElement.css('font-family') || 'Open Sans';
+
+        // Create new element with the selected tag
+        const newElement = $(`<${config.tag} contenteditable="true"></${config.tag}>`);
+
+        // Apply styles (including preserved font family)
+        newElement.css({
+            'font-family': currentFontFamily,
+            'font-size': config.fontSize,
+            'font-weight': config.fontWeight,
+            'line-height': config.lineHeight,
+            'margin': config.margin,
+            'text-align': currentAlign,
+            'color': currentColor
+        });
+
+        // Set content
+        newElement.html(currentContent);
+
+        // Replace the old element
+        targetElement.replaceWith(newElement);
+
+        // Set focus back to the new element
+        newElement.focus();
+
+        // Update the dropdowns to reflect the current style
+        $('#textStyle').val(style);
+        updateTextStyleDropdown(newElement[0]);
+    };
+
+    // Update text style dropdown based on current element
+    const updateTextStyleDropdown = (element) => {
+        if (!element) return;
+
+        const tagName = element.tagName.toLowerCase();
+
+        // Map HTML tags to dropdown values
+        const tagToStyle = {
+            'h1': 'heading1',
+            'h2': 'heading2',
+            'h3': 'heading3',
+            'h4': 'heading4',
+            'h5': 'heading5',
+            'p': 'normal',
+            'div': 'normal'
+        };
+
+        const style = tagToStyle[tagName] || 'normal';
+
+        // Update the dropdown without triggering change event
+        $('#textStyle').val(style);
+
+        // Also update font family and size if they exist in inline styles
+        const $el = $(element);
+
+        // Update font family dropdown with improved detection
+        const fontFamily = $el.css('font-family');
+        if (fontFamily) {
+            // Clean up font family string (remove quotes and fallbacks)
+            const cleanFont = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+
+            let fontMatched = false;
+            $('#fontFamily option').each(function () {
+                const optionValue = $(this).val();
+                // Compare both ways - with and without quotes
+                if (optionValue.toLowerCase() === cleanFont.toLowerCase() ||
+                    optionValue.replace(/['"]/g, '').toLowerCase() === cleanFont.toLowerCase()) {
+                    $('#fontFamily').val(optionValue);
+                    fontMatched = true;
+                    return false; // break the loop
+                }
+            });
+
+            // If no match found, default to Open Sans
+            if (!fontMatched) {
+                $('#fontFamily').val('Open Sans');
+            }
+        } else {
+            // Default to Open Sans if no font-family detected
+            $('#fontFamily').val('Open Sans');
+        }
+
+        // Update font size dropdown
+        const fontSize = $el.css('font-size');
+        if (fontSize) {
+            const sizeInPx = Math.round(parseFloat(fontSize)) + 'px';
+            // Check if this size exists in the dropdown
+            const sizeExists = $(`#fontSize option[value="${sizeInPx}"]`).length > 0;
+            if (sizeExists) {
+                $('#fontSize').val(sizeInPx);
+            } else {
+                // Find the closest size or default to 32px
+                $('#fontSize').val('32px');
+            }
+        }
+
+        // Update alignment buttons
+        const textAlign = $el.css('text-align') || 'left';
+        $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
+
+        const alignmentMap = {
+            'left': 'justifyLeft',
+            'center': 'justifyCenter',
+            'right': 'justifyRight',
+            'justify': 'justifyFull'
+        };
+
+        const alignCommand = alignmentMap[textAlign];
+        if (alignCommand) {
+            $(`.text-formatting-toolbar [data-command="${alignCommand}"]`).addClass('active');
+        }
+
+        // Update formatting buttons (bold, italic, underline, strikethrough)
+        updateFormattingButtons(element);
+    };
+
+    // Update formatting button states based on current selection
+    const updateFormattingButtons = (element) => {
+        const $el = $(element);
+
+        // Check bold
+        const fontWeight = $el.css('font-weight');
+        const isBold = parseInt(fontWeight) >= 600 || fontWeight === 'bold';
+        $('[data-command="bold"]').toggleClass('active', isBold);
+
+        // Check italic
+        const fontStyle = $el.css('font-style');
+        const isItalic = fontStyle === 'italic';
+        $('[data-command="italic"]').toggleClass('active', isItalic);
+
+        // Check underline
+        const textDecoration = $el.css('text-decoration');
+        const isUnderline = textDecoration.includes('underline');
+        $('[data-command="underline"]').toggleClass('active', isUnderline);
+
+        // Check strikethrough
+        const isStrikethrough = textDecoration.includes('line-through');
+        $('[data-command="strikethrough"]').toggleClass('active', isStrikethrough);
+    };
 
     return {
         init
