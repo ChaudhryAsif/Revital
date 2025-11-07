@@ -18,10 +18,22 @@ const TemplateDesigner = (() => {
         $('#closeProperties').on('click', () => $('#rightPanel').addClass('hidden'));
 
         // Text formatting commands
-        $('.text-formatting-toolbar').on('click', '[data-command]', function () {
+        $('.text-formatting-toolbar').on('click', '[data-command]', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
             const command = $(this).data('command');
-            document.execCommand(command, false, null);
-            $(this).toggleClass('active');
+
+            // ✅ FIX: Handle alignment commands differently
+            if (['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'].includes(command)) {
+                handleAlignment(command);
+                // Update active state for alignment buttons
+                $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
+                $(this).addClass('active');
+            } else {
+                document.execCommand(command, false, null);
+                $(this).toggleClass('active');
+            }
         });
 
         // Font controls
@@ -52,7 +64,7 @@ const TemplateDesigner = (() => {
         $('#marginTop, #marginRight, #marginBottom, #marginLeft').on('input', updateElementMargin);
         $('#paddingTop, #paddingRight, #paddingBottom, #paddingLeft').on('input', updateElementPadding);
 
-        // ✅ FIX: Use event delegation for element actions
+        // Use event delegation for element actions
         $(document).on('click', '.doc-element', function (e) {
             // Only select if clicking the element itself, not toolbar buttons
             if (!$(e.target).closest('.element-toolbar-btn').length) {
@@ -61,7 +73,7 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // ✅ FIX: Event delegation for delete button
+        // Event delegation for delete button
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
@@ -71,7 +83,7 @@ const TemplateDesigner = (() => {
             selectedElement = null;
         });
 
-        // ✅ FIX: Event delegation for duplicate button
+        // Event delegation for duplicate button
         $(document).on('click', '[data-action="duplicate"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
@@ -81,7 +93,7 @@ const TemplateDesigner = (() => {
             $element.after(clone);
         });
 
-        // ✅ FIX: Event delegation for image upload
+        // Event delegation for image upload
         $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
             if (!$(e.target).is('img')) {
                 $(this).find('.image-upload').click();
@@ -96,11 +108,46 @@ const TemplateDesigner = (() => {
                 reader.onload = function (event) {
                     $element.find('.element-content').html(`
                         <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                        <input type="file" accept="image/*" style="display: none;" class="image-upload">
                     `);
                 };
                 reader.readAsDataURL(file);
             }
         });
+    };
+
+    // ✅ IMPROVED: Handle alignment for elements
+    const handleAlignment = (command) => {
+        if (!selectedElement) return;
+
+        const $element = $(selectedElement);
+        const $content = $element.find('.element-content');
+
+        const alignmentMap = {
+            'justifyLeft': 'left',
+            'justifyCenter': 'center',
+            'justifyRight': 'right',
+            'justifyFull': 'justify'
+        };
+
+        const textAlign = alignmentMap[command];
+
+        // Apply alignment to the content container
+        $content.css('text-align', textAlign);
+
+        // Apply to all contenteditable children (h2, p, etc.)
+        $content.find('[contenteditable="true"]').each(function () {
+            $(this).css('text-align', textAlign);
+        });
+
+        // If there's a current selection in contenteditable, apply execCommand too
+        const selection = window.getSelection();
+        if (selection.rangeCount > 0 && selection.anchorNode) {
+            const $selected = $(selection.anchorNode).closest('[contenteditable="true"]');
+            if ($selected.length && $element.find($selected).length) {
+                document.execCommand(command, false, null);
+            }
+        }
     };
 
     // Toggle Sidebar
@@ -353,17 +400,15 @@ const TemplateDesigner = (() => {
 
         // Select the new element
         selectElement($element[0]);
-
-        // Show text formatting toolbar for text elements
-        if (type === 'text') {
-            $('#textFormattingToolbar').addClass('show');
-        }
     };
 
-    // Select Element
+    // Select Element - only show text toolbar for text elements
     const selectElement = (element) => {
         // Remove previous selection
         $('.doc-element').removeClass('selected');
+
+        // Always hide text formatting toolbar first
+        $('#textFormattingToolbar').removeClass('show');
 
         // Add selection
         $(element).addClass('selected');
@@ -372,12 +417,13 @@ const TemplateDesigner = (() => {
         // Show properties panel
         $('#rightPanel').removeClass('hidden');
 
-        // Update property values
+        // Only show text formatting toolbar for text elements
         const type = $(element).data('type');
         if (type === 'text') {
-            $('#textFormattingToolbar').addClass('show');
-        } else {
-            $('#textFormattingToolbar').removeClass('show');
+            // Small delay to ensure proper rendering
+            setTimeout(() => {
+                $('#textFormattingToolbar').addClass('show');
+            }, 50);
         }
 
         // Load current properties
@@ -524,9 +570,11 @@ const TemplateDesigner = (() => {
 
     // Click outside to deselect
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.doc-element, .right-panel').length) {
+        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar').length) {
             $('.doc-element').removeClass('selected');
             selectedElement = null;
+            // Hide text formatting toolbar when deselecting
+            $('#textFormattingToolbar').removeClass('show');
         }
     });
 
