@@ -18,6 +18,7 @@ const TemplateDesigner = (() => {
         $('#closeProperties').on('click', () => $('#rightPanel').addClass('hidden'));
 
         // Text formatting commands
+        // Text formatting commands
         $('.text-formatting-toolbar').on('click', '[data-command]', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -30,6 +31,10 @@ const TemplateDesigner = (() => {
                 // Update active state for alignment buttons
                 $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
                 $(this).addClass('active');
+            } else if (['bold', 'italic', 'underline', 'strikeThrough'].includes(command)) {
+                // Handle text formatting commands
+                handleTextFormatting(command);
+                $(this).toggleClass('active');
             } else {
                 document.execCommand(command, false, null);
                 $(this).toggleClass('active');
@@ -153,36 +158,76 @@ const TemplateDesigner = (() => {
         });
     };
 
-    // ✅ IMPROVED: Handle alignment for elements
+    // alignment only for selected text
     const handleAlignment = (command) => {
         if (!selectedElement) return;
 
-        const $element = $(selectedElement);
-        const $content = $element.find('.element-content');
-
-        const alignmentMap = {
-            'justifyLeft': 'left',
-            'justifyCenter': 'center',
-            'justifyRight': 'right',
-            'justifyFull': 'justify'
-        };
-
-        const textAlign = alignmentMap[command];
-
-        // Apply alignment to the content container
-        $content.css('text-align', textAlign);
-
-        // Apply to all contenteditable children (h2, p, etc.)
-        $content.find('[contenteditable="true"]').each(function () {
-            $(this).css('text-align', textAlign);
-        });
-
-        // If there's a current selection in contenteditable, apply execCommand too
         const selection = window.getSelection();
-        if (selection.rangeCount > 0 && selection.anchorNode) {
-            const $selected = $(selection.anchorNode).closest('[contenteditable="true"]');
-            if ($selected.length && $element.find($selected).length) {
-                document.execCommand(command, false, null);
+
+        // If there's a text selection, only apply to that selection
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // User has selected some text
+            const range = selection.getRangeAt(0);
+
+            // Create a span to wrap the selected text
+            const alignmentMap = {
+                'justifyLeft': 'left',
+                'justifyCenter': 'center',
+                'justifyRight': 'right',
+                'justifyFull': 'justify'
+            };
+
+            const textAlign = alignmentMap[command];
+
+            // Extract the selected content
+            const selectedContent = range.extractContents();
+
+            // Create a span with the alignment style
+            const span = document.createElement('span');
+            span.style.display = 'inline-block';
+            span.style.textAlign = textAlign;
+            span.style.width = '100%';
+            span.appendChild(selectedContent);
+
+            // Insert the span at the selection
+            range.insertNode(span);
+
+            // Select the newly created span
+            selection.removeAllRanges();
+            const newRange = document.createRange();
+            newRange.selectNodeContents(span);
+            selection.addRange(newRange);
+        } else {
+            // No selection - apply to the currently focused contenteditable element
+            const $element = $(selectedElement);
+            const focusedElement = document.activeElement;
+
+            if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                const alignmentMap = {
+                    'justifyLeft': 'left',
+                    'justifyCenter': 'center',
+                    'justifyRight': 'right',
+                    'justifyFull': 'justify'
+                };
+
+                const textAlign = alignmentMap[command];
+                $(focusedElement).css('text-align', textAlign);
+            } else {
+                // Fallback: apply to the first contenteditable element
+                const $content = $element.find('.element-content');
+                const firstEditable = $content.find('[contenteditable="true"]').first();
+
+                if (firstEditable.length) {
+                    const alignmentMap = {
+                        'justifyLeft': 'left',
+                        'justifyCenter': 'center',
+                        'justifyRight': 'right',
+                        'justifyFull': 'justify'
+                    };
+
+                    const textAlign = alignmentMap[command];
+                    firstEditable.css('text-align', textAlign);
+                }
             }
         }
     };
@@ -849,6 +894,92 @@ const TemplateDesigner = (() => {
         // Check strikethrough
         const isStrikethrough = textDecoration.includes('line-through');
         $('[data-command="strikethrough"]').toggleClass('active', isStrikethrough);
+    };
+
+    // Handle text formatting (bold, italic, underline, strikethrough)
+    const handleTextFormatting = (command) => {
+        if (!selectedElement) return;
+
+        const selection = window.getSelection();
+
+        // If there's a text selection
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // Use execCommand for the selection
+            document.execCommand(command, false, null);
+
+            // Force update the formatting buttons
+            setTimeout(() => {
+                const element = $(selection.anchorNode).closest('[contenteditable="true"]')[0];
+                if (element) {
+                    updateFormattingButtons(element);
+                }
+            }, 10);
+        } else {
+            // No selection - apply to the focused element
+            const focusedElement = document.activeElement;
+
+            if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                const $el = $(focusedElement);
+
+                // Apply the formatting style
+                switch (command) {
+                    case 'bold':
+                        const currentWeight = $el.css('font-weight');
+                        const isBold = parseInt(currentWeight) >= 600 || currentWeight === 'bold';
+                        $el.css('font-weight', isBold ? 'normal' : 'bold');
+                        break;
+
+                    case 'italic':
+                        const currentStyle = $el.css('font-style');
+                        $el.css('font-style', currentStyle === 'italic' ? 'normal' : 'italic');
+                        break;
+
+                    case 'underline':
+                        const currentDecoration = $el.css('text-decoration-line') || $el.css('text-decoration');
+                        const hasUnderline = currentDecoration.includes('underline');
+
+                        if (hasUnderline) {
+                            // Remove underline, keep strikethrough if present
+                            if (currentDecoration.includes('line-through')) {
+                                $el.css('text-decoration', 'line-through');
+                            } else {
+                                $el.css('text-decoration', 'none');
+                            }
+                        } else {
+                            // Add underline, keep strikethrough if present
+                            if (currentDecoration.includes('line-through')) {
+                                $el.css('text-decoration', 'underline line-through');
+                            } else {
+                                $el.css('text-decoration', 'underline');
+                            }
+                        }
+                        break;
+
+                    case 'strikeThrough':
+                        const currentDeco = $el.css('text-decoration-line') || $el.css('text-decoration');
+                        const hasStrike = currentDeco.includes('line-through');
+
+                        if (hasStrike) {
+                            // Remove strikethrough, keep underline if present
+                            if (currentDeco.includes('underline')) {
+                                $el.css('text-decoration', 'underline');
+                            } else {
+                                $el.css('text-decoration', 'none');
+                            }
+                        } else {
+                            // Add strikethrough, keep underline if present
+                            if (currentDeco.includes('underline')) {
+                                $el.css('text-decoration', 'underline line-through');
+                            } else {
+                                $el.css('text-decoration', 'line-through');
+                            }
+                        }
+                        break;
+                }
+
+                updateFormattingButtons(focusedElement);
+            }
+        }
     };
 
     return {
