@@ -600,12 +600,20 @@
             background: #fff;
         }
 
+        /* ✅ UPDATED: Modal Footer - Right-aligned Cancel and Save buttons */
         .modal-footer {
             padding: 16px 24px;
             border-top: 1px solid #e5e7eb;
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: 10px;
+        }
+
+        .modal-footer-right {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
         }
 
         .btn-danger {
@@ -618,14 +626,19 @@
             }
 
         .btn-secondary {
-            background: #fff;
+            background: #e5e7eb;
             border: 1px solid #d1d5db;
             color: #374151;
         }
 
             .btn-secondary:hover {
-                background: #f9fafb;
+                background: #d1d5db;
             }
+
+        /* ✅ UPDATED: Blue hover for primary button */
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
     </style>
 </head>
 <body>
@@ -756,7 +769,7 @@
                         <input type="color" id="textColor" value="#000000" style="position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;">
                     </div>
 
-                    <!-- ✅ NEW: Link Button -->
+                    <!-- Link Button -->
                     <button class="toolbar-btn" id="btnAddLink" title="Add Link">
                         <i class="fas fa-link"></i>
                     </button>
@@ -909,7 +922,7 @@
         </div>
     </div>
 
-    <!-- ✅ NEW: Embed Link Modal -->
+    <!-- ✅ UPDATED: Embed Link Modal with improved footer layout -->
     <div class="modal-overlay" id="linkModal">
         <div class="modal-content">
             <div class="modal-header">
@@ -937,7 +950,7 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-danger" id="removeLinkBtn">Remove</button>
-                <div style="display: flex; gap: 10px;">
+                <div class="modal-footer-right">
                     <button class="btn btn-secondary" id="cancelLinkBtn">Cancel</button>
                     <button class="btn btn-primary" id="saveLinkBtn">Save</button>
                 </div>
