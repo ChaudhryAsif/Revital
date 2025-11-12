@@ -606,22 +606,31 @@
                     <button class="toolbar-btn" data-command="insertUnorderedList" title="Bullet List">
                         <i class="fas fa-list-ul"></i>
                     </button>
-                    <button class="toolbar-btn" title="Line Spacing">
-                        <i class="fas fa-text-height"></i>
-                    </button>
-                    <button class="toolbar-btn" title="Text Color">
-                        <i class="fas fa-font"></i>
-                    </button>
-                    <button class="toolbar-btn" title="Highlight">
-                        <i class="fas fa-highlighter"></i>
-                    </button>
-                    <button class="toolbar-btn" title="More">
+                    <select id="lineSpacing" class="toolbar-select" style="padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 13px; cursor: pointer;">
+                        <option value="1">1.0</option>
+                        <option value="1.15">1.15</option>
+                        <option value="1.5">1.5</option>
+                        <option value="2">2.0</option>
+                        <option value="2.5">2.5</option>
+                        <option value="3">3.0</option>
+                    </select>
+
+                    <!-- ✅ NEW: Text Color with Icon and Color Picker -->
+                    <div style="position: relative; display: inline-block;">
+                        <button class="toolbar-btn" id="textColorBtn" title="Text Color" style="position: relative;">
+                            <i class="fas fa-font"></i>
+                            <span id="textColorIndicator" style="position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); width: 20px; height: 3px; background-color: #000000; border-radius: 2px;"></span>
+                        </button>
+                        <input type="color" id="textColor" value="#000000" style="position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;">
+                    </div>
+
+                  @*   <button class="toolbar-btn" title="More">
                         <i class="fas fa-ellipsis-v"></i>
-                    </button>
+                    </button> *@
                 </div>
             </div>
             <div class="toolbar-group">
-                <button class="toolbar-btn" id="btnUndo" title="Undo">
+               @*  <button class="toolbar-btn" id="btnUndo" title="Undo">
                     <i class="fas fa-undo"></i>
                 </button>
                 <button class="toolbar-btn" id="btnRedo" title="Redo">
@@ -629,7 +638,7 @@
                 </button>
                 <button class="toolbar-btn" id="btnMore" title="More">
                     <i class="fas fa-ellipsis-h"></i>
-                </button>
+                </button> *@
             </div>
         </div>
 
@@ -728,7 +737,7 @@
             </div>
 
             <!-- Right Properties Panel -->
-            <div class="right-panel" id="rightPanel">
+            <div class="right-panel hidden" id="rightPanel">
                 <div class="sidebar-header">
                     <h3 class="sidebar-title">Properties</h3>
                     <button class="close-btn" id="closeProperties">

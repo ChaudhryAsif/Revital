@@ -3,6 +3,7 @@
 const TemplateDesigner = (() => {
     let selectedElement = null;
     let elementCounter = 0;
+    let savedSelection = null;
 
     // Initialize
     const init = () => {
@@ -17,7 +18,21 @@ const TemplateDesigner = (() => {
         $('#closeSidebar').on('click', () => $('#leftSidebar').addClass('hidden'));
         $('#closeProperties').on('click', () => $('#rightPanel').addClass('hidden'));
 
-        // Text formatting commands
+        // ✅ Save selection for text color picker
+        $(document).on('mousedown', '#textColor, #textColorBtn', function (e) {
+            const selection = window.getSelection();
+            if (selection.rangeCount > 0 && !selection.isCollapsed) {
+                savedSelection = selection.getRangeAt(0).cloneRange();
+            }
+        });
+
+        // ✅ Text Color Button Click - Open Color Picker
+        $('#textColorBtn').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            $('#textColor').click();
+        });
+
         // Text formatting commands
         $('.text-formatting-toolbar').on('click', '[data-command]', function (e) {
             e.preventDefault();
@@ -25,14 +40,11 @@ const TemplateDesigner = (() => {
 
             const command = $(this).data('command');
 
-            // ✅ FIX: Handle alignment commands differently
             if (['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'].includes(command)) {
                 handleAlignment(command);
-                // Update active state for alignment buttons
                 $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
                 $(this).addClass('active');
             } else if (['bold', 'italic', 'underline', 'strikeThrough'].includes(command)) {
-                // Handle text formatting commands
                 handleTextFormatting(command);
                 $(this).toggleClass('active');
             } else {
@@ -45,28 +57,62 @@ const TemplateDesigner = (() => {
         $('#fontFamily').on('change', function () {
             const selectedFont = $(this).val();
 
-            // Get current selection
             const selection = window.getSelection();
             if (selection.rangeCount > 0 && selectedElement) {
                 const $element = $(selectedElement);
                 const $editableElement = $(selection.anchorNode).closest('[contenteditable="true"]');
 
                 if ($editableElement.length && $element.find($editableElement).length) {
-                    // Apply font to the current contenteditable element
                     $editableElement.css('font-family', selectedFont);
                 } else {
-                    // Apply to all contenteditable elements in the selected element
                     $element.find('[contenteditable="true"]').css('font-family', selectedFont);
                 }
             }
         });
 
         $('#fontSize').on('change', function () {
-            document.execCommand('fontSize', false, '7');
             const selection = window.getSelection();
-            if (selection.rangeCount > 0) {
+            if (selection.rangeCount > 0 && !selection.isCollapsed) {
+                document.execCommand('fontSize', false, '7');
                 const span = selection.anchorNode.parentElement;
-                span.style.fontSize = $(this).val();
+                if (span && span.tagName === 'FONT') {
+                    span.removeAttribute('size');
+                    span.style.fontSize = $(this).val();
+                }
+            } else {
+                const focusedElement = document.activeElement;
+                if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                    $(focusedElement).css('font-size', $(this).val());
+                }
+            }
+        });
+
+        $('#lineSpacing').on('change', function () {
+            const lineHeight = $(this).val();
+            applyLineSpacing(lineHeight);
+        });
+
+        // ✅ Text Color control with indicator update
+        $('#textColor').on('input change', function () {
+            const color = $(this).val();
+
+            // Update the color indicator bar
+            $('#textColorIndicator').css('background-color', color);
+
+            // Restore the saved selection if it exists
+            if (savedSelection && selectedElement) {
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(savedSelection);
+
+                applyTextColor(color);
+
+                // Save the selection again for next color change
+                if (selection.rangeCount > 0 && !selection.isCollapsed) {
+                    savedSelection = selection.getRangeAt(0).cloneRange();
+                }
+            } else {
+                applyTextColor(color);
             }
         });
 
@@ -74,14 +120,11 @@ const TemplateDesigner = (() => {
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
             e.stopPropagation();
 
-            // Make sure the parent element is selected
             const $docElement = $(this).closest('.doc-element');
             if ($docElement.length) {
-                // Select the parent element if not already selected
                 if (!$docElement.hasClass('selected')) {
                     selectElement($docElement[0]);
                 } else {
-                    // Just update the toolbar if already selected
                     updateTextStyleDropdown(this);
                 }
             }
@@ -90,6 +133,12 @@ const TemplateDesigner = (() => {
         // Also update when selecting text
         $(document).on('mouseup', '[contenteditable="true"]', function () {
             updateTextStyleDropdown(this);
+
+            // Save selection after text selection
+            const selection = window.getSelection();
+            if (selection.rangeCount > 0 && !selection.isCollapsed) {
+                savedSelection = selection.getRangeAt(0).cloneRange();
+            }
         });
 
         // Add page button
@@ -108,7 +157,6 @@ const TemplateDesigner = (() => {
 
         // Use event delegation for element actions
         $(document).on('click', '.doc-element', function (e) {
-            // Only select if clicking the element itself, not toolbar buttons
             if (!$(e.target).closest('.element-toolbar-btn').length) {
                 e.stopPropagation();
                 selectElement(this);
@@ -158,18 +206,61 @@ const TemplateDesigner = (() => {
         });
     };
 
-    // alignment only for selected text
+    // Apply Line Spacing - ONLY to selected text
+    const applyLineSpacing = (lineHeight) => {
+        if (!selectedElement) return;
+
+        const selection = window.getSelection();
+
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            const range = selection.getRangeAt(0);
+
+            const span = document.createElement('span');
+            span.style.lineHeight = lineHeight;
+            span.style.display = 'inline-block';
+
+            const selectedContent = range.extractContents();
+            span.appendChild(selectedContent);
+
+            range.insertNode(span);
+
+            selection.removeAllRanges();
+            const newRange = document.createRange();
+            newRange.selectNodeContents(span);
+            selection.addRange(newRange);
+        } else {
+            const focusedElement = document.activeElement;
+            if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                $(focusedElement).css('line-height', lineHeight);
+            }
+        }
+    };
+
+    // Apply Text Color
+    const applyTextColor = (color) => {
+        if (!selectedElement) return;
+
+        const selection = window.getSelection();
+
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            document.execCommand('foreColor', false, color);
+        } else {
+            const focusedElement = document.activeElement;
+            if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                $(focusedElement).css('color', color);
+            }
+        }
+    };
+
+    // Alignment only for selected text
     const handleAlignment = (command) => {
         if (!selectedElement) return;
 
         const selection = window.getSelection();
 
-        // If there's a text selection, only apply to that selection
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
-            // User has selected some text
             const range = selection.getRangeAt(0);
 
-            // Create a span to wrap the selected text
             const alignmentMap = {
                 'justifyLeft': 'left',
                 'justifyCenter': 'center',
@@ -179,26 +270,21 @@ const TemplateDesigner = (() => {
 
             const textAlign = alignmentMap[command];
 
-            // Extract the selected content
             const selectedContent = range.extractContents();
 
-            // Create a span with the alignment style
             const span = document.createElement('span');
             span.style.display = 'inline-block';
             span.style.textAlign = textAlign;
             span.style.width = '100%';
             span.appendChild(selectedContent);
 
-            // Insert the span at the selection
             range.insertNode(span);
 
-            // Select the newly created span
             selection.removeAllRanges();
             const newRange = document.createRange();
             newRange.selectNodeContents(span);
             selection.addRange(newRange);
         } else {
-            // No selection - apply to the currently focused contenteditable element
             const $element = $(selectedElement);
             const focusedElement = document.activeElement;
 
@@ -213,7 +299,6 @@ const TemplateDesigner = (() => {
                 const textAlign = alignmentMap[command];
                 $(focusedElement).css('text-align', textAlign);
             } else {
-                // Fallback: apply to the first contenteditable element
                 const $content = $element.find('.element-content');
                 const firstEditable = $content.find('[contenteditable="true"]').first();
 
@@ -245,13 +330,11 @@ const TemplateDesigner = (() => {
         const elementItems = document.querySelectorAll('.element-item');
         const pageContainer = document.querySelector('.page-container');
 
-        // Make elements draggable
         elementItems.forEach(item => {
             item.addEventListener('dragstart', handleDragStart);
             item.addEventListener('dragend', handleDragEnd);
         });
 
-        // Make page container droppable
         pageContainer.addEventListener('dragover', handleDragOver);
         pageContainer.addEventListener('drop', handleDrop);
     };
@@ -283,7 +366,6 @@ const TemplateDesigner = (() => {
 
         draggedType = null;
 
-        // Show properties panel
         $('#rightPanel').removeClass('hidden');
     };
 
@@ -296,7 +378,7 @@ const TemplateDesigner = (() => {
 
         switch (type) {
             case 'text':
-                    elementHTML = `
+                elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="text">
                         <div class="element-toolbar">
                             <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
@@ -480,33 +562,25 @@ const TemplateDesigner = (() => {
         const $element = $(elementHTML);
         $(container).append($element);
 
-        // Select the new element
         selectElement($element[0]);
     };
 
     // Select Element - only show text toolbar for text elements
     const selectElement = (element) => {
-        // Remove previous selection
         $('.doc-element').removeClass('selected');
 
-        // Always hide text formatting toolbar first
         $('#textFormattingToolbar').removeClass('show');
 
-        // Add selection
         $(element).addClass('selected');
         selectedElement = element;
 
-        // Show properties panel
         $('#rightPanel').removeClass('hidden');
 
-        // Only show text formatting toolbar for text elements
         const type = $(element).data('type');
         if (type === 'text') {
-            // Small delay to ensure proper rendering
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
-                // Update the dropdown to show current text style
                 const $content = $(element).find('.element-content');
                 const firstEditableElement = $content.find('[contenteditable="true"]').first();
                 if (firstEditableElement.length) {
@@ -515,7 +589,6 @@ const TemplateDesigner = (() => {
             }, 50);
         }
 
-        // Load current properties
         loadElementProperties(element);
     };
 
@@ -523,17 +596,14 @@ const TemplateDesigner = (() => {
     const loadElementProperties = (element) => {
         const $content = $(element).find('.element-content');
 
-        // Background color
         const bgColor = $content.css('background-color');
         $('#bgColor').val(rgbToHex(bgColor));
 
-        // Margins
         $('#marginTop').val(parseInt($content.css('margin-top')) || 0);
         $('#marginRight').val(parseInt($content.css('margin-right')) || 0);
         $('#marginBottom').val(parseInt($content.css('margin-bottom')) || 0);
         $('#marginLeft').val(parseInt($content.css('margin-left')) || 0);
 
-        // Padding
         $('#paddingTop').val(parseInt($content.css('padding-top')) || 0);
         $('#paddingRight').val(parseInt($content.css('padding-right')) || 0);
         $('#paddingBottom').val(parseInt($content.css('padding-bottom')) || 0);
@@ -601,7 +671,6 @@ const TemplateDesigner = (() => {
 
         $('#addPageBtn').before(newPage);
 
-        // Make new page droppable
         const pageEl = document.getElementById(newPageId);
         pageEl.addEventListener('dragover', handleDragOver);
         pageEl.addEventListener('drop', handleDrop);
@@ -662,7 +731,6 @@ const TemplateDesigner = (() => {
         if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar').length) {
             $('.doc-element').removeClass('selected');
             selectedElement = null;
-            // Hide text formatting toolbar when deselecting
             $('#textFormattingToolbar').removeClass('show');
         }
     });
@@ -694,17 +762,14 @@ const TemplateDesigner = (() => {
         const $element = $(selectedElement);
         const $content = $element.find('.element-content');
 
-        // Get the current contenteditable element or create a new one
         let targetElement = $(selection.anchorNode).closest('[contenteditable="true"]');
 
         if (!targetElement.length) {
-            // If no contenteditable element is selected, target the first one
             targetElement = $content.find('[contenteditable="true"]').first();
         }
 
         if (!targetElement.length) return;
 
-        // Style configurations matching the original website
         const styleConfig = {
             'normal': {
                 tag: 'p',
@@ -752,16 +817,13 @@ const TemplateDesigner = (() => {
 
         const config = styleConfig[style] || styleConfig['normal'];
 
-        // Get current content and styles
         const currentContent = targetElement.html();
         const currentAlign = targetElement.css('text-align') || 'left';
         const currentColor = targetElement.css('color') || '#111827';
         const currentFontFamily = targetElement.css('font-family') || 'Open Sans';
 
-        // Create new element with the selected tag
         const newElement = $(`<${config.tag} contenteditable="true"></${config.tag}>`);
 
-        // Apply styles (including preserved font family)
         newElement.css({
             'font-family': currentFontFamily,
             'font-size': config.fontSize,
@@ -772,16 +834,12 @@ const TemplateDesigner = (() => {
             'color': currentColor
         });
 
-        // Set content
         newElement.html(currentContent);
 
-        // Replace the old element
         targetElement.replaceWith(newElement);
 
-        // Set focus back to the new element
         newElement.focus();
 
-        // Update the dropdowns to reflect the current style
         $('#textStyle').val(style);
         updateTextStyleDropdown(newElement[0]);
     };
@@ -792,7 +850,6 @@ const TemplateDesigner = (() => {
 
         const tagName = element.tagName.toLowerCase();
 
-        // Map HTML tags to dropdown values
         const tagToStyle = {
             'h1': 'heading1',
             'h2': 'heading2',
@@ -805,54 +862,69 @@ const TemplateDesigner = (() => {
 
         const style = tagToStyle[tagName] || 'normal';
 
-        // Update the dropdown without triggering change event
         $('#textStyle').val(style);
 
-        // Also update font family and size if they exist in inline styles
         const $el = $(element);
 
-        // Update font family dropdown with improved detection
         const fontFamily = $el.css('font-family');
         if (fontFamily) {
-            // Clean up font family string (remove quotes and fallbacks)
             const cleanFont = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
 
             let fontMatched = false;
             $('#fontFamily option').each(function () {
                 const optionValue = $(this).val();
-                // Compare both ways - with and without quotes
                 if (optionValue.toLowerCase() === cleanFont.toLowerCase() ||
                     optionValue.replace(/['"]/g, '').toLowerCase() === cleanFont.toLowerCase()) {
                     $('#fontFamily').val(optionValue);
                     fontMatched = true;
-                    return false; // break the loop
+                    return false;
                 }
             });
 
-            // If no match found, default to Open Sans
             if (!fontMatched) {
                 $('#fontFamily').val('Open Sans');
             }
         } else {
-            // Default to Open Sans if no font-family detected
             $('#fontFamily').val('Open Sans');
         }
 
-        // Update font size dropdown
         const fontSize = $el.css('font-size');
         if (fontSize) {
             const sizeInPx = Math.round(parseFloat(fontSize)) + 'px';
-            // Check if this size exists in the dropdown
             const sizeExists = $(`#fontSize option[value="${sizeInPx}"]`).length > 0;
             if (sizeExists) {
                 $('#fontSize').val(sizeInPx);
             } else {
-                // Find the closest size or default to 32px
                 $('#fontSize').val('32px');
             }
         }
 
-        // Update alignment buttons
+        const lineHeight = $el.css('line-height');
+        if (lineHeight && $('#lineSpacing').length) {
+            let lineHeightValue = lineHeight;
+
+            if (lineHeight !== 'normal') {
+                if (lineHeight.includes('px')) {
+                    const fontSize = parseFloat($el.css('font-size'));
+                    const lineHeightPx = parseFloat(lineHeight);
+                    lineHeightValue = (lineHeightPx / fontSize).toFixed(1);
+                }
+            }
+
+            const lineSpacingExists = $(`#lineSpacing option[value="${lineHeightValue}"]`).length > 0;
+            if (lineSpacingExists) {
+                $('#lineSpacing').val(lineHeightValue);
+            }
+        }
+
+        // ✅ Update text color indicator
+        const color = $el.css('color');
+        if (color && $('#textColor').length) {
+            const hexColor = rgbToHex(color);
+            $('#textColor').val(hexColor);
+            $('#textColorIndicator').css('background-color', hexColor);
+        }
+
         const textAlign = $el.css('text-align') || 'left';
         $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
 
@@ -868,7 +940,6 @@ const TemplateDesigner = (() => {
             $(`.text-formatting-toolbar [data-command="${alignCommand}"]`).addClass('active');
         }
 
-        // Update formatting buttons (bold, italic, underline, strikethrough)
         updateFormattingButtons(element);
     };
 
@@ -876,22 +947,18 @@ const TemplateDesigner = (() => {
     const updateFormattingButtons = (element) => {
         const $el = $(element);
 
-        // Check bold
         const fontWeight = $el.css('font-weight');
         const isBold = parseInt(fontWeight) >= 600 || fontWeight === 'bold';
         $('[data-command="bold"]').toggleClass('active', isBold);
 
-        // Check italic
         const fontStyle = $el.css('font-style');
         const isItalic = fontStyle === 'italic';
         $('[data-command="italic"]').toggleClass('active', isItalic);
 
-        // Check underline
         const textDecoration = $el.css('text-decoration');
         const isUnderline = textDecoration.includes('underline');
         $('[data-command="underline"]').toggleClass('active', isUnderline);
 
-        // Check strikethrough
         const isStrikethrough = textDecoration.includes('line-through');
         $('[data-command="strikethrough"]').toggleClass('active', isStrikethrough);
     };
@@ -902,12 +969,9 @@ const TemplateDesigner = (() => {
 
         const selection = window.getSelection();
 
-        // If there's a text selection
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
-            // Use execCommand for the selection
             document.execCommand(command, false, null);
 
-            // Force update the formatting buttons
             setTimeout(() => {
                 const element = $(selection.anchorNode).closest('[contenteditable="true"]')[0];
                 if (element) {
@@ -915,13 +979,11 @@ const TemplateDesigner = (() => {
                 }
             }, 10);
         } else {
-            // No selection - apply to the focused element
             const focusedElement = document.activeElement;
 
             if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
                 const $el = $(focusedElement);
 
-                // Apply the formatting style
                 switch (command) {
                     case 'bold':
                         const currentWeight = $el.css('font-weight');
@@ -939,14 +1001,12 @@ const TemplateDesigner = (() => {
                         const hasUnderline = currentDecoration.includes('underline');
 
                         if (hasUnderline) {
-                            // Remove underline, keep strikethrough if present
                             if (currentDecoration.includes('line-through')) {
                                 $el.css('text-decoration', 'line-through');
                             } else {
                                 $el.css('text-decoration', 'none');
                             }
                         } else {
-                            // Add underline, keep strikethrough if present
                             if (currentDecoration.includes('line-through')) {
                                 $el.css('text-decoration', 'underline line-through');
                             } else {
@@ -960,14 +1020,12 @@ const TemplateDesigner = (() => {
                         const hasStrike = currentDeco.includes('line-through');
 
                         if (hasStrike) {
-                            // Remove strikethrough, keep underline if present
                             if (currentDeco.includes('underline')) {
                                 $el.css('text-decoration', 'underline');
                             } else {
                                 $el.css('text-decoration', 'none');
                             }
                         } else {
-                            // Add strikethrough, keep underline if present
                             if (currentDeco.includes('underline')) {
                                 $el.css('text-decoration', 'underline line-through');
                             } else {
