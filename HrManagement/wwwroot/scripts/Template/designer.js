@@ -4,6 +4,7 @@ const TemplateDesigner = (() => {
     let selectedElement = null;
     let elementCounter = 0;
     let savedSelection = null;
+    let currentLinkElement = null; // ✅ Track the link being edited
 
     // Initialize
     const init = () => {
@@ -31,6 +32,69 @@ const TemplateDesigner = (() => {
             e.preventDefault();
             e.stopPropagation();
             $('#textColor').click();
+        });
+
+        // ✅ NEW: Link Button Click
+        $('#btnAddLink').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openLinkModal();
+        });
+
+        // ✅ NEW: Link Modal Event Handlers
+        $('#closeLinkModal, #cancelLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            closeLinkModal();
+        });
+
+        $('#saveLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            saveLinkFromModal();
+        });
+
+        $('#removeLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            removeLinkFromModal();
+        });
+
+        // ✅ NEW: Close modal when clicking outside
+        $('#linkModal').on('click', function (e) {
+            if ($(e.target).is('#linkModal')) {
+                closeLinkModal();
+            }
+        });
+
+        // ✅ FIXED: Handle link clicks - allow Ctrl/Cmd+Click to open, otherwise edit
+        $(document).on('click', '[contenteditable="true"] a', function (e) {
+            // Allow Ctrl+Click (Windows/Linux) or Cmd+Click (Mac) to open the link
+            if (e.ctrlKey || e.metaKey) {
+                // Let the link open in new tab/window
+                return true;
+            }
+
+            // Otherwise, prevent default and open edit modal
+            e.preventDefault();
+            e.stopPropagation();
+
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(this);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            savedSelection = range.cloneRange();
+
+            currentLinkElement = this;
+            openLinkModal();
+        });
+
+        // ✅ NEW: Allow links to be clickable in preview mode (when not in contenteditable focus)
+        $(document).on('mousedown', '[contenteditable="true"] a', function (e) {
+            // If Ctrl/Cmd is pressed, allow the default link behavior
+            if (e.ctrlKey || e.metaKey) {
+                return true;
+            }
+            // Otherwise prevent to allow editing
+            e.preventDefault();
         });
 
         // Text formatting commands
@@ -118,6 +182,11 @@ const TemplateDesigner = (() => {
 
         // Detect current text style when clicking on contenteditable elements
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
+            // Skip if clicking on a link
+            if ($(e.target).is('a')) {
+                return;
+            }
+
             e.stopPropagation();
 
             const $docElement = $(this).closest('.doc-element');
@@ -131,7 +200,12 @@ const TemplateDesigner = (() => {
         });
 
         // Also update when selecting text
-        $(document).on('mouseup', '[contenteditable="true"]', function () {
+        $(document).on('mouseup', '[contenteditable="true"]', function (e) {
+            // Skip if on a link
+            if ($(e.target).is('a')) {
+                return;
+            }
+
             updateTextStyleDropdown(this);
 
             // Save selection after text selection
@@ -204,6 +278,137 @@ const TemplateDesigner = (() => {
                 reader.readAsDataURL(file);
             }
         });
+    };
+
+    // ✅ NEW: Open Link Modal
+    const openLinkModal = () => {
+        const selection = window.getSelection();
+
+        // Save the selection
+        if (selection.rangeCount > 0) {
+            savedSelection = selection.getRangeAt(0).cloneRange();
+        }
+
+        // Check if we're editing an existing link
+        let linkElement = currentLinkElement;
+
+        if (!linkElement && selection.rangeCount > 0) {
+            const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
+
+            // Check if selection is within a link
+            if (container.nodeType === 3) { // Text node
+                linkElement = $(container.parentElement).closest('a')[0];
+            } else {
+                linkElement = $(container).closest('a')[0];
+            }
+        }
+
+        if (linkElement) {
+            // Editing existing link
+            currentLinkElement = linkElement;
+            $('#linkUrl').val($(linkElement).attr('href') || '');
+            $('#linkText').val($(linkElement).text() || '');
+            const target = $(linkElement).attr('target');
+            $('#linkAction').val(target === '_blank' ? 'blank' : 'self');
+            $('#removeLinkBtn').show();
+        } else {
+            // Creating new link
+            currentLinkElement = null;
+            const selectedText = selection.toString();
+            $('#linkUrl').val('http://');
+            $('#linkText').val(selectedText || '');
+            $('#linkAction').val('blank'); // Default to new tab
+            $('#removeLinkBtn').hide();
+        }
+
+        $('#linkModal').addClass('show');
+    };
+
+    // ✅ NEW: Close Link Modal
+    const closeLinkModal = () => {
+        $('#linkModal').removeClass('show');
+        $('#linkUrl').val('');
+        $('#linkText').val('');
+        $('#linkAction').val('self');
+        currentLinkElement = null;
+    };
+
+    // ✅ IMPROVED: Save Link from Modal with better styling
+    const saveLinkFromModal = () => {
+        const url = $('#linkUrl').val().trim();
+        const text = $('#linkText').val().trim();
+        const action = $('#linkAction').val();
+
+        if (!url) {
+            alert('Please enter a URL');
+            return;
+        }
+
+        if (!text) {
+            alert('Please enter text to display');
+            return;
+        }
+
+        const target = action === 'blank' ? '_blank' : '_self';
+
+        // Restore the selection
+        if (savedSelection) {
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(savedSelection);
+        }
+
+        if (currentLinkElement) {
+            // Update existing link
+            $(currentLinkElement).attr('href', url);
+            $(currentLinkElement).attr('target', target);
+            $(currentLinkElement).text(text);
+
+            // Add tooltip to show Ctrl+Click hint
+            $(currentLinkElement).attr('title', 'Ctrl+Click to open link');
+        } else {
+            // Create new link
+            const selection = window.getSelection();
+
+            if (selection.rangeCount > 0) {
+                const range = selection.getRangeAt(0);
+
+                // Delete the current selection content
+                range.deleteContents();
+
+                // Create the link element
+                const link = document.createElement('a');
+                link.href = url;
+                link.target = target;
+                link.textContent = text;
+                link.style.color = '#3b82f6';
+                link.style.textDecoration = 'underline';
+                link.style.cursor = 'pointer';
+                link.title = 'Ctrl+Click to open link'; // Add tooltip
+
+                // Insert the link
+                range.insertNode(link);
+
+                // Move cursor after the link
+                range.setStartAfter(link);
+                range.setEndAfter(link);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+        }
+
+        closeLinkModal();
+    };
+
+    // ✅ NEW: Remove Link from Modal
+    const removeLinkFromModal = () => {
+        if (currentLinkElement) {
+            const text = $(currentLinkElement).text();
+            const textNode = document.createTextNode(text);
+            $(currentLinkElement).replaceWith(textNode);
+        }
+        closeLinkModal();
     };
 
     // Apply Line Spacing - ONLY to selected text
@@ -577,7 +782,7 @@ const TemplateDesigner = (() => {
         $('#rightPanel').removeClass('hidden');
 
         const type = $(element).data('type');
-        if (type === 'text') {
+        if (type === 'text' || type === 'table') {
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
@@ -733,17 +938,6 @@ const TemplateDesigner = (() => {
             selectedElement = null;
             $('#textFormattingToolbar').removeClass('show');
         }
-    });
-
-    // Detect current text style when clicking on contenteditable elements
-    $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
-        e.stopPropagation();
-        updateTextStyleDropdown(this);
-    });
-
-    // Also update when selecting text
-    $(document).on('mouseup', '[contenteditable="true"]', function () {
-        updateTextStyleDropdown(this);
     });
 
     // Text style control
