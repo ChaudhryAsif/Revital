@@ -441,15 +441,17 @@
             display: flex;
             flex-direction: column;
             transition: transform 0.3s;
+            overflow: hidden;
         }
 
-            .right-panel.hidden {
-                transform: translateX(100%);
-            }
+        .right-panel.hidden {
+            transform: translateX(100%);
+        }
 
         .properties-content {
             flex: 1;
             overflow-y: auto;
+            overflow-x: hidden;
             padding: 20px;
         }
 
@@ -462,6 +464,7 @@
             font-weight: 500;
             color: #374151;
             margin-bottom: 8px;
+            display: block;
         }
 
         .property-input {
@@ -470,6 +473,23 @@
             border: 1px solid #d1d5db;
             border-radius: 6px;
             font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .margin-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .margin-input {
+            padding: 6px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 12px;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .margin-grid {
