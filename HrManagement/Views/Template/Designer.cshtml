@@ -635,10 +635,15 @@
                 background: #d1d5db;
             }
 
-        /* ✅ UPDATED: Blue hover for primary button */
-        .btn-primary:hover {
-            background: #1d4ed8;
+        /* ✅ FIXED: Ensure Save button stays blue and has darker blue hover */
+        #saveLinkBtn {
+            background: #3b82f6 !important;
+            color: #fff !important;
         }
+
+            #saveLinkBtn:hover {
+                background: #2563eb !important;
+            }
     </style>
 </head>
 <body>
@@ -732,6 +737,10 @@
                     <button class="toolbar-btn" data-command="strikethrough" title="Strikethrough">
                         <i class="fas fa-strikethrough"></i>
                     </button>
+                    <!-- Link Button -->
+                    <button class="toolbar-btn" id="btnAddLink" title="Add Link">
+                        <i class="fas fa-link"></i>
+                    </button>
                 </div>
                 <div class="toolbar-group">
                     <button class="toolbar-btn" data-command="justifyLeft" title="Align Left">
@@ -768,11 +777,6 @@
                         </button>
                         <input type="color" id="textColor" value="#000000" style="position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;">
                     </div>
-
-                    <!-- Link Button -->
-                    <button class="toolbar-btn" id="btnAddLink" title="Add Link">
-                        <i class="fas fa-link"></i>
-                    </button>
 
                     @*   <button class="toolbar-btn" title="More">
                         <i class="fas fa-ellipsis-v"></i>
