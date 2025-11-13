@@ -10,6 +10,10 @@ const TemplateDesigner = (() => {
     const init = () => {
         initEventListeners();
         initDragAndDrop();
+
+        // ✅ Ensure properties panel is hidden by default on page load
+        $('#rightPanel').addClass('hidden');
+        $('#textFormattingToolbar').removeClass('show');
     };
 
     // Event Listeners
@@ -604,7 +608,7 @@ $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
 
         draggedType = null;
 
-        $('#rightPanel').removeClass('hidden');
+        // Properties panel will be shown by selectElement() only for text/table elements
     };
 
     // Create Element
@@ -803,7 +807,7 @@ $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
         selectElement($element[0]);
     };
 
-    // Select Element - only show text toolbar for text elements
+    // Select Element - only show properties panel for text/table elements
     const selectElement = (element) => {
         $('.doc-element').removeClass('selected');
 
@@ -812,17 +816,20 @@ $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
         $(element).addClass('selected');
         selectedElement = element;
 
-        // ✅ ADDED: Force toolbar to show by triggering a reflow
+        // ✅ Force toolbar to show by triggering a reflow
         const toolbar = $(element).find('.element-toolbar')[0];
         if (toolbar) {
             // Force browser to recalculate styles
             toolbar.offsetHeight;
         }
 
-        $('#rightPanel').removeClass('hidden');
-
+        // ✅ UPDATED: Only show properties panel for text and table elements
         const type = $(element).data('type');
+
         if (type === 'text' || type === 'table') {
+            // Show properties panel only for text/table
+            $('#rightPanel').removeClass('hidden');
+
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
@@ -832,9 +839,12 @@ $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
                     updateTextStyleDropdown(firstEditableElement[0]);
                 }
             }, 50);
-        }
 
-        loadElementProperties(element);
+            loadElementProperties(element);
+        } else {
+            // Hide properties panel for other elements (image, signature, etc.)
+            $('#rightPanel').addClass('hidden');
+        }
     };
 
     // Load Element Properties
@@ -973,10 +983,11 @@ $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
 
     // Click outside to deselect
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar').length) {
+        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar, .left-sidebar').length) {
             $('.doc-element').removeClass('selected');
             selectedElement = null;
             $('#textFormattingToolbar').removeClass('show');
+            $('#rightPanel').addClass('hidden'); // ✅ Hide properties panel
         }
     });
 
