@@ -257,12 +257,42 @@ const TemplateDesigner = (() => {
             $element.after(clone);
         });
 
-        // Event delegation for image upload
-        $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
-            if (!$(e.target).is('img')) {
-                $(this).find('.image-upload').click();
-            }
-        });
+// Event delegation for image upload - UPDATED
+$(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
+    e.stopPropagation(); // Prevent event bubbling
+
+    const $docElement = $(this).closest('.doc-element');
+
+    // If clicking on the image itself, select the element
+    if ($(e.target).is('img')) {
+        selectElement($docElement[0]);
+    } else {
+        // If clicking on empty area, trigger upload
+        $(this).find('.image-upload').click();
+    }
+});
+
+// NEW: Also handle direct clicks on the image
+$(document).on('click', '.doc-element[data-type="image"] img', function (e) {
+    e.stopPropagation();
+    const $docElement = $(this).closest('.doc-element');
+    selectElement($docElement[0]);
+});
+
+        //$(document).on('change', '.image-upload', function (e) {
+        //    const file = e.target.files[0];
+        //    if (file) {
+        //        const $element = $(this).closest('.doc-element');
+        //        const reader = new FileReader();
+        //        reader.onload = function (event) {
+        //            $element.find('.element-content').html(`
+        //                <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+        //                <input type="file" accept="image/*" style="display: none;" class="image-upload">
+        //            `);
+        //        };
+        //        reader.readAsDataURL(file);
+        //    }
+        //});
 
         $(document).on('change', '.image-upload', function (e) {
             const file = e.target.files[0];
@@ -271,9 +301,12 @@ const TemplateDesigner = (() => {
                 const reader = new FileReader();
                 reader.onload = function (event) {
                     $element.find('.element-content').html(`
-                        <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                        <input type="file" accept="image/*" style="display: none;" class="image-upload">
-                    `);
+                <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                <input type="file" accept="image/*" style="display: none;" class="image-upload">
+            `);
+
+                    // ✅ Ensure element stays selected to keep toolbar visible
+                    selectElement($element[0]);
                 };
                 reader.readAsDataURL(file);
             }
@@ -778,6 +811,13 @@ const TemplateDesigner = (() => {
 
         $(element).addClass('selected');
         selectedElement = element;
+
+        // ✅ ADDED: Force toolbar to show by triggering a reflow
+        const toolbar = $(element).find('.element-toolbar')[0];
+        if (toolbar) {
+            // Force browser to recalculate styles
+            toolbar.offsetHeight;
+        }
 
         $('#rightPanel').removeClass('hidden');
 

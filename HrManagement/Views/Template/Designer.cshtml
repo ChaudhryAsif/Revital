@@ -664,6 +664,19 @@
             #saveLinkBtn:hover {
                 background: #2563eb !important;
             }
+
+        /* ✅ FORCE toolbar to display when element is selected */
+        .doc-element.selected .element-toolbar {
+            display: flex !important;
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Also ensure toolbar is visible on hover even without selection */
+        .doc-element:hover .element-toolbar {
+            display: flex;
+            opacity: 0.8;
+        }
     </style>
 </head>
 <body>
