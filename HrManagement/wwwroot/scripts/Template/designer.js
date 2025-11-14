@@ -479,6 +479,79 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
+        // ✅ NEW: Table-specific action handlers
+        $(document).on('click', '[data-action="add-row-above"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableRow($element, 'above');
+        });
+
+        $(document).on('click', '[data-action="add-row-below"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableRow($element, 'below');
+        });
+
+        $(document).on('click', '[data-action="add-column-left"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableColumn($element, 'left');
+        });
+
+        $(document).on('click', '[data-action="add-column-right"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableColumn($element, 'right');
+        });
+
+        $(document).on('click', '[data-action="delete-row"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            deleteTableRow($element);
+        });
+
+        $(document).on('click', '[data-action="delete-column"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            deleteTableColumn($element);
+        });
+
+        $(document).on('click', '[data-action="merge-cells"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            mergeTableCells($element);
+        });
+
+        $(document).on('click', '[data-action="split-cell"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            splitTableCell($element);
+        });
+
+        $(document).on('click', '[data-action="table-header"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            toggleTableHeader($element);
+        });
+
+        $(document).on('click', '[data-action="table-borders"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            toggleTableBorders($element);
+        });
+
+        $(document).on('click', '[data-action="table-bg-color"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            showTableColorPicker($element, 'background');
+        });
+
+        $(document).on('click', '[data-action="table-text-color"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            showTableColorPicker($element, 'text');
+        });
+
         $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
             e.stopPropagation();
 
@@ -513,6 +586,205 @@ const TemplateDesigner = (() => {
                     setTimeout(() => saveState(), 100);
                 };
                 reader.readAsDataURL(file);
+            }
+        });
+    };
+
+    // ✅ NEW: Table manipulation functions
+    const addTableRow = ($element, position) => {
+        const $table = $element.find('table');
+        const $tbody = $table.find('tbody');
+        const columnCount = $table.find('thead tr th').length;
+
+        const newRow = $('<tr></tr>');
+        for (let i = 0; i < columnCount; i++) {
+            newRow.append('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+        }
+
+        if (position === 'above') {
+            $tbody.prepend(newRow);
+        } else {
+            $tbody.append(newRow);
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const addTableColumn = ($element, position) => {
+        const $table = $element.find('table');
+
+        // Add to header
+        const $headerRow = $table.find('thead tr');
+        if (position === 'left') {
+            $headerRow.prepend('<th style="padding: 10px; border: 1px solid #d1d5db; text-align: left;">New Header</th>');
+        } else {
+            $headerRow.append('<th style="padding: 10px; border: 1px solid #d1d5db; text-align: left;">New Header</th>');
+        }
+
+        // Add to body rows
+        $table.find('tbody tr').each(function () {
+            if (position === 'left') {
+                $(this).prepend('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+            } else {
+                $(this).append('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+            }
+        });
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const deleteTableRow = ($element) => {
+        const $table = $element.find('table tbody');
+        const $rows = $table.find('tr');
+
+        if ($rows.length > 1) {
+            $rows.last().remove();
+        } else {
+            alert('Cannot delete the last row');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const deleteTableColumn = ($element) => {
+        const $table = $element.find('table');
+        const columnCount = $table.find('thead tr th').length;
+
+        if (columnCount > 1) {
+            // Remove from header
+            $table.find('thead tr th:last').remove();
+
+            // Remove from body
+            $table.find('tbody tr').each(function () {
+                $(this).find('td:last').remove();
+            });
+        } else {
+            alert('Cannot delete the last column');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const mergeTableCells = ($element) => {
+        alert('Cell merging feature: Select cells and they will be merged. This is a placeholder for advanced merge functionality.');
+        // Placeholder for more complex cell merging logic
+    };
+
+    const splitTableCell = ($element) => {
+        alert('Cell splitting feature: This is a placeholder for split cell functionality.');
+        // Placeholder for cell splitting logic
+    };
+
+    const toggleTableHeader = ($element) => {
+        const $table = $element.find('table');
+        const $thead = $table.find('thead');
+
+        if ($thead.length && $thead.is(':visible')) {
+            $thead.hide();
+        } else if ($thead.length) {
+            $thead.show();
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const toggleTableBorders = ($element) => {
+        const $table = $element.find('table');
+        const currentBorder = $table.find('th, td').css('border-width');
+
+        if (currentBorder === '1px') {
+            $table.find('th, td').css('border', 'none');
+        } else {
+            $table.find('th, td').css('border', '1px solid #d1d5db');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const showTableColorPicker = ($element, type) => {
+        // Create a modal with color picker
+        const modalHtml = `
+            <div id="tableColorPickerModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 10000;">
+                <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); min-width: 300px;">
+                    <h3 style="margin: 0 0 15px 0; font-size: 18px; color: #111827;">Select ${type === 'background' ? 'Background' : 'Text'} Color</h3>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Choose a color:</label>
+                        <input type="color" id="tableColorPicker" value="#ffffff" style="width: 100%; height: 50px; border: 1px solid #d1d5db; border-radius: 6px; cursor: pointer;">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Or enter hex code:</label>
+                        <input type="text" id="tableColorInput" value="#ffffff" placeholder="#ffffff" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                        <button id="tableColorCancel" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Cancel</button>
+                        <button id="tableColorOk" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">OK</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        $('body').append(modalHtml);
+
+        const $modal = $('#tableColorPickerModal');
+        const $colorPicker = $('#tableColorPicker');
+        const $colorInput = $('#tableColorInput');
+        const $table = $element.find('table');
+
+        // Get current color
+        let currentColor = '#ffffff';
+        if (type === 'background') {
+            currentColor = $table.find('td').first().css('background-color');
+        } else {
+            currentColor = $table.find('td').first().css('color');
+        }
+
+        // Convert rgb to hex if needed
+        if (currentColor && currentColor.startsWith('rgb')) {
+            currentColor = rgbToHex(currentColor);
+        }
+
+        $colorPicker.val(currentColor);
+        $colorInput.val(currentColor);
+
+        // Sync color picker with text input
+        $colorPicker.on('input', function () {
+            $colorInput.val($(this).val());
+        });
+
+        // Sync text input with color picker
+        $colorInput.on('input', function () {
+            const value = $(this).val();
+            if (/^#[0-9A-F]{6}$/i.test(value)) {
+                $colorPicker.val(value);
+            }
+        });
+
+        // OK button
+        $('#tableColorOk').on('click', function () {
+            const selectedColor = $colorPicker.val();
+
+            if (type === 'background') {
+                $table.find('td').css('background-color', selectedColor);
+            } else {
+                $table.find('td').css('color', selectedColor);
+            }
+
+            $modal.remove();
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Cancel button
+        $('#tableColorCancel').on('click', function () {
+            $modal.remove();
+        });
+
+        // Close on background click
+        $modal.on('click', function (e) {
+            if ($(e.target).is('#tableColorPickerModal')) {
+                $modal.remove();
             }
         });
     };
@@ -911,9 +1183,21 @@ const TemplateDesigner = (() => {
                 elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="table">
                         <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate"><i class="far fa-copy"></i></button>
+                            <button class="element-toolbar-btn" data-action="move" title="Move"><i class="fas fa-arrows-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete" title="Delete"><i class="far fa-trash-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-row-above" title="Add Row Above"><i class="fas fa-arrow-up"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-row-below" title="Add Row Below"><i class="fas fa-arrow-down"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-column-left" title="Add Column Left"><i class="fas fa-arrow-left"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-column-right" title="Add Column Right"><i class="fas fa-arrow-right"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete-row" title="Delete Row"><i class="fas fa-minus"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete-column" title="Delete Column"><i class="fas fa-times"></i></button>
+                            <button class="element-toolbar-btn" data-action="merge-cells" title="Merge Cells"><i class="fas fa-compress-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="split-cell" title="Split Cell"><i class="fas fa-expand-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-header" title="Toggle Header"><i class="fas fa-heading"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-borders" title="Toggle Borders"><i class="fas fa-border-all"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-bg-color" title="Background Color"><i class="fas fa-fill-drip"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-text-color" title="Text Color"><i class="fas fa-palette"></i></button>
                         </div>
                         <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
                         <div class="element-content">
@@ -1365,6 +1649,8 @@ const TemplateDesigner = (() => {
         updateFormattingButtons(element);
     };
 
+
+    // ✅ COMPLETED: Update formatting buttons - ADD THIS COMPLETION
     const updateFormattingButtons = (element) => {
         const $el = $(element);
 
@@ -1381,9 +1667,10 @@ const TemplateDesigner = (() => {
         $('[data-command="underline"]').toggleClass('active', isUnderline);
 
         const isStrikethrough = textDecoration.includes('line-through');
-        $('[data-command="strikethrough"]').toggleClass('active', isStrikethrough);
+        $('[data-command="strikeThrough"]').toggleClass('active', isStrikethrough);
     };
 
+    // ✅ Handle text formatting for bold, italic, underline, strikethrough - ADD THIS NEW FUNCTION
     const handleTextFormatting = (command) => {
         if (!selectedElement) return;
 
@@ -1460,11 +1747,13 @@ const TemplateDesigner = (() => {
         }
     };
 
+    // ✅ Return public API - ADD THIS AT THE END OF THE FILE
     return {
         init
     };
 })();
 
+// ✅ Initialize on document ready - ADD THIS AT THE VERY END
 $(document).ready(() => {
     TemplateDesigner.init();
 });
