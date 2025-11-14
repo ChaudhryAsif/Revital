@@ -4,21 +4,228 @@ const TemplateDesigner = (() => {
     let selectedElement = null;
     let elementCounter = 0;
     let savedSelection = null;
+    let currentLinkElement = null;
+
+    // ✅ Undo/Redo functionality
+    let undoStack = [];
+    let redoStack = [];
+    const MAX_HISTORY = 50;
+    let isRestoring = false;
+    let typingTimer;
+    let pendingTypingState = false;
 
     // Initialize
     const init = () => {
         initEventListeners();
         initDragAndDrop();
+
+        $('#rightPanel').addClass('hidden');
+        $('#textFormattingToolbar').removeClass('show');
+
+        setTimeout(() => {
+            saveState();
+        }, 100);
+    };
+
+    // ✅ IMPROVED: Save current state to undo stack
+    const saveState = () => {
+        if (isRestoring) return;
+
+        const currentState = captureState();
+
+        if (undoStack.length > 0) {
+            const lastState = undoStack[undoStack.length - 1];
+            if (JSON.stringify(lastState) === JSON.stringify(currentState)) {
+                return;
+            }
+        }
+
+        undoStack.push(currentState);
+
+        if (undoStack.length > MAX_HISTORY) {
+            undoStack.shift();
+        }
+
+        redoStack = [];
+        pendingTypingState = false;
+
+        updateUndoRedoButtons();
+    };
+
+    // ✅ Capture current state of all pages and elements
+    const captureState = () => {
+        const state = {
+            pages: [],
+            elementCounter: elementCounter,
+            selectedElementId: selectedElement ? $(selectedElement).attr('id') : null
+        };
+
+        $('.page-container').each(function () {
+            const pageData = {
+                id: $(this).attr('id'),
+                pageNumber: $(this).data('page'),
+                elements: []
+            };
+
+            $(this).find('.doc-element').each(function () {
+                const $element = $(this);
+                const elementData = {
+                    id: $element.attr('id'),
+                    type: $element.data('type'),
+                    html: $element[0].outerHTML,
+                    selected: $element.hasClass('selected')
+                };
+                pageData.elements.push(elementData);
+            });
+
+            state.pages.push(pageData);
+        });
+
+        return state;
+    };
+
+    // ✅ FIXED: Restore state with proper event listener reattachment
+    const restoreState = (state) => {
+        if (!state) return;
+
+        isRestoring = true;
+
+        $('.page-container').not(':first').remove();
+        $('.page-container:first').empty().attr('id', 'page-1').data('page', 1);
+
+        state.pages.forEach((pageData, index) => {
+            let $page;
+
+            if (index === 0) {
+                $page = $('.page-container:first');
+                $page.attr('id', pageData.id).data('page', pageData.pageNumber);
+            } else {
+                const newPage = `
+                    <div class="page-container" id="${pageData.id}" data-page="${pageData.pageNumber}">
+                    </div>
+                `;
+                $('#addPageBtn').before(newPage);
+                $page = $(`#${pageData.id}`);
+
+                const pageEl = document.getElementById(pageData.id);
+                pageEl.addEventListener('dragover', handleDragOver);
+                pageEl.addEventListener('drop', handleDrop);
+            }
+
+            pageData.elements.forEach(elementData => {
+                $page.append(elementData.html);
+
+                const $restoredElement = $page.find(`#${elementData.id}`);
+                $restoredElement.find('[contenteditable="true"]').each(function () {
+                    const isEditable = $(this).attr('contenteditable');
+                    if (isEditable === 'true') {
+                        this.contentEditable = 'true';
+                    }
+                });
+            });
+        });
+
+        elementCounter = state.elementCounter;
+
+        if (state.selectedElementId) {
+            const $selectedEl = $(`#${state.selectedElementId}`);
+            if ($selectedEl.length) {
+                selectElement($selectedEl[0]);
+            }
+        } else {
+            $('.doc-element').removeClass('selected');
+            selectedElement = null;
+            $('#rightPanel').addClass('hidden');
+            $('#textFormattingToolbar').removeClass('show');
+        }
+
+        updateUndoRedoButtons();
+
+        isRestoring = false;
+    };
+
+    // ✅ FIXED: Save typing state before undo
+    const undo = () => {
+        if (pendingTypingState) {
+            clearTimeout(typingTimer);
+            saveState();
+        }
+
+        if (undoStack.length <= 1) return;
+
+        const currentState = undoStack.pop();
+        redoStack.push(currentState);
+
+        const previousState = undoStack[undoStack.length - 1];
+        restoreState(previousState);
+    };
+
+    // ✅ Redo last undone action
+    const redo = () => {
+        if (redoStack.length === 0) return;
+
+        const stateToRestore = redoStack.pop();
+        undoStack.push(stateToRestore);
+
+        restoreState(stateToRestore);
+    };
+
+    // ✅ Update undo/redo button states
+    const updateUndoRedoButtons = () => {
+        const $undoBtn = $('#btnUndo');
+        const $redoBtn = $('#btnRedo');
+
+        if (undoStack.length <= 1) {
+            $undoBtn.prop('disabled', true).css('opacity', '0.5').css('cursor', 'not-allowed');
+        } else {
+            $undoBtn.prop('disabled', false).css('opacity', '1').css('cursor', 'pointer');
+        }
+
+        if (redoStack.length === 0) {
+            $redoBtn.prop('disabled', true).css('opacity', '0.5').css('cursor', 'not-allowed');
+        } else {
+            $redoBtn.prop('disabled', false).css('opacity', '1').css('cursor', 'pointer');
+        }
     };
 
     // Event Listeners
     const initEventListeners = () => {
-        // Toolbar buttons
+        $('#btnUndo').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            undo();
+        });
+
+        $('#btnRedo').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            redo();
+        });
+
+        $(document).on('keydown', function (e) {
+            if ($(e.target).attr('contenteditable') === 'true') {
+                if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'y')) {
+                    // Allow undo/redo
+                } else {
+                    return;
+                }
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                undo();
+            }
+            else if (((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z') ||
+                (e.ctrlKey && e.key === 'y')) {
+                e.preventDefault();
+                redo();
+            }
+        });
+
         $('#btnAddElement').on('click', () => toggleSidebar('left'));
         $('#closeSidebar').on('click', () => $('#leftSidebar').addClass('hidden'));
         $('#closeProperties').on('click', () => $('#rightPanel').addClass('hidden'));
 
-        // ✅ Save selection for text color picker
         $(document).on('mousedown', '#textColor, #textColorBtn', function (e) {
             const selection = window.getSelection();
             if (selection.rangeCount > 0 && !selection.isCollapsed) {
@@ -26,14 +233,65 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // ✅ Text Color Button Click - Open Color Picker
         $('#textColorBtn').on('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             $('#textColor').click();
         });
 
-        // Text formatting commands
+        $('#btnAddLink').on('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openLinkModal();
+        });
+
+        $('#closeLinkModal, #cancelLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            closeLinkModal();
+        });
+
+        $('#saveLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            saveLinkFromModal();
+        });
+
+        $('#removeLinkBtn').on('click', function (e) {
+            e.preventDefault();
+            removeLinkFromModal();
+        });
+
+        $('#linkModal').on('click', function (e) {
+            if ($(e.target).is('#linkModal')) {
+                closeLinkModal();
+            }
+        });
+
+        $(document).on('click', '[contenteditable="true"] a', function (e) {
+            if (e.ctrlKey || e.metaKey) {
+                return true;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(this);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            savedSelection = range.cloneRange();
+
+            currentLinkElement = this;
+            openLinkModal();
+        });
+
+        $(document).on('mousedown', '[contenteditable="true"] a', function (e) {
+            if (e.ctrlKey || e.metaKey) {
+                return true;
+            }
+            e.preventDefault();
+        });
+
         $('.text-formatting-toolbar').on('click', '[data-command]', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -51,9 +309,10 @@ const TemplateDesigner = (() => {
                 document.execCommand(command, false, null);
                 $(this).toggleClass('active');
             }
+
+            setTimeout(() => saveState(), 100);
         });
 
-        // Font controls
         $('#fontFamily').on('change', function () {
             const selectedFont = $(this).val();
 
@@ -67,6 +326,8 @@ const TemplateDesigner = (() => {
                 } else {
                     $element.find('[contenteditable="true"]').css('font-family', selectedFont);
                 }
+
+                setTimeout(() => saveState(), 100);
             }
         });
 
@@ -85,21 +346,22 @@ const TemplateDesigner = (() => {
                     $(focusedElement).css('font-size', $(this).val());
                 }
             }
+
+            setTimeout(() => saveState(), 100);
         });
 
         $('#lineSpacing').on('change', function () {
             const lineHeight = $(this).val();
             applyLineSpacing(lineHeight);
+
+            setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Text Color control with indicator update
         $('#textColor').on('input change', function () {
             const color = $(this).val();
 
-            // Update the color indicator bar
             $('#textColorIndicator').css('background-color', color);
 
-            // Restore the saved selection if it exists
             if (savedSelection && selectedElement) {
                 const selection = window.getSelection();
                 selection.removeAllRanges();
@@ -107,17 +369,21 @@ const TemplateDesigner = (() => {
 
                 applyTextColor(color);
 
-                // Save the selection again for next color change
                 if (selection.rangeCount > 0 && !selection.isCollapsed) {
                     savedSelection = selection.getRangeAt(0).cloneRange();
                 }
             } else {
                 applyTextColor(color);
             }
+
+            setTimeout(() => saveState(), 100);
         });
 
-        // Detect current text style when clicking on contenteditable elements
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
+            if ($(e.target).is('a')) {
+                return;
+            }
+
             e.stopPropagation();
 
             const $docElement = $(this).closest('.doc-element');
@@ -130,32 +396,55 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // Also update when selecting text
-        $(document).on('mouseup', '[contenteditable="true"]', function () {
+        $(document).on('mouseup', '[contenteditable="true"]', function (e) {
+            if ($(e.target).is('a')) {
+                return;
+            }
+
             updateTextStyleDropdown(this);
 
-            // Save selection after text selection
             const selection = window.getSelection();
             if (selection.rangeCount > 0 && !selection.isCollapsed) {
                 savedSelection = selection.getRangeAt(0).cloneRange();
             }
         });
 
-        // Add page button
+        $(document).on('input', '[contenteditable="true"]', function () {
+            pendingTypingState = true;
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                saveState();
+            }, 1500);
+        });
+
+        $(document).on('blur', '[contenteditable="true"]', function () {
+            if (pendingTypingState) {
+                clearTimeout(typingTimer);
+                saveState();
+            }
+        });
+
         $('#addPageBtn').on('click', addNewPage);
 
-        // Save button
         $('#btnSave').on('click', saveTemplate);
 
-        // Publish button
         $('#btnPublish').on('click', publishTemplate);
 
-        // Property inputs
-        $('#bgColor').on('change', updateElementProperty);
-        $('#marginTop, #marginRight, #marginBottom, #marginLeft').on('input', updateElementMargin);
-        $('#paddingTop, #paddingRight, #paddingBottom, #paddingLeft').on('input', updateElementPadding);
+        $('#bgColor').on('change', function () {
+            updateElementProperty();
+            setTimeout(() => saveState(), 100);
+        });
 
-        // Use event delegation for element actions
+        $('#marginTop, #marginRight, #marginBottom, #marginLeft').on('input', debounce(function () {
+            updateElementMargin();
+            saveState();
+        }, 500));
+
+        $('#paddingTop, #paddingRight, #paddingBottom, #paddingLeft').on('input', debounce(function () {
+            updateElementPadding();
+            saveState();
+        }, 500));
+
         $(document).on('click', '.doc-element', function (e) {
             if (!$(e.target).closest('.element-toolbar-btn').length) {
                 e.stopPropagation();
@@ -163,7 +452,6 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // Event delegation for delete button
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
@@ -171,23 +459,115 @@ const TemplateDesigner = (() => {
             $('#rightPanel').addClass('hidden');
             $('#textFormattingToolbar').removeClass('show');
             selectedElement = null;
+
+            setTimeout(() => saveState(), 100);
         });
 
-        // Event delegation for duplicate button
         $(document).on('click', '[data-action="duplicate"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
             const clone = $element.clone();
             clone.attr('id', `element-${++elementCounter}`);
             clone.removeClass('selected');
+
+            clone.find('[contenteditable="true"]').each(function () {
+                this.contentEditable = 'true';
+            });
+
             $element.after(clone);
+
+            setTimeout(() => saveState(), 100);
         });
 
-        // Event delegation for image upload
+        // ✅ NEW: Table-specific action handlers
+        $(document).on('click', '[data-action="add-row-above"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableRow($element, 'above');
+        });
+
+        $(document).on('click', '[data-action="add-row-below"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableRow($element, 'below');
+        });
+
+        $(document).on('click', '[data-action="add-column-left"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableColumn($element, 'left');
+        });
+
+        $(document).on('click', '[data-action="add-column-right"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            addTableColumn($element, 'right');
+        });
+
+        $(document).on('click', '[data-action="delete-row"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            deleteTableRow($element);
+        });
+
+        $(document).on('click', '[data-action="delete-column"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            deleteTableColumn($element);
+        });
+
+        $(document).on('click', '[data-action="merge-cells"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            mergeTableCells($element);
+        });
+
+        $(document).on('click', '[data-action="split-cell"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            splitTableCell($element);
+        });
+
+        $(document).on('click', '[data-action="table-header"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            toggleTableHeader($element);
+        });
+
+        $(document).on('click', '[data-action="table-borders"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            toggleTableBorders($element);
+        });
+
+        $(document).on('click', '[data-action="table-bg-color"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            showTableColorPicker($element, 'background');
+        });
+
+        $(document).on('click', '[data-action="table-text-color"]', function (e) {
+            e.stopPropagation();
+            const $element = $(this).closest('.doc-element');
+            showTableColorPicker($element, 'text');
+        });
+
         $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
-            if (!$(e.target).is('img')) {
+            e.stopPropagation();
+
+            const $docElement = $(this).closest('.doc-element');
+
+            if ($(e.target).is('img')) {
+                selectElement($docElement[0]);
+            } else {
                 $(this).find('.image-upload').click();
             }
+        });
+
+        $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
+            e.stopPropagation();
+            const $docElement = $(this).closest('.doc-element');
+            selectElement($docElement[0]);
         });
 
         $(document).on('change', '.image-upload', function (e) {
@@ -197,16 +577,347 @@ const TemplateDesigner = (() => {
                 const reader = new FileReader();
                 reader.onload = function (event) {
                     $element.find('.element-content').html(`
-                        <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                        <input type="file" accept="image/*" style="display: none;" class="image-upload">
-                    `);
+                <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                <input type="file" accept="image/*" style="display: none;" class="image-upload">
+            `);
+
+                    selectElement($element[0]);
+
+                    setTimeout(() => saveState(), 100);
                 };
                 reader.readAsDataURL(file);
             }
         });
     };
 
-    // Apply Line Spacing - ONLY to selected text
+    // ✅ NEW: Table manipulation functions
+    const addTableRow = ($element, position) => {
+        const $table = $element.find('table');
+        const $tbody = $table.find('tbody');
+        const columnCount = $table.find('thead tr th').length;
+
+        const newRow = $('<tr></tr>');
+        for (let i = 0; i < columnCount; i++) {
+            newRow.append('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+        }
+
+        if (position === 'above') {
+            $tbody.prepend(newRow);
+        } else {
+            $tbody.append(newRow);
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const addTableColumn = ($element, position) => {
+        const $table = $element.find('table');
+
+        // Add to header
+        const $headerRow = $table.find('thead tr');
+        if (position === 'left') {
+            $headerRow.prepend('<th style="padding: 10px; border: 1px solid #d1d5db; text-align: left;">New Header</th>');
+        } else {
+            $headerRow.append('<th style="padding: 10px; border: 1px solid #d1d5db; text-align: left;">New Header</th>');
+        }
+
+        // Add to body rows
+        $table.find('tbody tr').each(function () {
+            if (position === 'left') {
+                $(this).prepend('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+            } else {
+                $(this).append('<td contenteditable="true" style="padding: 10px; border: 1px solid #d1d5db;">New Cell</td>');
+            }
+        });
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const deleteTableRow = ($element) => {
+        const $table = $element.find('table tbody');
+        const $rows = $table.find('tr');
+
+        if ($rows.length > 1) {
+            $rows.last().remove();
+        } else {
+            alert('Cannot delete the last row');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const deleteTableColumn = ($element) => {
+        const $table = $element.find('table');
+        const columnCount = $table.find('thead tr th').length;
+
+        if (columnCount > 1) {
+            // Remove from header
+            $table.find('thead tr th:last').remove();
+
+            // Remove from body
+            $table.find('tbody tr').each(function () {
+                $(this).find('td:last').remove();
+            });
+        } else {
+            alert('Cannot delete the last column');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const mergeTableCells = ($element) => {
+        alert('Cell merging feature: Select cells and they will be merged. This is a placeholder for advanced merge functionality.');
+        // Placeholder for more complex cell merging logic
+    };
+
+    const splitTableCell = ($element) => {
+        alert('Cell splitting feature: This is a placeholder for split cell functionality.');
+        // Placeholder for cell splitting logic
+    };
+
+    const toggleTableHeader = ($element) => {
+        const $table = $element.find('table');
+        const $thead = $table.find('thead');
+
+        if ($thead.length && $thead.is(':visible')) {
+            $thead.hide();
+        } else if ($thead.length) {
+            $thead.show();
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const toggleTableBorders = ($element) => {
+        const $table = $element.find('table');
+        const currentBorder = $table.find('th, td').css('border-width');
+
+        if (currentBorder === '1px') {
+            $table.find('th, td').css('border', 'none');
+        } else {
+            $table.find('th, td').css('border', '1px solid #d1d5db');
+        }
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const showTableColorPicker = ($element, type) => {
+        // Create a modal with color picker
+        const modalHtml = `
+            <div id="tableColorPickerModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 10000;">
+                <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); min-width: 300px;">
+                    <h3 style="margin: 0 0 15px 0; font-size: 18px; color: #111827;">Select ${type === 'background' ? 'Background' : 'Text'} Color</h3>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Choose a color:</label>
+                        <input type="color" id="tableColorPicker" value="#ffffff" style="width: 100%; height: 50px; border: 1px solid #d1d5db; border-radius: 6px; cursor: pointer;">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Or enter hex code:</label>
+                        <input type="text" id="tableColorInput" value="#ffffff" placeholder="#ffffff" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                    </div>
+                    
+                    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                        <button id="tableColorCancel" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Cancel</button>
+                        <button id="tableColorOk" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">OK</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        $('body').append(modalHtml);
+
+        const $modal = $('#tableColorPickerModal');
+        const $colorPicker = $('#tableColorPicker');
+        const $colorInput = $('#tableColorInput');
+        const $table = $element.find('table');
+
+        // Get current color
+        let currentColor = '#ffffff';
+        if (type === 'background') {
+            currentColor = $table.find('td').first().css('background-color');
+        } else {
+            currentColor = $table.find('td').first().css('color');
+        }
+
+        // Convert rgb to hex if needed
+        if (currentColor && currentColor.startsWith('rgb')) {
+            currentColor = rgbToHex(currentColor);
+        }
+
+        $colorPicker.val(currentColor);
+        $colorInput.val(currentColor);
+
+        // Sync color picker with text input
+        $colorPicker.on('input', function () {
+            $colorInput.val($(this).val());
+        });
+
+        // Sync text input with color picker
+        $colorInput.on('input', function () {
+            const value = $(this).val();
+            if (/^#[0-9A-F]{6}$/i.test(value)) {
+                $colorPicker.val(value);
+            }
+        });
+
+        // OK button
+        $('#tableColorOk').on('click', function () {
+            const selectedColor = $colorPicker.val();
+
+            if (type === 'background') {
+                $table.find('td').css('background-color', selectedColor);
+            } else {
+                $table.find('td').css('color', selectedColor);
+            }
+
+            $modal.remove();
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Cancel button
+        $('#tableColorCancel').on('click', function () {
+            $modal.remove();
+        });
+
+        // Close on background click
+        $modal.on('click', function (e) {
+            if ($(e.target).is('#tableColorPickerModal')) {
+                $modal.remove();
+            }
+        });
+    };
+
+    const debounce = (func, wait) => {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    };
+
+    const openLinkModal = () => {
+        const selection = window.getSelection();
+
+        if (selection.rangeCount > 0) {
+            savedSelection = selection.getRangeAt(0).cloneRange();
+        }
+
+        let linkElement = currentLinkElement;
+
+        if (!linkElement && selection.rangeCount > 0) {
+            const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
+
+            if (container.nodeType === 3) {
+                linkElement = $(container.parentElement).closest('a')[0];
+            } else {
+                linkElement = $(container).closest('a')[0];
+            }
+        }
+
+        if (linkElement) {
+            currentLinkElement = linkElement;
+            $('#linkUrl').val($(linkElement).attr('href') || '');
+            $('#linkText').val($(linkElement).text() || '');
+            const target = $(linkElement).attr('target');
+            $('#linkAction').val(target === '_blank' ? 'blank' : 'self');
+            $('#removeLinkBtn').show();
+        } else {
+            currentLinkElement = null;
+            const selectedText = selection.toString();
+            $('#linkUrl').val('http://');
+            $('#linkText').val(selectedText || '');
+            $('#linkAction').val('blank');
+            $('#removeLinkBtn').hide();
+        }
+
+        $('#linkModal').addClass('show');
+    };
+
+    const closeLinkModal = () => {
+        $('#linkModal').removeClass('show');
+        $('#linkUrl').val('');
+        $('#linkText').val('');
+        $('#linkAction').val('self');
+        currentLinkElement = null;
+    };
+
+    const saveLinkFromModal = () => {
+        const url = $('#linkUrl').val().trim();
+        const text = $('#linkText').val().trim();
+        const action = $('#linkAction').val();
+
+        if (!url) {
+            alert('Please enter a URL');
+            return;
+        }
+
+        if (!text) {
+            alert('Please enter text to display');
+            return;
+        }
+
+        const target = action === 'blank' ? '_blank' : '_self';
+
+        if (savedSelection) {
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(savedSelection);
+        }
+
+        if (currentLinkElement) {
+            $(currentLinkElement).attr('href', url);
+            $(currentLinkElement).attr('target', target);
+            $(currentLinkElement).text(text);
+            $(currentLinkElement).attr('title', 'Ctrl+Click to open link');
+        } else {
+            const selection = window.getSelection();
+
+            if (selection.rangeCount > 0) {
+                const range = selection.getRangeAt(0);
+
+                range.deleteContents();
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.target = target;
+                link.textContent = text;
+                link.style.color = '#3b82f6';
+                link.style.textDecoration = 'underline';
+                link.style.cursor = 'pointer';
+                link.title = 'Ctrl+Click to open link';
+
+                range.insertNode(link);
+
+                range.setStartAfter(link);
+                range.setEndAfter(link);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+        }
+
+        closeLinkModal();
+
+        setTimeout(() => saveState(), 100);
+    };
+
+    const removeLinkFromModal = () => {
+        if (currentLinkElement) {
+            const text = $(currentLinkElement).text();
+            const textNode = document.createTextNode(text);
+            $(currentLinkElement).replaceWith(textNode);
+
+            setTimeout(() => saveState(), 100);
+        }
+        closeLinkModal();
+    };
+
     const applyLineSpacing = (lineHeight) => {
         if (!selectedElement) return;
 
@@ -236,7 +947,6 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // Apply Text Color
     const applyTextColor = (color) => {
         if (!selectedElement) return;
 
@@ -252,7 +962,6 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // Alignment only for selected text
     const handleAlignment = (command) => {
         if (!selectedElement) return;
 
@@ -317,7 +1026,6 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // Toggle Sidebar
     const toggleSidebar = (side) => {
         if (side === 'left') {
             $('#leftSidebar').toggleClass('hidden');
@@ -325,7 +1033,6 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // Drag and Drop
     const initDragAndDrop = () => {
         const elementItems = document.querySelectorAll('.element-item');
         const pageContainer = document.querySelector('.page-container');
@@ -365,11 +1072,8 @@ const TemplateDesigner = (() => {
         createElement(draggedType, pageContainer);
 
         draggedType = null;
-
-        $('#rightPanel').removeClass('hidden');
     };
 
-    // Create Element
     const createElement = (type, container) => {
         elementCounter++;
         const elementId = `element-${elementCounter}`;
@@ -479,9 +1183,21 @@ const TemplateDesigner = (() => {
                 elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="table">
                         <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate"><i class="far fa-copy"></i></button>
+                            <button class="element-toolbar-btn" data-action="move" title="Move"><i class="fas fa-arrows-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete" title="Delete"><i class="far fa-trash-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-row-above" title="Add Row Above"><i class="fas fa-arrow-up"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-row-below" title="Add Row Below"><i class="fas fa-arrow-down"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-column-left" title="Add Column Left"><i class="fas fa-arrow-left"></i></button>
+                            <button class="element-toolbar-btn" data-action="add-column-right" title="Add Column Right"><i class="fas fa-arrow-right"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete-row" title="Delete Row"><i class="fas fa-minus"></i></button>
+                            <button class="element-toolbar-btn" data-action="delete-column" title="Delete Column"><i class="fas fa-times"></i></button>
+                            <button class="element-toolbar-btn" data-action="merge-cells" title="Merge Cells"><i class="fas fa-compress-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="split-cell" title="Split Cell"><i class="fas fa-expand-alt"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-header" title="Toggle Header"><i class="fas fa-heading"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-borders" title="Toggle Borders"><i class="fas fa-border-all"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-bg-color" title="Background Color"><i class="fas fa-fill-drip"></i></button>
+                            <button class="element-toolbar-btn" data-action="table-text-color" title="Text Color"><i class="fas fa-palette"></i></button>
                         </div>
                         <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
                         <div class="element-content">
@@ -563,9 +1279,10 @@ const TemplateDesigner = (() => {
         $(container).append($element);
 
         selectElement($element[0]);
+
+        setTimeout(() => saveState(), 100);
     };
 
-    // Select Element - only show text toolbar for text elements
     const selectElement = (element) => {
         $('.doc-element').removeClass('selected');
 
@@ -574,10 +1291,16 @@ const TemplateDesigner = (() => {
         $(element).addClass('selected');
         selectedElement = element;
 
-        $('#rightPanel').removeClass('hidden');
+        const toolbar = $(element).find('.element-toolbar')[0];
+        if (toolbar) {
+            toolbar.offsetHeight;
+        }
 
         const type = $(element).data('type');
-        if (type === 'text') {
+
+        if (type === 'text' || type === 'table') {
+            $('#rightPanel').removeClass('hidden');
+
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
@@ -587,12 +1310,13 @@ const TemplateDesigner = (() => {
                     updateTextStyleDropdown(firstEditableElement[0]);
                 }
             }, 50);
-        }
 
-        loadElementProperties(element);
+            loadElementProperties(element);
+        } else {
+            $('#rightPanel').addClass('hidden');
+        }
     };
 
-    // Load Element Properties
     const loadElementProperties = (element) => {
         const $content = $(element).find('.element-content');
 
@@ -610,7 +1334,6 @@ const TemplateDesigner = (() => {
         $('#paddingLeft').val(parseInt($content.css('padding-left')) || 0);
     };
 
-    // Update Element Property
     const updateElementProperty = () => {
         if (!selectedElement) return;
 
@@ -620,7 +1343,6 @@ const TemplateDesigner = (() => {
         $content.css('background-color', bgColor);
     };
 
-    // Update Element Margin
     const updateElementMargin = () => {
         if (!selectedElement) return;
 
@@ -634,7 +1356,6 @@ const TemplateDesigner = (() => {
         });
     };
 
-    // Update Element Padding
     const updateElementPadding = () => {
         if (!selectedElement) return;
 
@@ -648,7 +1369,6 @@ const TemplateDesigner = (() => {
         });
     };
 
-    // Helper: RGB to Hex
     const rgbToHex = (rgb) => {
         if (!rgb || rgb === 'transparent') return '#ffffff';
 
@@ -659,7 +1379,6 @@ const TemplateDesigner = (() => {
         return "#" + hex(match[1]) + hex(match[2]) + hex(match[3]);
     };
 
-    // Add New Page
     const addNewPage = () => {
         const pageCount = $('.page-container').length;
         const newPageId = `page-${pageCount + 1}`;
@@ -674,9 +1393,10 @@ const TemplateDesigner = (() => {
         const pageEl = document.getElementById(newPageId);
         pageEl.addEventListener('dragover', handleDragOver);
         pageEl.addEventListener('drop', handleDrop);
+
+        setTimeout(() => saveState(), 100);
     };
 
-    // Save Template
     const saveTemplate = async () => {
         const templateData = {
             name: 'New Template',
@@ -721,38 +1441,26 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // Publish Template
     const publishTemplate = () => {
         alert('Publishing template...');
     };
 
-    // Click outside to deselect
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar').length) {
+        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar, .left-sidebar').length) {
             $('.doc-element').removeClass('selected');
             selectedElement = null;
             $('#textFormattingToolbar').removeClass('show');
+            $('#rightPanel').addClass('hidden');
         }
     });
 
-    // Detect current text style when clicking on contenteditable elements
-    $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
-        e.stopPropagation();
-        updateTextStyleDropdown(this);
-    });
-
-    // Also update when selecting text
-    $(document).on('mouseup', '[contenteditable="true"]', function () {
-        updateTextStyleDropdown(this);
-    });
-
-    // Text style control
     $('#textStyle').on('change', function () {
         const style = $(this).val();
         applyTextStyle(style);
+
+        setTimeout(() => saveState(), 100);
     });
 
-    // Apply Text Style (Heading 1, Heading 2, etc.)
     const applyTextStyle = (style) => {
         if (!selectedElement) return;
 
@@ -844,7 +1552,6 @@ const TemplateDesigner = (() => {
         updateTextStyleDropdown(newElement[0]);
     };
 
-    // Update text style dropdown based on current element
     const updateTextStyleDropdown = (element) => {
         if (!element) return;
 
@@ -917,7 +1624,6 @@ const TemplateDesigner = (() => {
             }
         }
 
-        // ✅ Update text color indicator
         const color = $el.css('color');
         if (color && $('#textColor').length) {
             const hexColor = rgbToHex(color);
@@ -943,7 +1649,8 @@ const TemplateDesigner = (() => {
         updateFormattingButtons(element);
     };
 
-    // Update formatting button states based on current selection
+
+    // ✅ COMPLETED: Update formatting buttons - ADD THIS COMPLETION
     const updateFormattingButtons = (element) => {
         const $el = $(element);
 
@@ -960,10 +1667,10 @@ const TemplateDesigner = (() => {
         $('[data-command="underline"]').toggleClass('active', isUnderline);
 
         const isStrikethrough = textDecoration.includes('line-through');
-        $('[data-command="strikethrough"]').toggleClass('active', isStrikethrough);
+        $('[data-command="strikeThrough"]').toggleClass('active', isStrikethrough);
     };
 
-    // Handle text formatting (bold, italic, underline, strikethrough)
+    // ✅ Handle text formatting for bold, italic, underline, strikethrough - ADD THIS NEW FUNCTION
     const handleTextFormatting = (command) => {
         if (!selectedElement) return;
 
@@ -1040,12 +1747,13 @@ const TemplateDesigner = (() => {
         }
     };
 
+    // ✅ Return public API - ADD THIS AT THE END OF THE FILE
     return {
         init
     };
 })();
 
-// Initialize on DOM ready
+// ✅ Initialize on document ready - ADD THIS AT THE VERY END
 $(document).ready(() => {
     TemplateDesigner.init();
 });
