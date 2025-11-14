@@ -665,14 +665,203 @@ const TemplateDesigner = (() => {
         setTimeout(() => saveState(), 100);
     };
 
+    // ✅ NEW: Enable table cell selection mode
+    const enableTableCellSelection = ($element) => {
+        const $table = $element.find('table');
+
+        // Attach cell selection handler
+        $table.find('td, th').off('click.cellselect').on('click.cellselect', function (e) {
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                $(this).toggleClass('cell-selected');
+
+                // Add visual feedback
+                if ($(this).hasClass('cell-selected')) {
+                    $(this).css('background-color', '#dbeafe');
+                } else {
+                    $(this).css('background-color', '');
+                }
+            }
+        });
+    };
+
+    // ✅ NEW: Disable table cell selection mode and clear selections
+    const disableTableCellSelection = ($element) => {
+        const $table = $element.find('table');
+
+        // Remove cell selection handler
+        $table.find('td, th').off('click.cellselect');
+
+        // Clear all selections
+        $table.find('td, th').removeClass('cell-selected').css('background-color', '');
+    };
+
     const mergeTableCells = ($element) => {
-        alert('Cell merging feature: Select cells and they will be merged. This is a placeholder for advanced merge functionality.');
-        // Placeholder for more complex cell merging logic
+        const $table = $element.find('table');
+
+        // Get all selected cells
+        const selectedCells = [];
+        $table.find('td, th').each(function () {
+            if ($(this).hasClass('cell-selected')) {
+                selectedCells.push(this);
+            }
+        });
+
+        // If no cells are marked as selected, show instructions
+        if (selectedCells.length === 0) {
+            alert('Please select multiple cells to merge. Click on cells while holding Ctrl to select them.');
+            return;
+        }
+
+        if (selectedCells.length < 2) {
+            alert('Please select at least 2 cells to merge');
+            return;
+        }
+
+        // Get the bounds of selected cells
+        let minRow = Infinity, maxRow = -1, minCol = Infinity, maxCol = -1;
+        const cellPositions = [];
+
+        selectedCells.forEach(cell => {
+            const $cell = $(cell);
+            const $row = $cell.closest('tr');
+            const rowIndex = $row.index();
+            const colIndex = $cell.index();
+
+            cellPositions.push({ cell, rowIndex, colIndex });
+
+            minRow = Math.min(minRow, rowIndex);
+            maxRow = Math.max(maxRow, rowIndex);
+            minCol = Math.min(minCol, colIndex);
+            maxCol = Math.max(maxCol, colIndex);
+        });
+
+        // Calculate colspan and rowspan
+        const colspan = maxCol - minCol + 1;
+        const rowspan = maxRow - minRow + 1;
+
+        // Verify selection is rectangular
+        if (selectedCells.length !== colspan * rowspan) {
+            alert('Please select a rectangular area of cells to merge');
+            return;
+        }
+
+        // Combine content from all cells
+        let combinedContent = '';
+        cellPositions
+            .sort((a, b) => a.rowIndex - b.rowIndex || a.colIndex - b.colIndex)
+            .forEach(({ cell }) => {
+                const content = $(cell).html().trim();
+                if (content && content !== 'New Cell' && content !== 'Data 1' && content !== 'Data 2' && content !== 'Data 3') {
+                    if (combinedContent) combinedContent += ' ';
+                    combinedContent += content;
+                }
+            });
+
+        if (!combinedContent) {
+            combinedContent = 'Merged Cell';
+        }
+
+        // Get the first cell (top-left)
+        const firstCell = cellPositions.find(cp => cp.rowIndex === minRow && cp.colIndex === minCol).cell;
+        const $firstCell = $(firstCell);
+
+        // Set colspan and rowspan
+        if (colspan > 1) $firstCell.attr('colspan', colspan);
+        if (rowspan > 1) $firstCell.attr('rowspan', rowspan);
+
+        // Set the combined content
+        $firstCell.html(combinedContent);
+        $firstCell.removeClass('cell-selected').css('background-color', '');
+
+        // Remove other cells
+        cellPositions.forEach(({ cell, rowIndex, colIndex }) => {
+            if (rowIndex !== minRow || colIndex !== minCol) {
+                $(cell).remove();
+            }
+        });
+
+        setTimeout(() => saveState(), 100);
     };
 
     const splitTableCell = ($element) => {
-        alert('Cell splitting feature: This is a placeholder for split cell functionality.');
-        // Placeholder for cell splitting logic
+        const $table = $element.find('table');
+
+        // Find a cell with colspan or rowspan
+        let $targetCell = null;
+
+        // Check for selected cell
+        $table.find('td[colspan], td[rowspan], th[colspan], th[rowspan]').each(function () {
+            if ($(this).hasClass('cell-selected')) {
+                $targetCell = $(this);
+                return false;
+            }
+        });
+
+        // If no selected cell, find first merged cell
+        if (!$targetCell) {
+            $targetCell = $table.find('td[colspan], td[rowspan], th[colspan], th[rowspan]').first();
+        }
+
+        if (!$targetCell || $targetCell.length === 0) {
+            alert('No merged cells found to split. Please select a merged cell first.');
+            return;
+        }
+
+        const colspan = parseInt($targetCell.attr('colspan')) || 1;
+        const rowspan = parseInt($targetCell.attr('rowspan')) || 1;
+
+        if (colspan === 1 && rowspan === 1) {
+            alert('This cell is not merged');
+            return;
+        }
+
+        const $row = $targetCell.closest('tr');
+        const rowIndex = $row.index();
+        const colIndex = $targetCell.index();
+        const originalContent = $targetCell.html();
+        const cellStyle = $targetCell.attr('style') || 'padding: 10px; border: 1px solid #d1d5db;';
+
+        // Remove colspan and rowspan
+        $targetCell.removeAttr('colspan').removeAttr('rowspan');
+        $targetCell.removeClass('cell-selected').css('background-color', '');
+
+        // Add cells horizontally (for colspan)
+        for (let i = 1; i < colspan; i++) {
+            const newCell = $('<td contenteditable="true" style="' + cellStyle + '">Split Cell</td>');
+            $targetCell.after(newCell);
+        }
+
+        // Add cells vertically (for rowspan)
+        if (rowspan > 1) {
+            const $tbody = $table.find('tbody');
+            const $allRows = $tbody.find('tr');
+
+            for (let i = 1; i < rowspan; i++) {
+                const $currentRow = $allRows.eq(rowIndex + i);
+
+                if ($currentRow.length) {
+                    // Find the correct position to insert
+                    const $cellsInRow = $currentRow.find('td, th');
+
+                    if (colIndex === 0) {
+                        $currentRow.prepend('<td contenteditable="true" style="' + cellStyle + '">Split Cell</td>');
+                    } else if (colIndex >= $cellsInRow.length) {
+                        $currentRow.append('<td contenteditable="true" style="' + cellStyle + '">Split Cell</td>');
+                    } else {
+                        $cellsInRow.eq(colIndex).before('<td contenteditable="true" style="' + cellStyle + '">Split Cell</td>');
+                    }
+
+                    // Add remaining cells for colspan
+                    for (let j = 1; j < colspan; j++) {
+                        $currentRow.find('td, th').eq(colIndex + j).after('<td contenteditable="true" style="' + cellStyle + '">Split Cell</td>');
+                    }
+                }
+            }
+        }
+
+        setTimeout(() => saveState(), 100);
     };
 
     const toggleTableHeader = ($element) => {
@@ -690,12 +879,33 @@ const TemplateDesigner = (() => {
 
     const toggleTableBorders = ($element) => {
         const $table = $element.find('table');
-        const currentBorder = $table.find('th, td').css('border-width');
+        const $cells = $table.find('th, td');
 
-        if (currentBorder === '1px') {
-            $table.find('th, td').css('border', 'none');
+        // Check if borders are currently visible by checking the first cell
+        const firstCell = $cells.first();
+        const currentBorderStyle = firstCell.css('border-style');
+        const currentBorderWidth = firstCell.css('border-width');
+
+        // If border is 'none' or width is '0px', show borders; otherwise hide them
+        const hasBorders = currentBorderStyle !== 'none' &&
+            currentBorderWidth !== '0px' &&
+            parseFloat(currentBorderWidth) > 0;
+
+        if (hasBorders) {
+            // Remove borders
+            $cells.css({
+                'border': 'none',
+                'border-style': 'none',
+                'border-width': '0'
+            });
         } else {
-            $table.find('th, td').css('border', '1px solid #d1d5db');
+            // Add borders
+            $cells.css({
+                'border': '1px solid #d1d5db',
+                'border-style': 'solid',
+                'border-width': '1px',
+                'border-color': '#d1d5db'
+            });
         }
 
         setTimeout(() => saveState(), 100);
@@ -1284,8 +1494,12 @@ const TemplateDesigner = (() => {
     };
 
     const selectElement = (element) => {
-        $('.doc-element').removeClass('selected');
+        // Disable cell selection on previously selected table
+        if (selectedElement && $(selectedElement).data('type') === 'table') {
+            disableTableCellSelection($(selectedElement));
+        }
 
+        $('.doc-element').removeClass('selected');
         $('#textFormattingToolbar').removeClass('show');
 
         $(element).addClass('selected');
@@ -1312,6 +1526,11 @@ const TemplateDesigner = (() => {
             }, 50);
 
             loadElementProperties(element);
+
+            // ✅ Enable cell selection for tables
+            if (type === 'table') {
+                enableTableCellSelection($(element));
+            }
         } else {
             $('#rightPanel').addClass('hidden');
         }
