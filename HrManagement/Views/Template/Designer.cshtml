@@ -476,6 +476,30 @@
             box-sizing: border-box;
         }
 
+        .align-btn:hover,
+        .effect-btn:hover {
+            background: #e5e7eb !important;
+        }
+
+        .align-btn.active,
+        .effect-btn.active {
+            background: #fff !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
+            font-weight: 500;
+        }
+
+        #propertiesImage .property-input {
+            background: #fff;
+        }
+
+        #propertiesImage .property-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 13px;
+        }
+
         .margin-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -930,26 +954,91 @@
                     </button>
                 </div>
                 <div class="properties-content">
-                    <div class="property-group">
-                        <label class="property-label">Background color</label>
-                        <input type="color" class="property-input" id="bgColor" value="#ffffff">
-                    </div>
-                    <div class="property-group">
-                        <label class="property-label">Margin</label>
-                        <div class="margin-grid">
-                            <input type="number" class="margin-input" placeholder="Top" id="marginTop" value="0">
-                            <input type="number" class="margin-input" placeholder="Right" id="marginRight" value="10">
-                            <input type="number" class="margin-input" placeholder="Bottom" id="marginBottom" value="10">
-                            <input type="number" class="margin-input" placeholder="Left" id="marginLeft" value="0">
+                    <!-- General Properties (for text, table, etc.) -->
+                    <div id="propertiesGeneral">
+                        <div class="property-group">
+                            <label class="property-label">Background color</label>
+                            <input type="color" class="property-input" id="bgColor" value="#ffffff">
+                        </div>
+                        <div class="property-group">
+                            <label class="property-label">Margin</label>
+                            <div class="margin-grid">
+                                <input type="number" class="margin-input" placeholder="Top" id="marginTop" value="0">
+                                <input type="number" class="margin-input" placeholder="Right" id="marginRight" value="10">
+                                <input type="number" class="margin-input" placeholder="Bottom" id="marginBottom" value="10">
+                                <input type="number" class="margin-input" placeholder="Left" id="marginLeft" value="0">
+                            </div>
+                        </div>
+                        <div class="property-group">
+                            <label class="property-label">Padding</label>
+                            <div class="margin-grid">
+                                <input type="number" class="margin-input" placeholder="Top" id="paddingTop" value="10">
+                                <input type="number" class="margin-input" placeholder="Right" id="paddingRight" value="10">
+                                <input type="number" class="margin-input" placeholder="Bottom" id="paddingBottom" value="10">
+                                <input type="number" class="margin-input" placeholder="Left" id="paddingLeft" value="10">
+                            </div>
                         </div>
                     </div>
-                    <div class="property-group">
-                        <label class="property-label">Padding</label>
-                        <div class="margin-grid">
-                            <input type="number" class="margin-input" placeholder="Top" id="paddingTop" value="10">
-                            <input type="number" class="margin-input" placeholder="Right" id="paddingRight" value="10">
-                            <input type="number" class="margin-input" placeholder="Bottom" id="paddingBottom" value="10">
-                            <input type="number" class="margin-input" placeholder="Left" id="paddingLeft" value="10">
+
+                    <!-- Image Properties -->
+                    <!-- Image Properties Section -->
+                    <div id="propertiesImage" style="display: none;">
+                        <div class="property-group">
+                            <label>Image URL</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="imageUrl" placeholder="Please Input" style="flex: 1; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <button id="imageUploadIcon" type="button" style="padding: 10px 15px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fas fa-upload"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="property-group">
+                            <label>Align</label>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="align-btn" data-align="left" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                    <i class="fas fa-align-left"></i>
+                                </button>
+                                <button class="align-btn" data-align="center" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                    <i class="fas fa-align-center"></i>
+                                </button>
+                                <button class="align-btn" data-align="right" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                    <i class="fas fa-align-right"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="property-group">
+                            <label>Image effects</label>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="effect-btn active" data-effect="color" style="padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                    Full color
+                                </button>
+                                <button class="effect-btn" data-effect="bw" style="padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                    Black & White
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="property-group">
+                            <label>Background color</label>
+                            <input type="color" id="imageBgColor" value="#ffffff" style="width: 100%; height: 40px; border: 1px solid #d1d5db; border-radius: 6px; cursor: pointer;">
+                        </div>
+
+                        <div class="property-group">
+                            <label>Height *</label>
+                            <div style="position: relative;">
+                                <input type="number" id="imageHeight" placeholder="" style="width: 100%; padding: 10px 35px 10px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280;">px</span>
+                            </div>
+                        </div>
+
+                        <div class="property-group">
+                            <label>Width *</label>
+                            <div style="position: relative;">
+                                <input type="number" id="imageWidth" placeholder="" style="width: 100%; padding: 10px 35px 10px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280;">px</span>
+                            </div>
                         </div>
                     </div>
                 </div>

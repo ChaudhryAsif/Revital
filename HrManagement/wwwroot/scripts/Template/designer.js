@@ -122,6 +122,22 @@ const TemplateDesigner = (() => {
                         this.contentEditable = 'true';
                     }
                 });
+
+                if ($restoredElement.data('type') === 'image') {
+                    const $content = $restoredElement.find('.element-content');
+
+                    // Remove any existing file input
+                    $content.find('.image-upload').remove();
+
+                    // Add a fresh file input
+                    const fileInput = document.createElement('input');
+                    fileInput.type = 'file';
+                    fileInput.accept = 'image/*';
+                    fileInput.style.display = 'none';
+                    fileInput.className = 'image-upload';
+
+                    $content.append(fileInput);
+                }
             });
         });
 
@@ -222,9 +238,182 @@ const TemplateDesigner = (() => {
             }
         });
 
-        $('#btnAddElement').on('click', () => toggleSidebar('left'));
-        $('#closeSidebar').on('click', () => $('#leftSidebar').addClass('hidden'));
-        $('#closeProperties').on('click', () => $('#rightPanel').addClass('hidden'));
+        $('#btnAddElement').off('click').on('click', () => toggleSidebar('left'));
+        $('#closeSidebar').off('click').on('click', () => $('#leftSidebar').addClass('hidden'));
+        $('#closeProperties').off('click').on('click', () => $('#rightPanel').addClass('hidden'));
+
+        // ✅ FIX 2: Prevent duplicate handlers on document-level events
+        //$(document).on('click', '.doc-element:not([data-type="image"])', function (e) {
+        //    if (!$(e.target).closest('.element-toolbar-btn').length) {
+        //        e.stopPropagation();
+        //        selectElement(this);
+        //    }
+        //});
+
+        // ✅ FIX 3: Fix image element click handlers to prevent double-firing
+        // ✅ FIXED: Image element click handler with proper deselection
+        $(document).off('click.imageElement').on('click.imageElement', '.doc-element[data-type="image"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            // Ignore toolbar button clicks
+            if ($target.closest('.element-toolbar-btn').length) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $img = $docElement.find('img');
+            const wasSelected = $docElement.hasClass('selected');
+
+            console.log('📸 Image clicked, wasSelected:', wasSelected);
+
+            // If clicking on uploaded image
+            if ($target.is('img')) {
+                if (wasSelected) {
+                    // DESELECT
+                    console.log('🔵 Deselecting image');
+                    $docElement.removeClass('selected');
+                    selectedElement = null;
+                    $('#rightPanel').addClass('hidden');
+                    $('#textFormattingToolbar').removeClass('show');
+                } else {
+                    // SELECT
+                    console.log('🟢 Selecting image');
+                    selectElement($docElement[0]);
+                }
+                return false;
+            }
+
+            // If clicking placeholder (no image uploaded yet)
+            if (!$img.length) {
+                console.log('📂 Placeholder clicked - opening file dialog');
+
+                // Select element first
+                selectElement($docElement[0]);
+
+                // Trigger file input immediately
+                const $fileInput = $docElement.find('.image-upload');
+                if ($fileInput.length) {
+                    $fileInput[0].click();
+                }
+                return false;
+            }
+
+            // If clicking on background area (image exists but not clicking on img tag)
+            if (wasSelected) {
+                // Already selected - deselect
+                console.log('🔵 Deselecting via background click');
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                // Not selected - select
+                console.log('🟢 Selecting via background click');
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
+
+        //// ✅ Handler for NON-IMAGE elements only
+        //$(document).off('click.docElement').on('click.docElement', '.doc-element:not([data-type="image"])', function (e) {
+        //    // Ignore if clicking toolbar button
+        //    if ($(e.target).closest('.element-toolbar-btn').length) {
+        //        return;
+        //    }
+
+        //    // Ignore if clicking inside contenteditable
+        //    if ($(e.target).closest('[contenteditable="true"]').length) {
+        //        return;
+        //    }
+
+        //    e.stopPropagation();
+        //    selectElement(this);
+        //});
+
+
+        $(document).off('click.uploadBtn').on('click.uploadBtn', '.element-toolbar-btn[data-action="upload"]', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $element = $(this).closest('.doc-element');
+            const $fileInput = $element.find('.image-upload');
+
+            if ($fileInput.length) {
+                $fileInput[0].click();
+            }
+
+            return false;
+        });
+
+        // Replace the upload button handler (around line 301) with this debugging version:
+
+        // Replace the upload button handler (around line 301) with this improved version:
+
+        // ✅ FIXED: Upload button handler with better element targeting
+        //$(document).off('click.uploadBtn').on('click.uploadBtn', '.element-toolbar-btn[data-action="upload"]', function (e) {
+        //    e.preventDefault();
+        //    e.stopPropagation();
+
+        //    console.log('✅ Upload button clicked');
+
+        //    const $element = $(this).closest('.doc-element');
+        //    console.log('📦 Element found:', $element.length);
+        //    console.log('📦 Element type:', $element.data('type'));
+
+        //    // Make sure we're working with an image element
+        //    if ($element.data('type') !== 'image') {
+        //        console.error('❌ Not an image element');
+        //        return false;
+        //    }
+
+        //    let $fileInput = $element.find('.image-upload');
+        //    console.log('📁 File input found:', $fileInput.length);
+
+        //    // If file input doesn't exist, create it
+        //    if ($fileInput.length === 0) {
+        //        console.log('🔧 Creating new file input');
+        //        $element.find('.element-content').append('<input type="file" accept="image/*" style="display: none;" class="image-upload">');
+        //        $fileInput = $element.find('.image-upload');
+        //        console.log('📁 New file input created:', $fileInput.length);
+        //    }
+
+        //    if ($fileInput.length) {
+        //        console.log('🚀 Triggering file input click');
+        //        $fileInput[0].click();
+        //    } else {
+        //        console.error('❌ Still no file input found');
+        //        console.log('Element HTML:', $element[0].outerHTML);
+        //    }
+
+        //    return false;
+        //});
+
+        // ✅ CONSOLIDATED: File input change handler
+        $(document).off('change.imageUpload').on('change.imageUpload', '.image-upload', function (e) {
+            e.stopPropagation();
+            const file = e.target.files[0];
+            if (file) {
+                const $element = $(this).closest('.doc-element');
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    $element.find('.element-content').html(`
+                    <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                    <input type="file" accept="image/*" style="display: none;" class="image-upload">
+                `);
+
+                    selectElement($element[0]);
+                    setTimeout(() => saveState(), 100);
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // Reset the input so the same file can be selected again if needed
+            this.value = '';
+        });
 
         $(document).on('mousedown', '#textColor, #textColorBtn', function (e) {
             const selection = window.getSelection();
@@ -445,12 +634,12 @@ const TemplateDesigner = (() => {
             saveState();
         }, 500));
 
-        $(document).on('click', '.doc-element', function (e) {
-            if (!$(e.target).closest('.element-toolbar-btn').length) {
-                e.stopPropagation();
-                selectElement(this);
-            }
-        });
+        //$(document).on('click', '.doc-element', function (e) {
+        //    if (!$(e.target).closest('.element-toolbar-btn').length) {
+        //        e.stopPropagation();
+        //        selectElement(this);
+        //    }
+        //});
 
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
@@ -550,43 +739,6 @@ const TemplateDesigner = (() => {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
             showTableColorPicker($element, 'text');
-        });
-
-        $(document).on('click', '.doc-element[data-type="image"] .element-content', function (e) {
-            e.stopPropagation();
-
-            const $docElement = $(this).closest('.doc-element');
-
-            if ($(e.target).is('img')) {
-                selectElement($docElement[0]);
-            } else {
-                $(this).find('.image-upload').click();
-            }
-        });
-
-        $(document).on('click', '.doc-element[data-type="image"] img', function (e) {
-            e.stopPropagation();
-            const $docElement = $(this).closest('.doc-element');
-            selectElement($docElement[0]);
-        });
-
-        $(document).on('change', '.image-upload', function (e) {
-            const file = e.target.files[0];
-            if (file) {
-                const $element = $(this).closest('.doc-element');
-                const reader = new FileReader();
-                reader.onload = function (event) {
-                    $element.find('.element-content').html(`
-                <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                <input type="file" accept="image/*" style="display: none;" class="image-upload">
-            `);
-
-                    selectElement($element[0]);
-
-                    setTimeout(() => saveState(), 100);
-                };
-                reader.readAsDataURL(file);
-            }
         });
     };
 
@@ -1318,20 +1470,22 @@ const TemplateDesigner = (() => {
 
             case 'image':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="image">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content" style="padding: 40px; border: 2px dashed #d1d5db; border-radius: 6px; text-align: center; background: #f9fafb;">
-                            <i class="far fa-image" style="font-size: 48px; color: #9ca3af; margin-bottom: 10px;"></i>
-                            <p style="color: #6b7280; font-size: 14px;">Click to upload image</p>
-                            <input type="file" accept="image/*" style="display: none;" class="image-upload">
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="image">
+            <div class="element-toolbar">
+                <!-- ✅ REMOVED: Upload button -->
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="padding: 40px; border: 2px dashed #d1d5db; border-radius: 6px; text-align: center; background: #f9fafb;">
+                <i class="far fa-image" style="font-size: 48px; color: #9ca3af; margin-bottom: 10px;"></i>
+                <p style="color: #6b7280; font-size: 14px;">Click to upload image</p>
+                <input type="file" accept="image/*" style="display: none;" class="image-upload">
+            </div>
+        </div>
+    `;
+                break;
                 break;
 
             case 'signature':
@@ -1493,48 +1647,48 @@ const TemplateDesigner = (() => {
         setTimeout(() => saveState(), 100);
     };
 
-    const selectElement = (element) => {
-        // Disable cell selection on previously selected table
-        if (selectedElement && $(selectedElement).data('type') === 'table') {
-            disableTableCellSelection($(selectedElement));
-        }
+    //const selectElement = (element) => {
+    //    // Disable cell selection on previously selected table
+    //    if (selectedElement && $(selectedElement).data('type') === 'table') {
+    //        disableTableCellSelection($(selectedElement));
+    //    }
 
-        $('.doc-element').removeClass('selected');
-        $('#textFormattingToolbar').removeClass('show');
+    //    $('.doc-element').removeClass('selected');
+    //    $('#textFormattingToolbar').removeClass('show');
 
-        $(element).addClass('selected');
-        selectedElement = element;
+    //    $(element).addClass('selected');
+    //    selectedElement = element;
 
-        const toolbar = $(element).find('.element-toolbar')[0];
-        if (toolbar) {
-            toolbar.offsetHeight;
-        }
+    //    const toolbar = $(element).find('.element-toolbar')[0];
+    //    if (toolbar) {
+    //        toolbar.offsetHeight;
+    //    }
 
-        const type = $(element).data('type');
+    //    const type = $(element).data('type');
 
-        if (type === 'text' || type === 'table') {
-            $('#rightPanel').removeClass('hidden');
+    //    if (type === 'text' || type === 'table') {
+    //        $('#rightPanel').removeClass('hidden');
 
-            setTimeout(() => {
-                $('#textFormattingToolbar').addClass('show');
+    //        setTimeout(() => {
+    //            $('#textFormattingToolbar').addClass('show');
 
-                const $content = $(element).find('.element-content');
-                const firstEditableElement = $content.find('[contenteditable="true"]').first();
-                if (firstEditableElement.length) {
-                    updateTextStyleDropdown(firstEditableElement[0]);
-                }
-            }, 50);
+    //            const $content = $(element).find('.element-content');
+    //            const firstEditableElement = $content.find('[contenteditable="true"]').first();
+    //            if (firstEditableElement.length) {
+    //                updateTextStyleDropdown(firstEditableElement[0]);
+    //            }
+    //        }, 50);
 
-            loadElementProperties(element);
+    //        loadElementProperties(element);
 
-            // ✅ Enable cell selection for tables
-            if (type === 'table') {
-                enableTableCellSelection($(element));
-            }
-        } else {
-            $('#rightPanel').addClass('hidden');
-        }
-    };
+    //        // ✅ Enable cell selection for tables
+    //        if (type === 'table') {
+    //            enableTableCellSelection($(element));
+    //        }
+    //    } else {
+    //        $('#rightPanel').addClass('hidden');
+    //    }
+    //};
 
     const loadElementProperties = (element) => {
         const $content = $(element).find('.element-content');
@@ -1663,9 +1817,28 @@ const TemplateDesigner = (() => {
     const publishTemplate = () => {
         alert('Publishing template...');
     };
-
     $(document).on('click', function (e) {
-        if (!$(e.target).closest('.doc-element, .right-panel, .text-formatting-toolbar, .left-sidebar').length) {
+        // ✅ FIX: Better detection for clicks outside elements
+        const $target = $(e.target);
+
+        // Check if clicking on any of these should keep selection
+        const shouldKeepSelection =
+            $target.closest('.doc-element').length ||
+            $target.closest('.right-panel').length ||
+            $target.closest('#rightPanel').length ||
+            $target.closest('.text-formatting-toolbar').length ||
+            $target.closest('.left-sidebar').length ||
+            $target.closest('#leftSidebar').length ||
+            $target.closest('.element-toolbar').length ||
+            $target.closest('.element-toolbar-btn').length;
+
+        // If clicking outside all of these, deselect
+        if (!shouldKeepSelection) {
+            // Disable table cell selection if a table was selected
+            if (selectedElement && $(selectedElement).data('type') === 'table') {
+                disableTableCellSelection($(selectedElement));
+            }
+
             $('.doc-element').removeClass('selected');
             selectedElement = null;
             $('#textFormattingToolbar').removeClass('show');
@@ -1965,6 +2138,260 @@ const TemplateDesigner = (() => {
             }
         }
     };
+
+    // ✅ NEW: Update properties panel when image is selected
+    const loadImageProperties = (element) => {
+        const $content = $(element).find('.element-content');
+        const $img = $content.find('img');
+
+        if ($img.length) {
+            // Get image properties
+            const imageUrl = $img.attr('src') || '';
+            const imageAlign = $img.css('display') === 'block'
+                ? ($img.css('margin-left') === 'auto' && $img.css('margin-right') === 'auto' ? 'center'
+                    : $img.css('margin-left') === 'auto' ? 'right' : 'left')
+                : 'left';
+
+            const width = $img.css('width');
+            const height = $img.css('height');
+            const maxWidth = $img.css('max-width');
+
+            // Update image properties panel
+            $('#imageUrl').val(imageUrl);
+            updateImageAlignButtons(imageAlign);
+
+            // Get image effects
+            const filter = $img.css('filter') || '';
+            const isGrayscale = filter.includes('grayscale');
+            updateImageEffectButtons(isGrayscale ? 'bw' : 'color');
+
+            // Get background color of container
+            const bgColor = $content.css('background-color');
+            $('#imageBgColor').val(rgbToHex(bgColor));
+
+            // Get dimensions
+            $('#imageHeight').val(parseInt(height) || '');
+            $('#imageWidth').val(parseInt(width) || '');
+        }
+    };
+
+    // ✅ NEW: Update alignment buttons
+    const updateImageAlignButtons = (align) => {
+        $('.align-btn').removeClass('active');
+        $(`.align-btn[data-align="${align}"]`).addClass('active');
+    };
+
+    // ✅ NEW: Update effect buttons
+    const updateImageEffectButtons = (effect) => {
+        $('.effect-btn').removeClass('active');
+        $(`.effect-btn[data-effect="${effect}"]`).addClass('active');
+    };
+
+    // Update the selectElement function to show image properties (around line 740)
+    const selectElement = (element) => {
+        // ✅ FIX: Prevent re-selecting already selected element
+        //if (selectedElement === element) {
+        //    return;
+        //}
+
+        // Disable cell selection on previously selected table
+        if (selectedElement && $(selectedElement).data('type') === 'table') {
+            disableTableCellSelection($(selectedElement));
+        }
+
+        $('.doc-element').removeClass('selected');
+        $('#textFormattingToolbar').removeClass('show');
+
+        $(element).addClass('selected');
+        selectedElement = element;
+
+        const toolbar = $(element).find('.element-toolbar')[0];
+        if (toolbar) {
+            toolbar.offsetHeight;
+        }
+
+        const type = $(element).data('type');
+
+        if (type === 'text' || type === 'table') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').show();
+            $('#propertiesImage').hide();
+
+            setTimeout(() => {
+                $('#textFormattingToolbar').addClass('show');
+
+                const $content = $(element).find('.element-content');
+                const firstEditableElement = $content.find('[contenteditable="true"]').first();
+                if (firstEditableElement.length) {
+                    updateTextStyleDropdown(firstEditableElement[0]);
+                }
+            }, 50);
+
+            loadElementProperties(element);
+
+            if (type === 'table') {
+                enableTableCellSelection($(element));
+            }
+        } else if (type === 'image') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').show();
+            loadImageProperties(element);
+        } else {
+            $('#rightPanel').addClass('hidden');
+        }
+    };
+
+    // ✅ NEW: Add event handlers for image properties (add these after the existing event listeners)
+    $(document).on('change', '#imageUrl', function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const imageUrl = $(this).val();
+        const $element = $(selectedElement).find('.element-content');
+
+        if (imageUrl) {
+            $element.html(`
+    <img src="${imageUrl}" style="max-width: 100%; height: auto; border-radius: 6px;">
+    <input type="file" accept="image/*" style="display: none;" class="image-upload">
+`);
+
+            setTimeout(() => saveState(), 100);
+        }
+    });
+
+    $(document).on('click', '.align-btn', function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const align = $(this).data('align');
+        const $img = $(selectedElement).find('img');
+
+        updateImageAlignButtons(align);
+
+        if (align === 'left') {
+            $img.css({
+                'display': 'block',
+                'margin-left': '0',
+                'margin-right': 'auto'
+            });
+        } else if (align === 'center') {
+            $img.css({
+                'display': 'block',
+                'margin-left': 'auto',
+                'margin-right': 'auto'
+            });
+        } else if (align === 'right') {
+            $img.css({
+                'display': 'block',
+                'margin-left': 'auto',
+                'margin-right': '0'
+            });
+        }
+
+        setTimeout(() => saveState(), 100);
+    });
+
+    $(document).on('click', '.effect-btn', function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const effect = $(this).data('effect');
+        const $img = $(selectedElement).find('img');
+
+        updateImageEffectButtons(effect);
+
+        if (effect === 'color') {
+            $img.css('filter', 'none');
+        } else if (effect === 'bw') {
+            $img.css('filter', 'grayscale(100%)');
+        }
+
+        setTimeout(() => saveState(), 100);
+    });
+
+    $(document).on('change', '#imageBgColor', function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const bgColor = $(this).val();
+        $(selectedElement).find('.element-content').css('background-color', bgColor);
+
+        setTimeout(() => saveState(), 100);
+    });
+
+    $(document).on('input', '#imageHeight, #imageWidth', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const $img = $(selectedElement).find('img');
+        const height = $('#imageHeight').val();
+        const width = $('#imageWidth').val();
+
+        if (height) {
+            $img.css('height', height + 'px');
+            $img.css('max-height', 'none');
+        }
+
+        if (width) {
+            $img.css('width', width + 'px');
+            $img.css('max-width', 'none');
+        }
+
+        saveState();
+    }, 500));
+
+    // Replace the ENTIRE #imageUploadIcon click handler (around line 2250) with this simpler version:
+
+    $(document).on('click', '#imageUploadIcon', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        console.log('✅ Properties upload icon clicked');
+
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') {
+            console.error('❌ No image element selected');
+            return;
+        }
+
+        // Create a temporary file input attached to body
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.style.position = 'absolute';
+        fileInput.style.left = '-9999px';
+
+        // Store reference to current element
+        const $element = $(selectedElement);
+
+        // Add change handler
+        fileInput.addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    const $content = $element.find('.element-content');
+                    $content.html(`
+                    <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
+                    <input type="file" accept="image/*" style="display: none;" class="image-upload">
+                `);
+
+                    // Update the image URL input field
+                    $('#imageUrl').val(event.target.result);
+
+                    setTimeout(() => saveState(), 100);
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // Clean up: remove temporary input
+            document.body.removeChild(fileInput);
+        });
+
+        // Add to body and trigger click
+        document.body.appendChild(fileInput);
+
+        console.log('📁 Created temporary file input');
+        console.log('🚀 Triggering file input click');
+
+        // Trigger immediately
+        fileInput.click();
+    });
 
     // ✅ Return public API - ADD THIS AT THE END OF THE FILE
     return {
