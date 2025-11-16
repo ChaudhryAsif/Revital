@@ -14,6 +14,10 @@ const TemplateDesigner = (() => {
     let typingTimer;
     let pendingTypingState = false;
 
+    // Global variables
+    let selectedFolder = 'my-media';
+    let currentStorage = 'media';
+
     // Initialize
     const init = () => {
         initEventListeners();
@@ -21,6 +25,12 @@ const TemplateDesigner = (() => {
 
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
+
+        //loadFolders();
+        //loadFiles(selectedFolder);
+
+        // Setup event handlers
+        //setupEventHandlers();
 
         setTimeout(() => {
             saveState();
@@ -250,8 +260,7 @@ const TemplateDesigner = (() => {
         //    }
         //});
 
-        // ✅ FIX 3: Fix image element click handlers to prevent double-firing
-        // ✅ FIXED: Image element click handler with proper deselection
+        // Update the image element click handler to open media modal
         $(document).off('click.imageElement').on('click.imageElement', '.doc-element[data-type="image"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
@@ -286,22 +295,10 @@ const TemplateDesigner = (() => {
                 return false;
             }
 
-            // If clicking placeholder (no image uploaded yet)
-            if (!$img.length) {
-                console.log('📂 Placeholder clicked - opening file dialog');
+            // ✅ REMOVED: Modal opening logic when clicking placeholder
+            // Now clicking placeholder will only select the element
 
-                // Select element first
-                selectElement($docElement[0]);
-
-                // Trigger file input immediately
-                const $fileInput = $docElement.find('.image-upload');
-                if ($fileInput.length) {
-                    $fileInput[0].click();
-                }
-                return false;
-            }
-
-            // If clicking on background area (image exists but not clicking on img tag)
+            // If clicking on background area (placeholder or background)
             if (wasSelected) {
                 // Already selected - deselect
                 console.log('🔵 Deselecting via background click');
@@ -317,23 +314,6 @@ const TemplateDesigner = (() => {
 
             return false;
         });
-
-        //// ✅ Handler for NON-IMAGE elements only
-        //$(document).off('click.docElement').on('click.docElement', '.doc-element:not([data-type="image"])', function (e) {
-        //    // Ignore if clicking toolbar button
-        //    if ($(e.target).closest('.element-toolbar-btn').length) {
-        //        return;
-        //    }
-
-        //    // Ignore if clicking inside contenteditable
-        //    if ($(e.target).closest('[contenteditable="true"]').length) {
-        //        return;
-        //    }
-
-        //    e.stopPropagation();
-        //    selectElement(this);
-        //});
-
 
         $(document).off('click.uploadBtn').on('click.uploadBtn', '.element-toolbar-btn[data-action="upload"]', function (e) {
             e.preventDefault();
@@ -2338,6 +2318,7 @@ const TemplateDesigner = (() => {
 
     // Replace the ENTIRE #imageUploadIcon click handler (around line 2250) with this simpler version:
 
+    // ✅ UPDATED: Properties panel upload button - opens media modal
     $(document).on('click', '#imageUploadIcon', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -2349,48 +2330,577 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        // Create a temporary file input attached to body
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = 'image/*';
-        fileInput.style.position = 'absolute';
-        fileInput.style.left = '-9999px';
+        // Open the media storage modal
+        MediaStorage.open(selectedElement);
+    });
 
-        // Store reference to current element
-        const $element = $(selectedElement);
+    // ✅ Media Storage Module - UPDATED with better event handling
+    const MediaStorage = (() => {
+        let currentFolder = 'my-media';
+        let selectedImage = null;
+        let targetElement = null;
 
-        // Add change handler
-        fileInput.addEventListener('change', function (e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (event) {
-                    const $content = $element.find('.element-content');
-                    $content.html(`
-                    <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                    <input type="file" accept="image/*" style="display: none;" class="image-upload">
-                `);
+        const openMediaModal = (element) => {
+            targetElement = element;
+            $('#mediaStorageModal').fadeIn(200);
+            loadFolders();
+            loadFiles(currentFolder);
+        };
 
-                    // Update the image URL input field
-                    $('#imageUrl').val(event.target.result);
+        const closeMediaModal = () => {
+            $('#mediaStorageModal').fadeOut(200);
+            targetElement = null;
+            selectedImage = null;
+        };
 
-                    setTimeout(() => saveState(), 100);
-                };
-                reader.readAsDataURL(file);
+        // Load all folders with file counts
+        async function loadFolders() {
+            try {
+                const response = await fetch('/api/media/folders');
+                const folders = await response.json();
+
+                renderFolders(folders);
+            } catch (error) {
+                console.error('Error loading folders:', error);
+                showErrorMessage('Failed to load folders');
+            }
+        }
+
+
+        // Render folders in the UI
+        function renderFolders(folders) {
+            const foldersList = $('#foldersList');
+            foldersList.empty();
+
+            if (!folders || folders.length === 0) {
+                foldersList.html(`
+            <div style="text-align: center; padding: 40px; color: #9ca3af;">
+                <p>No folders found. Create one to get started!</p>
+            </div>
+        `);
+                return;
             }
 
-            // Clean up: remove temporary input
-            document.body.removeChild(fileInput);
+            folders.forEach(folder => {
+                const folderHtml = createFolderElement(folder.name, folder.fileCount);
+                foldersList.append(folderHtml);
+            });
+
+            // Add click handlers - THIS IS ALREADY THERE
+            $('.folder-item').on('click', function () {
+                const folderName = $(this).data('folder-name');
+                selectFolder(folderName);
+            });
+        }
+
+        // Create folder HTML element
+        // Find this function in the MediaStorage module (around line 2326)
+        // Replace the ENTIRE function with this:
+
+        function createFolderElement(name, fileCount) {
+            return `
+        <div class="folder-item" 
+             data-folder-name="${name}"
+             style="display: flex; align-items: center; justify-content: space-between; 
+                    padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 8px; 
+                    cursor: pointer; transition: all 0.2s; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span style="font-weight: 500; color: #374151;">${name}</span>
+            </div>
+            <span class="folder-count" 
+                  data-count="${fileCount}"
+                  style="font-size: 14px; color: #6b7280; background: #f3f4f6; 
+                         padding: 4px 12px; border-radius: 12px;">
+                ${fileCount} ${fileCount === 1 ? 'file' : 'files'}
+            </span>
+        </div>
+    `;
+        }
+
+        // Select folder and load its files
+        function selectFolder(folderName) {
+            selectedFolder = folderName;
+
+            // Update UI to show selected state
+            $('.folder-item').css({
+                'background': 'white',
+                'border-color': '#e5e7eb'
+            });
+
+            $(`.folder-item[data-folder-name="${folderName}"]`).css({
+                'background': '#eff6ff',
+                'border-color': '#3b82f6'
+            });
+
+            // Load files for this folder
+            loadFiles(folderName);
+        }
+
+        // Update specific folder count
+        function updateFolderCount(folderName, newCount) {
+            const $folderItem = $(`.folder-item[data-folder-name="${folderName}"]`);
+            if ($folderItem.length) {
+                $folderItem.find('.folder-count')
+                    .attr('data-count', newCount)
+                    .text(`${newCount} ${newCount === 1 ? 'file' : 'files'}`);
+            }
+        }
+
+        // Refresh all folder counts
+        async function refreshAllFolderCounts() {
+            try {
+                const response = await fetch('/api/media/folders/refresh-counts');
+                const folderCounts = await response.json();
+
+                Object.entries(folderCounts).forEach(([folderName, count]) => {
+                    updateFolderCount(folderName, count);
+                });
+            } catch (error) {
+                console.error('Error refreshing folder counts:', error);
+            }
+        }
+
+        // Upload image
+        async function uploadImage(file, folderName) {
+            if (!file) {
+                showErrorMessage('Please select a file to upload');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('folder', folderName);
+            formData.append('storage', currentStorage);
+
+            try {
+                // Show loading indicator
+                showLoadingMessage('Uploading...');
+
+                const response = await fetch('/api/media/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    // ✅ Update folder count immediately
+                    updateFolderCount(result.folderName, result.fileCount);
+
+                    // ✅ Reload files for current folder
+                    await loadFiles(selectedFolder);
+
+                    // ✅ Refresh all counts for consistency
+                    await refreshAllFolderCounts();
+
+                    showSuccessMessage('Image uploaded successfully!');
+
+                    // Clear file input
+                    $('#hiddenFileInput').val('');
+
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Upload failed');
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showErrorMessage('Failed to upload image');
+                throw error;
+            }
+        }
+
+        // Helper function to show notifications
+        function showNotification(message, type = 'info') {
+            // Use your existing notification system (toastr, SweetAlert, etc.)
+            if (typeof toastr !== 'undefined') {
+                toastr[type](message);
+            } else {
+                alert(message);
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            loadFolders();
+
+            // Set up upload button handler
+            const uploadButton = document.querySelector('#uploadButton');
+            const fileInput = document.querySelector('#fileInput');
+            const selectedFolderInput = document.querySelector('#selectedFolder');
+
+            if (uploadButton && fileInput) {
+                uploadButton.addEventListener('click', async function () {
+                    const file = fileInput.files[0];
+                    const folder = selectedFolderInput?.value || 'my-media';
+
+                    if (!file) {
+                        showNotification('Please select a file', 'warning');
+                        return;
+                    }
+
+                    await uploadImage(file, folder);
+
+                    // Clear file input after upload
+                    fileInput.value = '';
+                });
+            }
+
+            // Auto-refresh folder counts every 30 seconds (optional)
+            setInterval(refreshAllFolderCounts, 30000);
         });
 
-        // Add to body and trigger click
-        document.body.appendChild(fileInput);
+        // Load files for a specific folder
+        async function loadFiles(folderName) {
+            try {
+                const response = await fetch(`/api/media/files?folder=${folderName}`);
+                const files = await response.json();
 
-        console.log('📁 Created temporary file input');
-        console.log('🚀 Triggering file input click');
+                renderFiles(files);
+            } catch (error) {
+                console.error('Error loading files:', error);
+                showErrorMessage('Failed to load files');
+            }
+        }
 
-        // Trigger immediately
-        fileInput.click();
+        // Render files in the grid
+        function renderFiles(files) {
+            const filesList = $('#filesList');
+            filesList.empty();
+
+            if (!files || files.length === 0) {
+                filesList.html(`
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #9ca3af;">
+                <p>No files in this folder. Upload some images!</p>
+            </div>
+        `);
+                return;
+            }
+
+            files.forEach(file => {
+                const fileHtml = createFileElement(file);
+                filesList.append(fileHtml);
+            });
+        }
+
+        // Create file HTML element
+        function createFileElement(file) {
+            return `
+        <div class="file-item" 
+             style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; 
+                    cursor: pointer; transition: all 0.2s;"
+             onmouseover="this.style.borderColor='#3b82f6'" 
+             onmouseout="this.style.borderColor='#e5e7eb'">
+            <div style="aspect-ratio: 16/9; background: #f3f4f6; overflow: hidden;">
+                <img src="${file.url}" 
+                     alt="${file.name}" 
+                     style="width: 100%; height: 100%; object-fit: cover;"
+                     onerror="this.src='/images/no-image.svg'">
+            </div>
+            <div style="padding: 12px;">
+                <p style="margin: 0; font-size: 14px; color: #374151; 
+                          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" 
+                   title="${file.name}">
+                    ${file.name}
+                </p>
+                <p style="margin: 4px 0 0 0; font-size: 12px; color: #9ca3af;">
+                    ${formatFileSize(file.size)}
+                </p>
+            </div>
+        </div>
+    `;
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // Create new folder
+        async function createFolder(folderName) {
+            if (!folderName || folderName.trim() === '') {
+                showErrorMessage('Please enter a folder name');
+                return;
+            }
+
+            try {
+                showLoadingMessage('Creating folder...');
+
+                const response = await fetch('/api/media/create-folder', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        Name: folderName,
+                        Storage: currentStorage
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showSuccessMessage('Folder created successfully!');
+
+                    // Reload folders
+                    await loadFolders();
+
+                    // Clear input
+                    $('#folderNameInput').val('');
+
+                    // Close modal
+                    $('#createFolderModal').hide();
+
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Failed to create folder');
+                }
+            } catch (error) {
+                console.error('Create folder error:', error);
+                showErrorMessage(error.message || 'Failed to create folder');
+                throw error;
+            }
+        }
+
+        // Setup event handlers
+        function setupEventHandlers() {
+            // Upload button - trigger file input
+            $(document).on('click', '.upload-btn, [data-action="upload"]', function () {
+                $('#hiddenFileInput').click();
+            });
+
+            // File input change
+            $('#hiddenFileInput').on('change', async function () {
+                const file = this.files[0];
+                if (file) {
+                    await uploadImage(file, selectedFolder);
+                }
+            });
+
+            // Create folder button
+            $(document).on('click', '[data-action="create-folder"]', function () {
+                $('#createFolderModal').show();
+                $('#folderNameInput').focus();
+            });
+
+            // Save folder button
+            $('#saveCreateFolder').on('click', async function () {
+                const folderName = $('#folderNameInput').val().trim();
+                await createFolder(folderName);
+            });
+
+            // Cancel folder button
+            $('#cancelCreateFolder, #closeCreateFolderModal').on('click', function () {
+                $('#createFolderModal').hide();
+                $('#folderNameInput').val('');
+            });
+
+            // Close modal on outside click
+            $('#createFolderModal').on('click', function (e) {
+                if (e.target === this) {
+                    $(this).hide();
+                    $('#folderNameInput').val('');
+                }
+            });
+
+            // Enter key to create folder
+            $('#folderNameInput').on('keypress', async function (e) {
+                if (e.which === 13) {
+                    const folderName = $(this).val().trim();
+                    await createFolder(folderName);
+                }
+            });
+        }
+
+        // Notification functions
+        function showSuccessMessage(message) {
+            if (typeof toastr !== 'undefined') {
+                toastr.success(message);
+            } else {
+                alert(message);
+            }
+        }
+
+        function showErrorMessage(message) {
+            if (typeof toastr !== 'undefined') {
+                toastr.error(message);
+            } else {
+                alert(message);
+            }
+        }
+
+        function showLoadingMessage(message) {
+            if (typeof toastr !== 'undefined') {
+                toastr.info(message);
+            }
+        }
+
+        // Load all folders with file counts
+        async function loadFolders() {
+            try {
+                console.log('Loading folders...');
+                const response = await fetch('/api/media/folders');
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const folders = await response.json();
+                console.log('Folders loaded:', folders);
+
+                renderFolders(folders);
+            } catch (error) {
+                console.error('Error loading folders:', error);
+                showErrorMessage('Failed to load folders: ' + error.message);
+            }
+        }
+
+
+        const uploadFile = async (file, folder) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            // ✅ FIX: Use the folder parameter, not currentFolder
+            formData.append('folder', folder || currentFolder);
+            formData.append('storage', currentFolder);
+
+            try {
+                const response = await fetch('/api/media/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    alert('File uploaded successfully!');
+                    // ✅ FIX: Reload the correct folder
+                    loadFiles(folder || currentFolder);
+                    return result.url;
+                } else {
+                    const errorData = await response.json();
+                    alert(errorData.message || 'Failed to upload file');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Error uploading file:', error);
+                alert('An error occurred while uploading');
+                return null;
+            }
+        };
+
+        const initEventHandlers = () => {
+            console.log('🔧 Initializing MediaStorage event handlers...');
+
+            // ✅ Close modal
+            $(document).off('click.closeMediaModal').on('click.closeMediaModal', '#closeMediaModal', closeMediaModal);
+
+            // ✅ Media storage filter
+            $(document).off('change.mediaStorageFilter').on('change.mediaStorageFilter', '#mediaStorageFilter', function () {
+                currentFolder = $(this).val();
+                loadFiles(currentFolder);
+            });
+
+            // ✅ Create folder button
+            $(document).off('click.btnCreateFolder').on('click.btnCreateFolder', '#btnCreateFolder', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('✅ Create folder button clicked');
+                $('#createFolderModal').fadeIn(200);
+            });
+
+            $(document).off('click.closeCreateFolderModal').on('click.closeCreateFolderModal', '#closeCreateFolderModal, #cancelCreateFolder', () => {
+                $('#createFolderModal').fadeOut(200);
+                $('#folderNameInput').val('');
+            });
+
+            $(document).off('click.saveCreateFolder').on('click.saveCreateFolder', '#saveCreateFolder', async () => {
+                const folderName = $('#folderNameInput').val().trim();
+                if (folderName) {
+                    await createFolder(folderName);
+                } else {
+                    alert('Please enter a folder name');
+                }
+            });
+
+            // ✅ Upload button
+            $(document).off('click.btnUploadMedia').on('click.btnUploadMedia', '#btnUploadMedia', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('✅ Upload button clicked');
+                $('#hiddenFileInput').click();
+            });
+
+            $(document).off('change.hiddenFileInput').on('change.hiddenFileInput', '#hiddenFileInput', async function (e) {
+                const file = e.target.files[0];
+                if (file) {
+                    console.log('📁 File selected:', file.name);
+                    await uploadFile(file, currentFolder);
+                }
+                this.value = '';
+            });
+
+            // ✅ REMOVED: Duplicate folder click handler - it's already in renderFolders()
+
+            // ✅ File selection
+            $(document).off('click.fileItem').on('click.fileItem', '.file-item', function (e) {
+                if ($(e.target).closest('.file-item-menu').length) {
+                    return;
+                }
+
+                const $img = $(this).find('img');
+                if ($img.length) {
+                    selectedImage = $img.attr('src');
+                    console.log('🖼️ Image selected:', selectedImage);
+
+                    // Visual feedback
+                    $('.file-item').removeClass('selected').css('border-color', '#e5e7eb');
+                    $(this).addClass('selected').css('border-color', '#3b82f6');
+                }
+            });
+
+            // ✅ Double click to apply image
+            $(document).off('dblclick.fileItem').on('dblclick.fileItem', '.file-item', function () {
+                const $img = $(this).find('img');
+                if ($img.length) {
+                    selectedImage = $img.attr('src');
+                    console.log('🖼️ Image double-clicked:', selectedImage);
+                    applyImageToElement();
+                }
+            });
+
+            console.log('✅ MediaStorage event handlers initialized');
+        };
+
+        const applyImageToElement = () => {
+            if (!selectedImage || !targetElement) return;
+
+            console.log('✅ Applying image to element:', selectedImage);
+
+            const $element = $(targetElement);
+            $element.find('.element-content').html(`
+            <img src="${selectedImage}" style="max-width: 100%; height: auto; border-radius: 6px;">
+            <input type="file" accept="image/*" style="display: none;" class="image-upload">
+        `);
+
+            closeMediaModal();
+            setTimeout(() => saveState(), 100);
+        };
+
+        return {
+            init: initEventHandlers,
+            open: openMediaModal,
+            close: closeMediaModal
+        };
+    })();
+
+    // ✅ Initialize Media Storage when document is ready
+    $(document).ready(() => {
+        TemplateDesigner.init();
+        MediaStorage.init();
+        console.log('✅ Media Storage initialized');
     });
 
     // ✅ Return public API - ADD THIS AT THE END OF THE FILE

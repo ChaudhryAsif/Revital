@@ -444,9 +444,9 @@
             overflow: hidden;
         }
 
-        .right-panel.hidden {
-            transform: translateX(100%);
-        }
+            .right-panel.hidden {
+                transform: translateX(100%);
+            }
 
         .properties-content {
             flex: 1;
@@ -476,16 +476,63 @@
             box-sizing: border-box;
         }
 
-        .align-btn:hover,
-        .effect-btn:hover {
-            background: #e5e7eb !important;
+        .align-btn {
+            background: #f3f4f6;
+            border: 1px solid #d1d5db;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #374151;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            height: 40px;
         }
 
-        .align-btn.active,
-        .effect-btn.active {
-            background: #fff !important;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
+            .align-btn:hover {
+                background: #e5e7eb !important;
+                border-color: #9ca3af;
+            }
+
+            .align-btn.active {
+                background: #3b82f6 !important;
+                color: white !important;
+                border-color: #3b82f6 !important;
+                box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+            }
+
+
+            .effect-btn {
+            background: #f3f4f6;
+            border: 1px solid #d1d5db;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #374151;
+            font-size: 13px;
             font-weight: 500;
+            transition: all 0.2s;
+            flex: 1;
+            text-align: center;
+        }
+
+        .effect-btn:hover {
+            background: #e5e7eb !important;
+            border-color: #9ca3af;
+        }
+
+        .effect-btn.active {
+            background: #3b82f6 !important;
+            color: white !important;
+            border-color: #3b82f6 !important;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+        }
+
+        /* ✅ FIXED: Button icon sizing */
+        .align-btn i {
+            font-size: 16px;
         }
 
         #propertiesImage .property-input {
@@ -700,6 +747,147 @@
         .doc-element:hover .element-toolbar {
             display: flex;
             opacity: 0.8;
+        }
+
+        /* Modal Styles */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+            .btn-primary:hover {
+                background: #2563eb;
+            }
+
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+            .btn-secondary:hover {
+                background: #e5e7eb;
+            }
+
+        .btn-view {
+            background: white;
+            border: 1px solid #d1d5db;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+            .btn-view.active {
+                background: #3b82f6;
+                color: white;
+                border-color: #3b82f6;
+            }
+
+        .folder-item {
+            background: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            position: relative;
+        }
+
+            .folder-item:hover {
+                background: #e5e7eb;
+            }
+
+            .folder-item i.fa-folder {
+                font-size: 32px;
+                color: #6b7280;
+            }
+
+        .file-item {
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+            .file-item:hover {
+                border-color: #3b82f6;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            }
+
+            .file-item.selected {
+                border-color: #3b82f6;
+                background: #eff6ff;
+            }
+
+            .file-item img {
+                width: 100%;
+                height: 200px;
+                object-fit: cover;
+            }
+
+        .file-item-info {
+            padding: 10px;
+            background: white;
+        }
+
+        .file-item-name {
+            font-size: 13px;
+            color: #111827;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-item-menu {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .file-item:hover .file-item-menu {
+            opacity: 1;
         }
     </style>
 </head>
@@ -982,61 +1170,65 @@
 
                     <!-- Image Properties -->
                     <!-- Image Properties Section -->
+                    <!-- Image Properties Section (inside right panel) -->
                     <div id="propertiesImage" style="display: none;">
                         <div class="property-group">
-                            <label>Image URL</label>
-                            <div style="display: flex; gap: 8px;">
-                                <input type="text" id="imageUrl" placeholder="Please Input" style="flex: 1; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
-                                <button id="imageUploadIcon" type="button" style="padding: 10px 15px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                            <label class="property-label">Image URL</label>
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <input type="text"
+                                       id="imageUrl"
+                                       class="property-input"
+                                       placeholder="Please Input"
+                                       style="flex: 1;">
+                                <button id="imageUploadIcon"
+                                        class="btn-icon-primary"
+                                        title="Upload Image"
+                                        style="background: #3b82f6; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer;">
                                     <i class="fas fa-upload"></i>
                                 </button>
                             </div>
                         </div>
 
                         <div class="property-group">
-                            <label>Align</label>
-                            <div style="display: flex; gap: 8px;">
-                                <button class="align-btn" data-align="left" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                            <label class="property-label">Align</label>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="align-btn" data-align="left" title="Align Left">
                                     <i class="fas fa-align-left"></i>
                                 </button>
-                                <button class="align-btn" data-align="center" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                <button class="align-btn" data-align="center" title="Align Center">
                                     <i class="fas fa-align-center"></i>
                                 </button>
-                                <button class="align-btn" data-align="right" style="padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
+                                <button class="align-btn" data-align="right" title="Align Right">
                                     <i class="fas fa-align-right"></i>
                                 </button>
                             </div>
                         </div>
 
                         <div class="property-group">
-                            <label>Image effects</label>
-                            <div style="display: flex; gap: 8px;">
-                                <button class="effect-btn active" data-effect="color" style="padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
-                                    Full color
-                                </button>
-                                <button class="effect-btn" data-effect="bw" style="padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 4px; background: white; cursor: pointer;">
-                                    Black & White
-                                </button>
+                            <label class="property-label">Image effects</label>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="effect-btn active" data-effect="color">Full color</button>
+                                <button class="effect-btn" data-effect="bw">Black & White</button>
                             </div>
                         </div>
 
                         <div class="property-group">
-                            <label>Background color</label>
-                            <input type="color" id="imageBgColor" value="#ffffff" style="width: 100%; height: 40px; border: 1px solid #d1d5db; border-radius: 6px; cursor: pointer;">
+                            <label class="property-label">Background color</label>
+                            <input type="color" id="imageBgColor" class="property-input" value="#ffffff">
                         </div>
 
                         <div class="property-group">
-                            <label>Height *</label>
+                            <label class="property-label">Height <span style="color: #ef4444;">*</span></label>
                             <div style="position: relative;">
-                                <input type="number" id="imageHeight" placeholder="" style="width: 100%; padding: 10px 35px 10px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <input type="number" id="imageHeight" class="property-input" placeholder="Auto">
                                 <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280;">px</span>
                             </div>
                         </div>
 
                         <div class="property-group">
-                            <label>Width *</label>
+                            <label class="property-label">Width <span style="color: #ef4444;">*</span></label>
                             <div style="position: relative;">
-                                <input type="number" id="imageWidth" placeholder="" style="width: 100%; padding: 10px 35px 10px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <input type="number" id="imageWidth" class="property-input" placeholder="Auto">
                                 <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6b7280;">px</span>
                             </div>
                         </div>
@@ -1081,6 +1273,99 @@
             </div>
         </div>
     </div>
+
+    <!-- Media Storage Modal -->
+    <div id="mediaStorageModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 1400px; width: 90%; height: 90vh;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                <h2 style="margin: 0; font-size: 24px; font-weight: 600;">Media Storage</h2>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <!-- ✅ REMOVED: Connect Drive and Print buttons -->
+                    <button id="btnCreateFolder" class="btn-secondary" title="Create Folder" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px;">
+                        <i class="fas fa-folder-plus"></i>
+                    </button>
+                    <button id="btnUploadMedia" class="btn-primary" style="display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-upload"></i> Upload
+                    </button>
+                    <button id="btnMoreOptions" class="btn-secondary">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                    <button id="closeMediaModal" class="btn-close" style="background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+                </div>
+            </div>
+
+            <div class="modal-body" style="padding: 20px; height: calc(100% - 80px); overflow-y: auto;">
+                <div style="display: flex; gap: 20px; margin-bottom: 20px; align-items: center;">
+                    <!-- Media Storage Dropdown -->
+                    <select id="mediaStorageFilter" style="padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; min-width: 200px;">
+                        <option value="all">All</option>
+                        <option value="my-media" selected>My Media</option>
+                        <option value="backgrounds">Backgrounds</option>
+                    </select>
+
+                    <!-- Search -->
+                    <input type="text" id="mediaSearch" placeholder="Search media or explore stock images..." style="flex: 1; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px;">
+
+                    <!-- Sort -->
+                    <select id="mediaSortBy" style="padding: 10px; border: 1px solid #d1d5db; border-radius: 6px;">
+                        <option value="newest">Modified: Newest First</option>
+                        <option value="oldest">Modified: Oldest First</option>
+                        <option value="name-asc">Name: A-Z</option>
+                        <option value="name-desc">Name: Z-A</option>
+                    </select>
+
+                    <!-- View Toggle -->
+                    <div style="display: flex; gap: 5px;">
+                        <button id="btnGridView" class="btn-view active" data-view="grid">
+                            <i class="fas fa-th"></i>
+                        </button>
+                        <button id="btnListView" class="btn-view" data-view="list">
+                            <i class="fas fa-list"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Folders Section -->
+                <div id="foldersSection" style="margin-bottom: 30px;">
+                    <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 15px; color: #374151;">
+                        Folders <i class="fas fa-chevron-down" style="font-size: 12px; margin-left: 5px;"></i>
+                    </h3>
+                    <div id="foldersList" class="folders-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;">
+                        <!-- Folders will be loaded here dynamically -->
+                    </div>
+                </div>
+
+                <!-- Files Section -->
+                <div id="filesSection">
+                    <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 15px; color: #374151;">Files</h3>
+                    <div id="filesList" class="files-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px;">
+                        <!-- Files will be loaded here dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Folder Modal -->
+    <div id="createFolderModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                <h3 style="margin: 0; font-size: 18px; font-weight: 600;">Create Folder</h3>
+                <button id="closeCreateFolderModal" class="btn-close" style="background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 20px;">
+                <label style="display: block; margin-bottom: 8px; font-weight: 500;">Folder Name <span style="color: #ef4444;">*</span></label>
+                <input type="text" id="folderNameInput" placeholder="Please input your folder name" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; margin-bottom: 20px;">
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button id="cancelCreateFolder" class="btn-secondary" style="padding: 10px 20px;">Cancel</button>
+                    <button id="saveCreateFolder" class="btn-primary" style="padding: 10px 20px;">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="hiddenFileInput" accept="image/*" style="display: none;">
 
     <script src="@Url.Content("/lib/jquery/jquery.min.js")"></script>
     <script src="@Url.Content("/scripts/Template/designer.js")"></script>
