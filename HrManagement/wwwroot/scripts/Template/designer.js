@@ -2459,29 +2459,36 @@ const TemplateDesigner = (() => {
         }
 
         // Load files for a specific folder
+        // Load files for a specific folder
         async function loadFiles(folderName) {
             try {
                 console.log('📄 Loading files for folder:', folderName);
 
                 let files = [];
 
-                // ✅ Special handling for "all" - load from all folders client-side
-                if (folderName === 'all') {
+                // ✅ Special handling for "All" - load from all folders client-side
+                if (folderName === 'All') {
                     // Get all folders
                     const foldersResponse = await fetch('/api/media/folders');
                     if (!foldersResponse.ok) {
-                        throw new Error(`HTTP error! status: ${foldersResponse.status}`);
+                        throw new Error(`HTTP error! status: ${foldersResponse.ok}`);
                     }
 
                     const folders = await foldersResponse.json();
 
-                    // Load files from each folder
+                    // Load files from each folder (excluding "All" itself to prevent duplication)
                     for (const folder of folders) {
-                        if (folder.name !== 'all') {
+                        if (folder.name !== 'All' && folder.name !== 'all') {
                             const filesResponse = await fetch(`/api/media/files?folder=${encodeURIComponent(folder.name)}`);
                             if (filesResponse.ok) {
                                 const folderFiles = await filesResponse.json();
-                                files = files.concat(folderFiles);
+
+                                // ✅ ADDED: Filter out duplicates based on URL
+                                folderFiles.forEach(file => {
+                                    if (!files.some(f => f.url === file.url)) {
+                                        files.push(file);
+                                    }
+                                });
                             }
                         }
                     }
