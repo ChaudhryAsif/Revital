@@ -2592,8 +2592,13 @@ const TemplateDesigner = (() => {
                 if (response.ok) {
                     console.log('✅ Upload successful:', result);
 
-                    // ✅ Update folder count immediately
+                    // ✅ Update the specific folder count
                     updateFolderCount(result.folderName, result.fileCount);
+
+                    // ✅ NEW: Update the "All" folder count with total count
+                    if (result.totalFileCount !== undefined) {
+                        updateFolderCount('All', result.totalFileCount);
+                    }
 
                     // ✅ Reload files for current folder
                     await loadFiles(currentFolder);

@@ -143,13 +143,22 @@ namespace HrManagement.WebApi
                 .Where(f => IsImageFile(f))
                 .Count();
 
+            // ✅ NEW: Calculate total file count across all folders for "All" folder
+            var mediaPath = Path.Combine(_environment.WebRootPath, "media");
+            var totalFileCount = Directory.GetDirectories(mediaPath)
+                .Where(d => !string.Equals(Path.GetFileName(d), "All", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(d => Directory.GetFiles(d, "*.*", SearchOption.AllDirectories))
+                .Where(f => IsImageFile(f))
+                .Count();
+
             return Ok(new
             {
                 message = "File uploaded successfully",
                 url = $"/media/{folder}/{uniqueFileName}",
                 fileName = uniqueFileName,
                 folderName = folder,
-                fileCount = fileCount  // ✅ Return updated count
+                fileCount = fileCount,  // ✅ Specific folder count
+                totalFileCount = totalFileCount  // ✅ Total count for "All" folder
             });
         }
 
