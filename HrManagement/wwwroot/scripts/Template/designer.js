@@ -2441,6 +2441,22 @@ const TemplateDesigner = (() => {
                 'border-color': '#3b82f6'
             });
 
+            // ✅ NEW: Disable upload button when "All" folder is selected
+            const $uploadBtn = $('#btnUploadMedia');
+            if (folderName === 'All' || folderName === 'all') {
+                $uploadBtn.prop('disabled', true).css({
+                    'opacity': '0.5',
+                    'cursor': 'not-allowed'
+                });
+                console.log('🚫 Upload button disabled for "All" folder');
+            } else {
+                $uploadBtn.prop('disabled', false).css({
+                    'opacity': '1',
+                    'cursor': 'pointer'
+                });
+                console.log('✅ Upload button enabled');
+            }
+
             // Load files for this folder
             loadFiles(folderName);
         }
