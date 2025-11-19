@@ -2300,17 +2300,44 @@ const TemplateDesigner = (() => {
         if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
 
         const $img = $(selectedElement).find('img');
+        const $container = $(selectedElement).find('.element-content');
         const height = $('#imageHeight').val();
         const width = $('#imageWidth').val();
 
-        if (height) {
-            $img.css('height', height + 'px');
-            $img.css('max-height', 'none');
-        }
+        // Get container dimensions
+        const containerWidth = $container.width();
 
-        if (width) {
-            $img.css('width', width + 'px');
-            $img.css('max-width', 'none');
+        console.log('Container width:', containerWidth);
+        console.log('Requested width:', width);
+        console.log('Requested height:', height);
+
+        if (width || height) {
+            // Calculate dimensions
+            let finalWidth = width ? Math.min(parseInt(width), containerWidth) : 'auto';
+            let finalHeight = height ? parseInt(height) + 'px' : 'auto';
+
+            // Apply styles directly without max-width constraint
+            $img.css({
+                'width': finalWidth === 'auto' ? 'auto' : finalWidth + 'px',
+                'height': finalHeight,
+                'max-width': 'none',  // Remove max-width entirely
+                'max-height': 'none',
+                'display': 'block',
+                'border-radius': '6px'
+            });
+
+            console.log('Applied width:', $img.css('width'));
+            console.log('Applied height:', $img.css('height'));
+        } else {
+            // Reset to default
+            $img.css({
+                'width': '100%',
+                'height': 'auto',
+                'max-width': '100%',
+                'max-height': 'none',
+                'display': 'block',
+                'border-radius': '6px'
+            });
         }
 
         saveState();
