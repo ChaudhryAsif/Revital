@@ -2563,6 +2563,130 @@ const TemplateDesigner = (() => {
             }
         }
 
+        // Add these functions inside the MediaStorage module (around line 2050, before the return statement)
+
+        // Rename file
+        // Rename file (around line 2569)
+        async function renameFile(fileUrl, newName) {
+            try {
+                showLoadingMessage('Renaming file...');
+
+                const response = await fetch('/api/media/rename-file', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        FileUrl: fileUrl,
+                        NewName: newName,
+                        Folder: currentFolder,
+                        Storage: 'media'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showSuccessMessage('File renamed successfully!');
+                    await loadFiles(currentFolder);
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Failed to rename file');
+                }
+            } catch (error) {
+                console.error('❌ Rename file error:', error);
+                showErrorMessage(error.message || 'Failed to rename file');
+                throw error;
+            }
+        }
+
+        // Move file to another folder
+        async function moveFile(fileUrl, fileName, sourceFolder, targetFolder) {
+            try {
+                showLoadingMessage('Moving file...');
+
+                const response = await fetch('/api/media/move-file', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        FileUrl: fileUrl,
+                        FileName: fileName,
+                        SourceFolder: sourceFolder,
+                        TargetFolder: targetFolder,
+                        Storage: 'media'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showSuccessMessage(`File moved to "${targetFolder}" successfully!`);
+
+                    // Update folder counts
+                    if (result.sourceFolderCount !== undefined) {
+                        updateFolderCount(sourceFolder, result.sourceFolderCount);
+                    }
+                    if (result.targetFolderCount !== undefined) {
+                        updateFolderCount(targetFolder, result.targetFolderCount);
+                    }
+
+                    await loadFiles(currentFolder);
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Failed to move file');
+                }
+            } catch (error) {
+                console.error('❌ Move file error:', error);
+                showErrorMessage(error.message || 'Failed to move file');
+                throw error;
+            }
+        }
+
+        // Delete file
+        async function deleteFile(fileUrl, fileName) {
+            try {
+                showLoadingMessage('Deleting file...');
+
+                const response = await fetch('/api/media/delete-file', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        FileUrl: fileUrl,
+                        FileName: fileName,
+                        Folder: currentFolder,
+                        Storage: 'media'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showSuccessMessage('File deleted successfully!');
+
+                    // Update folder counts
+                    if (result.folderCount !== undefined) {
+                        updateFolderCount(currentFolder, result.folderCount);
+                    }
+                    if (result.totalFileCount !== undefined) {
+                        updateFolderCount('All', result.totalFileCount);
+                    }
+
+                    await loadFiles(currentFolder);
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Failed to delete file');
+                }
+            } catch (error) {
+                console.error('❌ Delete file error:', error);
+                showErrorMessage(error.message || 'Failed to delete file');
+                throw error;
+            }
+        }
+
         // Select folder and load its files
         function selectFolder(folderName) {
             console.log('📁 Selecting folder:', folderName);
@@ -2689,29 +2813,96 @@ const TemplateDesigner = (() => {
         }
 
         // Create file HTML element
+        // Create file HTML element (Update this function around line 2145)
         function createFileElement(file) {
             return `
-            <div class="file-item" 
-                 data-file-url="${file.url}"
-                 style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; 
-                        cursor: pointer; transition: all 0.2s; background: white;">
-                <div style="aspect-ratio: 16/9; background: #f3f4f6; overflow: hidden;">
-                    <img src="${file.url}" 
-                         alt="${file.name}" 
-                         style="width: 100%; height: 100%; object-fit: cover;">
-                </div>
-                <div style="padding: 12px;">
-                    <p style="margin: 0; font-size: 14px; color: #374151; 
-                              overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" 
-                       title="${file.name}">
-                        ${file.name}
-                    </p>
-                    <p style="margin: 4px 0 0 0; font-size: 12px; color: #9ca3af;">
-                        ${formatFileSize(file.size)}
-                    </p>
+        <div class="file-item" 
+             data-file-url="${file.url}"
+             data-file-name="${file.name}"
+             data-file-folder="${file.folder || currentFolder}"
+             style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; 
+                    cursor: pointer; transition: all 0.2s; background: white; position: relative;">
+            
+            <!-- Three-dot menu button -->
+            <div class="file-menu-container" style="position: absolute; top: 8px; right: 8px; z-index: 10;">
+                <button class="file-menu-btn" 
+                        data-file-url="${file.url}"
+                        data-file-name="${file.name}"
+                        title="More options"
+                        style="background: rgba(255, 255, 255, 0.9); border: none; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="file-dropdown-menu" 
+                     data-file-url="${file.url}"
+                     data-file-name="${file.name}"
+                     data-file-folder="${file.folder || currentFolder}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 180px; margin-top: 4px;">
+                    <button class="file-menu-option file-select-option" 
+                            data-file-url="${file.url}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
+                                   border-bottom: 1px solid #f3f4f6;">
+                        <i class="fas fa-check-circle" style="width: 16px;"></i>
+                        Select
+                    </button>
+                    <button class="file-menu-option file-rename-option" 
+                            data-file-url="${file.url}"
+                            data-file-name="${file.name}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
+                                   border-bottom: 1px solid #f3f4f6;">
+                        <i class="fas fa-edit" style="width: 16px;"></i>
+                        Rename
+                    </button>
+                    <button class="file-menu-option file-move-option" 
+                            data-file-url="${file.url}"
+                            data-file-name="${file.name}"
+                            data-file-folder="${file.folder || currentFolder}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
+                                   border-bottom: 1px solid #f3f4f6;">
+                        <i class="fas fa-folder-open" style="width: 16px;"></i>
+                        Move to Folder
+                    </button>
+                    <button class="file-menu-option file-delete-option" 
+                            data-file-url="${file.url}"
+                            data-file-name="${file.name}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Move to Trash
+                    </button>
                 </div>
             </div>
-        `;
+
+            <div style="aspect-ratio: 16/9; background: #f3f4f6; overflow: hidden;">
+                <img src="${file.url}" 
+                     alt="${file.name}" 
+                     style="width: 100%; height: 100%; object-fit: cover;">
+            </div>
+            <div style="padding: 12px;">
+                <p style="margin: 0; font-size: 14px; color: #374151; 
+                          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" 
+                   title="${file.name}">
+                    ${file.name}
+                </p>
+                <p style="margin: 4px 0 0 0; font-size: 12px; color: #9ca3af;">
+                    ${formatFileSize(file.size)}
+                </p>
+            </div>
+        </div>
+    `;
         }
 
         // Format file size
@@ -2962,13 +3153,113 @@ const TemplateDesigner = (() => {
                 console.log('📁 Dropdown changed to:', selectedFolder);
                 selectFolder(selectedFolder);
             });
+
+            // Add these event handlers in the MediaStorage.initEventHandlers() function (around line 2300)
+
+            // ✅ File menu button click
+            $(document).off('click.fileMenuBtn').on('click.fileMenuBtn', '.file-menu-btn', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileUrl = $(this).data('file-url');
+                const $menu = $(`.file-dropdown-menu[data-file-url="${fileUrl}"]`);
+
+                // Close all other menus
+                $('.file-dropdown-menu').not($menu).hide();
+
+                // Toggle this menu
+                $menu.toggle();
+
+                console.log('📋 File menu toggled for:', fileUrl);
+            });
+
+            // ✅ Select option - applies image to element
+            $(document).off('click.fileSelectOption').on('click.fileSelectOption', '.file-select-option', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileUrl = $(this).data('file-url');
+                $('.file-dropdown-menu').hide();
+
+                selectedImage = fileUrl;
+                applyImageToElement();
+            });
+
+            // ✅ Rename option
+            $(document).off('click.fileRenameOption').on('click.fileRenameOption', '.file-rename-option', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileUrl = $(this).data('file-url');
+                const fileName = $(this).data('file-name');
+
+                $('.file-dropdown-menu').hide();
+                showRenameFileModal(fileUrl, fileName);
+            });
+
+            // ✅ Move to folder option
+            $(document).off('click.fileMoveOption').on('click.fileMoveOption', '.file-move-option', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileUrl = $(this).data('file-url');
+                const fileName = $(this).data('file-name');
+                const currentFolderName = $(this).data('file-folder');
+
+                $('.file-dropdown-menu').hide();
+                showMoveFileModal(fileUrl, fileName, currentFolderName);
+            });
+
+            // ✅ Delete option
+            $(document).off('click.fileDeleteOption').on('click.fileDeleteOption', '.file-delete-option', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileUrl = $(this).data('file-url');
+                const fileName = $(this).data('file-name');
+
+                $('.file-dropdown-menu').hide();
+                showDeleteFileConfirmation(fileUrl, fileName);
+            });
+
+            // ✅ Close dropdown when clicking outside
+            $(document).off('click.closeFileDropdown').on('click.closeFileDropdown', function (e) {
+                if (!$(e.target).closest('.file-menu-container').length) {
+                    $('.file-dropdown-menu').hide();
+                }
+            });
+
+            // ✅ Hover effects
+            $(document).off('mouseenter.fileMenuBtn').on('mouseenter.fileMenuBtn', '.file-menu-btn', function () {
+                $(this).css('background', 'rgba(255, 255, 255, 1)');
+            });
+
+            $(document).off('mouseleave.fileMenuBtn').on('mouseleave.fileMenuBtn', '.file-menu-btn', function () {
+                $(this).css('background', 'rgba(255, 255, 255, 0.9)');
+            });
+
+            $(document).off('mouseenter.fileMenuOption').on('mouseenter.fileMenuOption', '.file-menu-option', function () {
+                if ($(this).hasClass('file-delete-option')) {
+                    $(this).css('background', '#fef2f2');
+                } else {
+                    $(this).css('background', '#f9fafb');
+                }
+            });
+
+            $(document).off('mouseleave.fileMenuOption').on('mouseleave.fileMenuOption', '.file-menu-option', function () {
+                $(this).css('background', 'transparent');
+            });
         };
 
+        // Update the return statement at the end of MediaStorage module (around line 2800)
         return {
             init: initEventHandlers,
             open: openMediaModal,
             close: closeMediaModal,
-            deleteFolder: deleteFolder  // Add this line
+            deleteFolder: deleteFolder,
+            renameFile: renameFile,      // ✅ Add this
+            moveFile: moveFile,          // ✅ Add this
+            deleteFile: deleteFile       // ✅ Add this
         };
     })();
 
@@ -3030,6 +3321,193 @@ const TemplateDesigner = (() => {
                     $(this).remove();
                 });
             }
+        });
+    }
+
+    // Add these functions after the showDeleteFolderConfirmation function (around line 2400)
+
+    // Show rename file modal
+    function showRenameFileModal(fileUrl, currentName) {
+        const nameWithoutExtension = currentName.substring(0, currentName.lastIndexOf('.'));
+        const extension = currentName.substring(currentName.lastIndexOf('.'));
+
+        const modalHtml = `
+        <div id="renameFileModal" class="modal" style="display: flex;">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 600;">Rename File</h3>
+                    <button class="btn-close-rename-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding: 20px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">New file name:</label>
+                    <input type="text" id="newFileNameInput" value="${nameWithoutExtension}" 
+                           style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 5px;">
+                    <p style="margin: 0; font-size: 12px; color: #6b7280;">Extension: ${extension}</p>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                        <button class="btn-cancel-rename btn-secondary" style="padding: 10px 20px;">Cancel</button>
+                        <button class="btn-confirm-rename btn-primary" data-file-url="${fileUrl}" data-extension="${extension}" style="padding: 10px 20px;">Rename</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        $('#renameFileModal').remove();
+        $('body').append(modalHtml);
+
+        // Focus input and select text
+        setTimeout(() => $('#newFileNameInput').focus().select(), 100);
+
+        // Close handlers
+        $(document).off('click.closeRenameModal').on('click.closeRenameModal', '.btn-close-rename-modal, .btn-cancel-rename', function () {
+            $('#renameFileModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+        });
+
+        // Confirm rename
+        $(document).off('click.confirmRename').on('click.confirmRename', '.btn-confirm-rename', async function () {
+            const fileUrl = $(this).data('file-url');
+            const extension = $(this).data('extension');
+            const newName = $('#newFileNameInput').val().trim() + extension;
+
+            if (!newName || newName === extension) {
+                alert('Please enter a valid file name');
+                return;
+            }
+
+            $('#renameFileModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+
+            await MediaStorage.renameFile(fileUrl, newName);
+        });
+
+        // Enter key to rename
+        $(document).off('keypress.renameFile').on('keypress.renameFile', '#newFileNameInput', function (e) {
+            if (e.which === 13) {
+                $('.btn-confirm-rename').click();
+            }
+        });
+    }
+
+    // Show move file modal
+    async function showMoveFileModal(fileUrl, fileName, currentFolderName) {
+        try {
+            // Fetch all folders
+            const response = await fetch('/api/media/folders');
+            if (!response.ok) throw new Error('Failed to load folders');
+
+            const folders = await response.json();
+            const otherFolders = folders.filter(f =>
+                f.name !== 'All' &&
+                f.name !== 'all' &&
+                f.name !== currentFolderName
+            );
+
+            if (otherFolders.length === 0) {
+                alert('No other folders available. Please create a folder first.');
+                return;
+            }
+
+            let folderOptions = '';
+            otherFolders.forEach(folder => {
+                folderOptions += `<option value="${folder.name}">${folder.name}</option>`;
+            });
+
+            const modalHtml = `
+            <div id="moveFileModal" class="modal" style="display: flex;">
+                <div class="modal-content" style="max-width: 500px;">
+                    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                        <h3 style="margin: 0; font-size: 18px; font-weight: 600;">Move File</h3>
+                        <button class="btn-close-move-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                    </div>
+                    <div class="modal-body" style="padding: 20px;">
+                        <p style="margin: 0 0 15px 0; color: #374151;">Move <strong>"${fileName}"</strong> from <strong>"${currentFolderName}"</strong> to:</p>
+                        <select id="targetFolderSelect" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 20px;">
+                            ${folderOptions}
+                        </select>
+                        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                            <button class="btn-cancel-move btn-secondary" style="padding: 10px 20px;">Cancel</button>
+                            <button class="btn-confirm-move btn-primary" data-file-url="${fileUrl}" data-file-name="${fileName}" data-current-folder="${currentFolderName}" style="padding: 10px 20px;">Move</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+            $('#moveFileModal').remove();
+            $('body').append(modalHtml);
+
+            // Close handlers
+            $(document).off('click.closeMoveModal').on('click.closeMoveModal', '.btn-close-move-modal, .btn-cancel-move', function () {
+                $('#moveFileModal').fadeOut(200, function () {
+                    $(this).remove();
+                });
+            });
+
+            // Confirm move
+            $(document).off('click.confirmMove').on('click.confirmMove', '.btn-confirm-move', async function () {
+                const fileUrl = $(this).data('file-url');
+                const fileName = $(this).data('file-name');
+                const currentFolderName = $(this).data('current-folder');
+                const targetFolder = $('#targetFolderSelect').val();
+
+                $('#moveFileModal').fadeOut(200, function () {
+                    $(this).remove();
+                });
+
+                await MediaStorage.moveFile(fileUrl, fileName, currentFolderName, targetFolder);
+            });
+
+        } catch (error) {
+            console.error('❌ Error showing move modal:', error);
+            alert('Failed to load folders');
+        }
+    }
+
+    // Show delete file confirmation
+    function showDeleteFileConfirmation(fileUrl, fileName) {
+        const modalHtml = `
+        <div id="deleteFileModal" class="modal" style="display: flex;">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 600;">Move to Trash</h3>
+                    <button class="btn-close-delete-file-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding: 20px;">
+                    <p style="margin: 0 0 20px 0; color: #374151;">
+                        Are you sure you want to move <strong>"${fileName}"</strong> to trash? This action cannot be undone.
+                    </p>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button class="btn-cancel-delete-file btn-secondary" style="padding: 10px 20px;">Cancel</button>
+                        <button class="btn-confirm-delete-file btn-danger" data-file-url="${fileUrl}" data-file-name="${fileName}" style="padding: 10px 20px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer;">Move to Trash</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        $('#deleteFileModal').remove();
+        $('body').append(modalHtml);
+
+        // Close handlers
+        $(document).off('click.closeDeleteFileModal').on('click.closeDeleteFileModal', '.btn-close-delete-file-modal, .btn-cancel-delete-file', function () {
+            $('#deleteFileModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+        });
+
+        // Confirm delete
+        $(document).off('click.confirmDeleteFile').on('click.confirmDeleteFile', '.btn-confirm-delete-file', async function () {
+            const fileUrl = $(this).data('file-url');
+            const fileName = $(this).data('file-name');
+
+            $('#deleteFileModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+
+            await MediaStorage.deleteFile(fileUrl, fileName);
         });
     }
 
