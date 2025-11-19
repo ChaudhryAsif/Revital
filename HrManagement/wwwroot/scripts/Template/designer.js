@@ -2403,25 +2403,164 @@ const TemplateDesigner = (() => {
         // Create folder HTML element
         function createFolderElement(name, fileCount) {
             return `
-            <div class="folder-item" 
-                 data-folder-name="${name}"
-                 style="display: flex; align-items: center; justify-content: space-between; 
-                        padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 8px; 
-                        cursor: pointer; transition: all 0.2s; margin-bottom: 8px; background: white;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                    <span style="font-weight: 500; color: #374151;">${name}</span>
-                </div>
+        <div class="folder-item" 
+             data-folder-name="${name}"
+             style="display: flex; align-items: center; justify-content: space-between; 
+                    padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 8px; 
+                    cursor: pointer; transition: all 0.2s; margin-bottom: 8px; background: white;
+                    position: relative;">
+            <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span style="font-weight: 500; color: #374151;">${name}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
                 <span class="folder-count" 
                       data-folder="${name}"
                       style="font-size: 14px; color: #6b7280; background: #f3f4f6; 
                              padding: 4px 12px; border-radius: 12px;">
                     ${fileCount} ${fileCount === 1 ? 'file' : 'files'}
                 </span>
+                ${name !== 'All' && name !== 'all' ? `
+                    <div class="folder-menu-container" style="position: relative;">
+                        <button class="folder-menu-btn" 
+                                data-folder-name="${name}"
+                                title="More options"
+                                style="background: transparent; border: none; color: #6b7280; 
+                                       cursor: pointer; padding: 6px 10px; border-radius: 4px;
+                                       display: flex; align-items: center; justify-content: center;
+                                       transition: all 0.2s; font-size: 18px; font-weight: bold;">
+                            ⋮
+                        </button>
+                        <div class="folder-dropdown-menu" 
+                             data-folder-name="${name}"
+                             style="display: none; position: absolute; right: 0; top: 100%;
+                                    background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                                    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); z-index: 1000;
+                                    min-width: 150px; margin-top: 4px;">
+                            <button class="folder-delete-option" 
+                                    data-folder-name="${name}"
+                                    style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                           text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                           transition: background 0.2s; display: flex; align-items: center; gap: 8px;">
+                                <i class="fas fa-trash-alt"></i>
+                                Delete Folder
+                            </button>
+                        </div>
+                    </div>
+                ` : ''}
             </div>
-        `;
+        </div>
+    `;
+        }
+
+        // Add these event handlers in the MediaStorage.initEventHandlers() function
+
+        // ✅ Three-dot menu button click
+        $(document).off('click.folderMenuBtn').on('click.folderMenuBtn', '.folder-menu-btn', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const folderName = $(this).data('folder-name');
+            const $menu = $(`.folder-dropdown-menu[data-folder-name="${folderName}"]`);
+
+            // Close all other menus
+            $('.folder-dropdown-menu').not($menu).hide();
+
+            // Toggle this menu
+            $menu.toggle();
+
+            console.log('📋 Menu toggled for folder:', folderName);
+        });
+
+        // ✅ Delete option click in dropdown
+        $(document).off('click.folderDeleteOption').on('click.folderDeleteOption', '.folder-delete-option', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const folderName = $(this).data('folder-name');
+
+            // Hide the menu
+            $('.folder-dropdown-menu').hide();
+
+            // Show confirmation modal
+            if (folderName) {
+                console.log('🗑️ Delete clicked for folder:', folderName);
+                showDeleteFolderConfirmation(folderName);
+            }
+        });
+
+        // ✅ Close dropdown when clicking outside
+        $(document).off('click.closeDropdown').on('click.closeDropdown', function (e) {
+            if (!$(e.target).closest('.folder-menu-container').length) {
+                $('.folder-dropdown-menu').hide();
+            }
+        });
+
+        // ✅ Hover effects for menu button and delete option
+        $(document).off('mouseenter.folderMenuBtn').on('mouseenter.folderMenuBtn', '.folder-menu-btn', function () {
+            $(this).css('background', '#f3f4f6');
+        });
+
+        $(document).off('mouseleave.folderMenuBtn').on('mouseleave.folderMenuBtn', '.folder-menu-btn', function () {
+            $(this).css('background', 'transparent');
+        });
+
+        $(document).off('mouseenter.folderDeleteOption').on('mouseenter.folderDeleteOption', '.folder-delete-option', function () {
+            $(this).css('background', '#fef2f2');
+        });
+
+        $(document).off('mouseleave.folderDeleteOption').on('mouseleave.folderDeleteOption', '.folder-delete-option', function () {
+            $(this).css('background', 'transparent');
+        });
+
+        // Add the deleteFolder function (after the createFolder function, around line 1970)
+
+        // Delete folder
+        async function deleteFolder(folderName) {
+            if (!folderName || folderName === 'All' || folderName === 'all') {
+                showErrorMessage('Cannot delete this folder');
+                return;
+            }
+
+            try {
+                showLoadingMessage('Deleting folder...');
+
+                const response = await fetch('/api/media/delete-folder', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        Name: folderName,
+                        Storage: 'media'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showSuccessMessage('Folder deleted successfully!');
+
+                    // If we're currently viewing the deleted folder, switch to "my-media"
+                    if (currentFolder === folderName) {
+                        currentFolder = 'my-media';
+                    }
+
+                    // Reload folders and files
+                    await loadFolders();
+                    await loadFiles(currentFolder);
+
+                    return result;
+                } else {
+                    throw new Error(result.message || 'Failed to delete folder');
+                }
+            } catch (error) {
+                console.error('❌ Delete folder error:', error);
+                showErrorMessage(error.message || 'Failed to delete folder');
+                throw error;
+            }
         }
 
         // Select folder and load its files
@@ -2759,6 +2898,20 @@ const TemplateDesigner = (() => {
                 $('#hiddenFileInput').click();
             });
 
+            // ✅ NEW: Folder delete button click - using event delegation
+            $(document).off('click.folderDeleteBtn').on('click.folderDeleteBtn', '.folder-delete-btn', function (e) {
+                e.preventDefault();
+                e.stopPropagation(); // Prevent folder selection when clicking delete
+
+                const folderName = $(this).data('folder-name');
+                if (folderName) {
+                    console.log('🗑️ Delete folder clicked:', folderName);
+
+                    // Show confirmation modal
+                    showDeleteFolderConfirmation(folderName);
+                }
+            });
+
             $(document).off('change.hiddenFileInput').on('change.hiddenFileInput', '#hiddenFileInput', async function (e) {
                 const file = e.target.files[0];
                 if (file) {
@@ -2814,9 +2967,71 @@ const TemplateDesigner = (() => {
         return {
             init: initEventHandlers,
             open: openMediaModal,
-            close: closeMediaModal
+            close: closeMediaModal,
+            deleteFolder: deleteFolder  // Add this line
         };
     })();
+
+
+    // Show delete folder confirmation modal
+    // Show delete folder confirmation modal
+    function showDeleteFolderConfirmation(folderName) {
+        const modalHtml = `
+        <div id="deleteFolderModal" class="modal" style="display: flex;">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 600;">Delete Folder</h3>
+                    <button class="btn-close-delete-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding: 20px;">
+                    <p style="margin: 0 0 20px 0; color: #374151;">
+                        Are you sure you want to delete the folder <strong>"${folderName}"</strong>? 
+                        ${currentStorage === 'media' ? 'All files in this folder will also be deleted.' : 'This action cannot be undone.'}
+                    </p>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button class="btn-cancel-delete btn-secondary" style="padding: 10px 20px;">Cancel</button>
+                        <button class="btn-confirm-delete btn-danger" data-folder-name="${folderName}" style="padding: 10px 20px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer;">Delete</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        // Remove any existing modal
+        $('#deleteFolderModal').remove();
+
+        // Append new modal to body
+        $('body').append(modalHtml);
+
+        // Close modal handlers
+        $(document).off('click.closeDeleteModal').on('click.closeDeleteModal', '.btn-close-delete-modal, .btn-cancel-delete', function () {
+            $('#deleteFolderModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+        });
+
+        // Confirm delete handler
+        $(document).off('click.confirmDelete').on('click.confirmDelete', '.btn-confirm-delete', async function () {
+            const folderToDelete = $(this).data('folder-name');
+
+            // Close modal
+            $('#deleteFolderModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+
+            // Delete the folder
+            await MediaStorage.deleteFolder(folderToDelete);
+        });
+
+        // Close on background click
+        $(document).off('click.deleteModalOverlay').on('click.deleteModalOverlay', '#deleteFolderModal', function (e) {
+            if ($(e.target).is('#deleteFolderModal')) {
+                $(this).fadeOut(200, function () {
+                    $(this).remove();
+                });
+            }
+        });
+    }
 
     // ✅ Initialize Media Storage when document is ready
     $(document).ready(() => {
