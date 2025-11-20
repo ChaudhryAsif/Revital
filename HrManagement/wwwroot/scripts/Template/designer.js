@@ -381,9 +381,9 @@ const TemplateDesigner = (() => {
                 const reader = new FileReader();
                 reader.onload = function (event) {
                     $element.find('.element-content').html(`
-                    <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px;">
-                    <input type="file" accept="image/*" style="display: none;" class="image-upload">
-                `);
+                <img src="${event.target.result}" style="max-width: 100%; height: auto; border-radius: 6px; display: block; margin-left: auto; margin-right: auto;">
+                <input type="file" accept="image/*" style="display: none;" class="image-upload">
+            `);
 
                     selectElement($element[0]);
                     setTimeout(() => saveState(), 100);
@@ -2127,14 +2127,21 @@ const TemplateDesigner = (() => {
         if ($img.length) {
             // Get image properties
             const imageUrl = $img.attr('src') || '';
-            const imageAlign = $img.css('display') === 'block'
-                ? ($img.css('margin-left') === 'auto' && $img.css('margin-right') === 'auto' ? 'center'
-                    : $img.css('margin-left') === 'auto' ? 'right' : 'left')
-                : 'left';
+
+            // ✅ FIXED: Better alignment detection
+            const marginLeft = $img.css('margin-left');
+            const marginRight = $img.css('margin-right');
+
+            let imageAlign = 'center'; // Default to center
+
+            if (marginLeft === '0px' && marginRight === 'auto') {
+                imageAlign = 'left';
+            } else if (marginLeft === 'auto' && marginRight === '0px') {
+                imageAlign = 'right';
+            }
 
             const width = $img.css('width');
             const height = $img.css('height');
-            const maxWidth = $img.css('max-width');
 
             // Update image properties panel
             $('#imageUrl').val(imageUrl);
@@ -2153,13 +2160,13 @@ const TemplateDesigner = (() => {
             $('#imageHeight').val(parseInt(height) || '');
             $('#imageWidth').val(parseInt(width) || '');
 
-            // ✅ NEW: Load padding values
+            // Load padding values
             $('#imagePaddingTop').val(parseInt($content.css('padding-top')) || 0);
             $('#imagePaddingRight').val(parseInt($content.css('padding-right')) || 0);
             $('#imagePaddingBottom').val(parseInt($content.css('padding-bottom')) || 0);
             $('#imagePaddingLeft').val(parseInt($content.css('padding-left')) || 0);
 
-            // ✅ NEW: Load margin values
+            // Load margin values
             $('#imageMarginTop').val(parseInt($content.css('margin-top')) || 0);
             $('#imageMarginRight').val(parseInt($content.css('margin-right')) || 0);
             $('#imageMarginBottom').val(parseInt($content.css('margin-bottom')) || 0);
@@ -3130,9 +3137,9 @@ const TemplateDesigner = (() => {
 
             const $element = $(targetElement);
             $element.find('.element-content').html(`
-            <img src="${selectedImage}" style="max-width: 100%; height: auto; border-radius: 6px;">
-            <input type="file" accept="image/*" style="display: none;" class="image-upload">
-        `);
+        <img src="${selectedImage}" style="max-width: 100%; height: auto; border-radius: 6px; display: block; margin-left: auto; margin-right: auto;">
+        <input type="file" accept="image/*" style="display: none;" class="image-upload">
+    `);
 
             closeMediaModal();
             setTimeout(() => saveState(), 100);
