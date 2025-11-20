@@ -2198,6 +2198,11 @@ const TemplateDesigner = (() => {
             disableTableCellSelection($(selectedElement));
         }
 
+        // Remove resize handles from previously selected image
+        if (selectedElement && $(selectedElement).data('type') === 'image') {
+            ImageResizer.removeAllResizeHandles();
+        }
+
         $('.doc-element').removeClass('selected');
         $('#textFormattingToolbar').removeClass('show');
 
@@ -2236,6 +2241,11 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').hide();
             $('#propertiesImage').show();
             loadImageProperties(element);
+
+            // Add resize handles
+            setTimeout(() => {
+                ImageResizer.addResizeHandles($(element));
+            }, 50);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -3354,6 +3364,257 @@ const TemplateDesigner = (() => {
     })();
 
 
+    const ImageResizer = (() => {
+        let isResizing = false;
+        let currentHandle = null;
+        let startX = 0;
+        let startY = 0;
+        let startWidth = 0;
+        let startHeight = 0;
+        let aspectRatio = 1;
+        let $currentImage = null;
+        let $currentElement = null;
+
+        // Initialize resizing functionality
+        const init = () => {
+            console.log('🖼️ ImageResizer initialized');
+
+            // Add resize handles when image is selected
+            $(document).on('click', '.doc-element[data-type="image"]', function (e) {
+                const $element = $(this);
+                if ($element.hasClass('selected')) {
+                    addResizeHandles($element);
+                }
+            });
+
+            // Remove handles when deselecting
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('.doc-element[data-type="image"]').length &&
+                    !$(e.target).closest('.resize-handle').length) {
+                    removeAllResizeHandles();
+                }
+            });
+
+            // Handle mouse events for resizing
+            $(document).on('mousedown', '.resize-handle', handleMouseDown);
+        };
+
+        // Add resize handles to selected image
+        const addResizeHandles = ($element) => {
+            const $img = $element.find('img');
+
+            if (!$img.length || $img.attr('src') === '' || !$img.attr('src')) {
+                return; // Don't add handles if no image is uploaded
+            }
+
+            // Remove existing handles first
+            removeAllResizeHandles();
+
+            // Create resize handles container
+            const handles = `
+            <div class="image-resize-container" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 100;">
+                <!-- Corner handles -->
+                <div class="resize-handle resize-handle-nw" data-direction="nw" style="position: absolute; top: -5px; left: -5px; width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: nw-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-ne" data-direction="ne" style="position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: ne-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-sw" data-direction="sw" style="position: absolute; bottom: -5px; left: -5px; width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: sw-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-se" data-direction="se" style="position: absolute; bottom: -5px; right: -5px; width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: se-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                
+                <!-- Edge handles -->
+                <div class="resize-handle resize-handle-n" data-direction="n" style="position: absolute; top: -5px; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: n-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-s" data-direction="s" style="position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: s-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-w" data-direction="w" style="position: absolute; top: 50%; left: -5px; transform: translateY(-50%); width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: w-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                <div class="resize-handle resize-handle-e" data-direction="e" style="position: absolute; top: 50%; right: -5px; transform: translateY(-50%); width: 10px; height: 10px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: e-resize; pointer-events: all; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+            </div>
+        `;
+
+            // Make the element position relative
+            $element.css('position', 'relative');
+
+            // Add handles
+            $element.append(handles);
+
+            console.log('✅ Resize handles added');
+        };
+
+        // Remove all resize handles
+        const removeAllResizeHandles = () => {
+            $('.image-resize-container').remove();
+        };
+
+        // Handle mouse down on resize handle
+        const handleMouseDown = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            isResizing = true;
+            currentHandle = $(e.target).data('direction');
+
+            $currentElement = $(e.target).closest('.doc-element');
+            $currentImage = $currentElement.find('img');
+
+            // Get starting dimensions
+            startX = e.pageX;
+            startY = e.pageY;
+            startWidth = $currentImage.width();
+            startHeight = $currentImage.height();
+
+            // Calculate aspect ratio
+            aspectRatio = startWidth / startHeight;
+
+            console.log('🖱️ Resize started:', {
+                direction: currentHandle,
+                startWidth,
+                startHeight,
+                aspectRatio
+            });
+
+            // Add mouse move and up listeners
+            $(document).on('mousemove', handleMouseMove);
+            $(document).on('mouseup', handleMouseUp);
+
+            // Add visual feedback
+            $('body').css('cursor', $(e.target).css('cursor'));
+            $currentElement.css('opacity', '0.8');
+        };
+
+        // Handle mouse move during resize
+        const handleMouseMove = (e) => {
+            if (!isResizing || !$currentImage) return;
+
+            e.preventDefault();
+
+            const deltaX = e.pageX - startX;
+            const deltaY = e.pageY - startY;
+
+            let newWidth = startWidth;
+            let newHeight = startHeight;
+
+            // Calculate new dimensions based on handle direction
+            switch (currentHandle) {
+                case 'se': // Southeast (bottom-right)
+                    newWidth = startWidth + deltaX;
+                    newHeight = startHeight + deltaY;
+                    break;
+
+                case 'sw': // Southwest (bottom-left)
+                    newWidth = startWidth - deltaX;
+                    newHeight = startHeight + deltaY;
+                    break;
+
+                case 'ne': // Northeast (top-right)
+                    newWidth = startWidth + deltaX;
+                    newHeight = startHeight - deltaY;
+                    break;
+
+                case 'nw': // Northwest (top-left)
+                    newWidth = startWidth - deltaX;
+                    newHeight = startHeight - deltaY;
+                    break;
+
+                case 'e': // East (right)
+                    newWidth = startWidth + deltaX;
+                    newHeight = newWidth / aspectRatio;
+                    break;
+
+                case 'w': // West (left)
+                    newWidth = startWidth - deltaX;
+                    newHeight = newWidth / aspectRatio;
+                    break;
+
+                case 's': // South (bottom)
+                    newHeight = startHeight + deltaY;
+                    newWidth = newHeight * aspectRatio;
+                    break;
+
+                case 'n': // North (top)
+                    newHeight = startHeight - deltaY;
+                    newWidth = newHeight * aspectRatio;
+                    break;
+            }
+
+            // Apply minimum constraints
+            const minWidth = 50;
+            const minHeight = 50;
+
+            if (newWidth < minWidth) newWidth = minWidth;
+            if (newHeight < minHeight) newHeight = minHeight;
+
+            // Apply maximum constraints (container width)
+            const containerWidth = $currentElement.find('.element-content').width();
+            if (newWidth > containerWidth) {
+                newWidth = containerWidth;
+                newHeight = newWidth / aspectRatio;
+            }
+
+            // For corner handles, maintain aspect ratio
+            if (['nw', 'ne', 'sw', 'se'].includes(currentHandle)) {
+                // Use the smaller dimension change to maintain aspect ratio
+                const widthRatio = newWidth / startWidth;
+                const heightRatio = newHeight / startHeight;
+
+                if (Math.abs(widthRatio - 1) < Math.abs(heightRatio - 1)) {
+                    newHeight = newWidth / aspectRatio;
+                } else {
+                    newWidth = newHeight * aspectRatio;
+                }
+            }
+
+            // Apply new dimensions
+            $currentImage.css({
+                'width': Math.round(newWidth) + 'px',
+                'height': Math.round(newHeight) + 'px',
+                'max-width': 'none',
+                'max-height': 'none'
+            });
+
+            // Update properties panel if visible
+            if ($currentElement.hasClass('selected')) {
+                $('#imageWidth').val(Math.round(newWidth));
+                $('#imageHeight').val(Math.round(newHeight));
+            }
+        };
+
+        // Handle mouse up - finish resizing
+        const handleMouseUp = (e) => {
+            if (!isResizing) return;
+
+            isResizing = false;
+
+            // Remove event listeners
+            $(document).off('mousemove', handleMouseMove);
+            $(document).off('mouseup', handleMouseUp);
+
+            // Reset cursor and opacity
+            $('body').css('cursor', '');
+            if ($currentElement) {
+                $currentElement.css('opacity', '1');
+            }
+
+            const finalWidth = $currentImage ? $currentImage.width() : 0;
+            const finalHeight = $currentImage ? $currentImage.height() : 0;
+
+            console.log('✅ Resize completed:', {
+                finalWidth,
+                finalHeight
+            });
+
+            // Save state for undo/redo
+            setTimeout(() => saveState(), 100);
+
+            // Reset variables
+            $currentImage = null;
+            $currentElement = null;
+            currentHandle = null;
+        };
+
+        // Public API
+        return {
+            init,
+            addResizeHandles,
+            removeAllResizeHandles
+        };
+    })();
+
     // Show delete folder confirmation modal
     // Show delete folder confirmation modal
     function showDeleteFolderConfirmation(folderName) {
@@ -3605,6 +3866,7 @@ const TemplateDesigner = (() => {
     $(document).ready(() => {
         TemplateDesigner.init();
         MediaStorage.init();
+        ImageResizer.init();
         console.log('✅ Media Storage initialized');
     });
 
