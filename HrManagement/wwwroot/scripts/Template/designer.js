@@ -2152,6 +2152,18 @@ const TemplateDesigner = (() => {
             // Get dimensions
             $('#imageHeight').val(parseInt(height) || '');
             $('#imageWidth').val(parseInt(width) || '');
+
+            // ✅ NEW: Load padding values
+            $('#imagePaddingTop').val(parseInt($content.css('padding-top')) || 0);
+            $('#imagePaddingRight').val(parseInt($content.css('padding-right')) || 0);
+            $('#imagePaddingBottom').val(parseInt($content.css('padding-bottom')) || 0);
+            $('#imagePaddingLeft').val(parseInt($content.css('padding-left')) || 0);
+
+            // ✅ NEW: Load margin values
+            $('#imageMarginTop').val(parseInt($content.css('margin-top')) || 0);
+            $('#imageMarginRight').val(parseInt($content.css('margin-right')) || 0);
+            $('#imageMarginBottom').val(parseInt($content.css('margin-bottom')) || 0);
+            $('#imageMarginLeft').val(parseInt($content.css('margin-left')) || 0);
         }
     };
 
@@ -2339,6 +2351,50 @@ const TemplateDesigner = (() => {
                 'border-radius': '6px'
             });
         }
+
+        saveState();
+    }, 500));
+
+    // ✅ NEW: Image padding input handlers
+    $(document).on('input', '#imagePaddingTop, #imagePaddingRight, #imagePaddingBottom, #imagePaddingLeft', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const $content = $(selectedElement).find('.element-content');
+
+        // Get values, treat empty as 0
+        const paddingTop = $('#imagePaddingTop').val().trim() === '' ? '0' : $('#imagePaddingTop').val();
+        const paddingRight = $('#imagePaddingRight').val().trim() === '' ? '0' : $('#imagePaddingRight').val();
+        const paddingBottom = $('#imagePaddingBottom').val().trim() === '' ? '0' : $('#imagePaddingBottom').val();
+        const paddingLeft = $('#imagePaddingLeft').val().trim() === '' ? '0' : $('#imagePaddingLeft').val();
+
+        $content.css({
+            'padding-top': paddingTop + 'px',
+            'padding-right': paddingRight + 'px',
+            'padding-bottom': paddingBottom + 'px',
+            'padding-left': paddingLeft + 'px'
+        });
+
+        saveState();
+    }, 500));
+
+    // ✅ NEW: Image margin input handlers
+    $(document).on('input', '#imageMarginTop, #imageMarginRight, #imageMarginBottom, #imageMarginLeft', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'image') return;
+
+        const $content = $(selectedElement).find('.element-content');
+
+        // Get values, treat empty as 0
+        const marginTop = $('#imageMarginTop').val().trim() === '' ? '0' : $('#imageMarginTop').val();
+        const marginRight = $('#imageMarginRight').val().trim() === '' ? '0' : $('#imageMarginRight').val();
+        const marginBottom = $('#imageMarginBottom').val().trim() === '' ? '0' : $('#imageMarginBottom').val();
+        const marginLeft = $('#imageMarginLeft').val().trim() === '' ? '0' : $('#imageMarginLeft').val();
+
+        $content.css({
+            'margin-top': marginTop + 'px',
+            'margin-right': marginRight + 'px',
+            'margin-bottom': marginBottom + 'px',
+            'margin-left': marginLeft + 'px'
+        });
 
         saveState();
     }, 500));
