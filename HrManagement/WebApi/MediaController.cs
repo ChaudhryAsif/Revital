@@ -234,29 +234,38 @@ namespace HrManagement.WebApi
         [HttpDelete("delete-file")]
         public IActionResult DeleteFile([FromBody] DeleteFileRequest request)
         {
-            // ✅ Validate input
-            if (string.IsNullOrWhiteSpace(request.FileName) || string.IsNullOrWhiteSpace(request.Folder))
-            {
-                return BadRequest(new { message = "File name and folder are required" });
-            }
-
-            // ✅ PREVENT deleting from "All" folder
-            if (string.Equals(request.Folder, "All", StringComparison.OrdinalIgnoreCase))
-            {
-                return BadRequest(new { message = "Cannot delete from 'All' folder. Please select the specific folder." });
-            }
-
-            // ✅ Build file path
-            var filePath = Path.Combine(_environment.WebRootPath, "media", request.Folder, request.FileName);
-
-            // ✅ Check if file exists
-            if (!System.IO.File.Exists(filePath))
-            {
-                return NotFound(new { message = "File not found" });
-            }
-
             try
             {
+                // ✅ Extract file name from FileUrl if provided, otherwise use FileName
+                string fileName = request.FileName;
+
+                if (!string.IsNullOrWhiteSpace(request.FileUrl))
+                {
+                    // Extract filename from URL (handles both relative and absolute URLs)
+                    fileName = Path.GetFileName(new Uri(request.FileUrl, UriKind.RelativeOrAbsolute).LocalPath);
+                }
+
+                // ✅ Validate input
+                if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(request.Folder))
+                {
+                    return BadRequest(new { message = "File name and folder are required" });
+                }
+
+                // ✅ PREVENT deleting from "All" folder
+                if (string.Equals(request.Folder, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BadRequest(new { message = "Cannot delete from 'All' folder. Please select the specific folder." });
+                }
+
+                // ✅ Build file path
+                var filePath = Path.Combine(_environment.WebRootPath, "media", request.Folder, fileName);
+
+                // ✅ Check if file exists
+                if (!System.IO.File.Exists(filePath))
+                {
+                    return NotFound(new { message = $"File not found: {fileName}" });
+                }
+
                 // ✅ Delete the file
                 System.IO.File.Delete(filePath);
 
@@ -276,8 +285,9 @@ namespace HrManagement.WebApi
 
                 return Ok(new
                 {
+                    success = true,
                     message = "File deleted successfully",
-                    fileName = request.FileName,
+                    fileName = fileName,
                     folderName = request.Folder,
                     fileCount = fileCount,
                     totalFileCount = totalFileCount
@@ -285,44 +295,44 @@ namespace HrManagement.WebApi
             }
             catch (IOException ex)
             {
-                return StatusCode(500, new { message = $"Failed to delete file: {ex.Message}" });
+                return StatusCode(500, new { success = false, message = $"Failed to delete file: {ex.Message}" });
             }
             catch (UnauthorizedAccessException ex)
             {
-                return StatusCode(403, new { message = $"Access denied: {ex.Message}" });
+                return StatusCode(403, new { success = false, message = $"Access denied: {ex.Message}" });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = $"An error occurred: {ex.Message}" });
+                return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
 
         [HttpDelete("delete-folder")]
         public IActionResult DeleteFolder([FromBody] CreateFolderRequest request)
         {
-            // ✅ PREVENT deleting "All" folder
-            if (string.Equals(request.Name, "All", StringComparison.OrdinalIgnoreCase))
-            {
-                return BadRequest(new { message = "Cannot delete 'All' folder. This folder is reserved." });
-            }
-
-            // ✅ Check if folder name is provided
-            if (string.IsNullOrWhiteSpace(request.Name))
-            {
-                return BadRequest(new { message = "Folder name is required" });
-            }
-
-            // ✅ Build folder path
-            var folderPath = Path.Combine(_environment.WebRootPath, "media", request.Name);
-
-            // ✅ Check if folder exists
-            if (!Directory.Exists(folderPath))
-            {
-                return NotFound(new { message = "Folder not found" });
-            }
-
             try
             {
+                // ✅ PREVENT deleting "All" folder
+                if (string.Equals(request.Name, "All", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BadRequest(new { success = false, message = "Cannot delete 'All' folder. This folder is reserved." });
+                }
+
+                // ✅ Check if folder name is provided
+                if (string.IsNullOrWhiteSpace(request.Name))
+                {
+                    return BadRequest(new { success = false, message = "Folder name is required" });
+                }
+
+                // ✅ Build folder path
+                var folderPath = Path.Combine(_environment.WebRootPath, "media", request.Name);
+
+                // ✅ Check if folder exists
+                if (!Directory.Exists(folderPath))
+                {
+                    return NotFound(new { success = false, message = "Folder not found" });
+                }
+
                 // ✅ Delete folder and all its contents
                 Directory.Delete(folderPath, recursive: true);
 
@@ -341,6 +351,7 @@ namespace HrManagement.WebApi
 
                 return Ok(new
                 {
+                    success = true,
                     message = "Folder deleted successfully",
                     folderName = request.Name,
                     totalFileCount = totalFileCount
@@ -348,15 +359,15 @@ namespace HrManagement.WebApi
             }
             catch (IOException ex)
             {
-                return StatusCode(500, new { message = $"Failed to delete folder: {ex.Message}" });
+                return StatusCode(500, new { success = false, message = $"Failed to delete folder: {ex.Message}" });
             }
             catch (UnauthorizedAccessException ex)
             {
-                return StatusCode(403, new { message = $"Access denied: {ex.Message}" });
+                return StatusCode(403, new { success = false, message = $"Access denied: {ex.Message}" });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = $"An error occurred: {ex.Message}" });
+                return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
 

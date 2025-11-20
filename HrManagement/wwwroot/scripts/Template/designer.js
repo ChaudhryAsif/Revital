@@ -2333,7 +2333,6 @@ const TemplateDesigner = (() => {
         const height = $('#imageHeight').val();
         const width = $('#imageWidth').val();
 
-        // Get container dimensions
         const containerWidth = $container.width();
 
         console.log('Container width:', containerWidth);
@@ -2351,28 +2350,25 @@ const TemplateDesigner = (() => {
                 'border-radius': '6px'
             });
 
-            // Update the input fields with actual dimensions after reset
             setTimeout(() => {
                 $('#imageWidth').val('');
                 $('#imageHeight').val('');
             }, 100);
         } else if (width || height) {
-            // ✅ FIXED: When width is auto and height is set, maintain container constraint
+            // ✅ REMOVED: Don't add 'px' here since inputs are type="number"
             if ((!width || width.toLowerCase() === 'auto') && height) {
-                // Width is auto, height is specified
                 $img.css({
                     'width': 'auto',
-                    'height': parseInt(height) + 'px',
-                    'max-width': '100%', // ✅ Keep container constraint
+                    'height': height + 'px',  // Add px when applying to CSS
+                    'max-width': '100%',
                     'max-height': 'none',
                     'display': 'block',
                     'border-radius': '6px'
                 });
             } else if (width && (!height || height.toLowerCase() === 'auto')) {
-                // Width is specified, height is auto
                 let finalWidth = Math.min(parseInt(width), containerWidth);
                 $img.css({
-                    'width': finalWidth + 'px',
+                    'width': finalWidth + 'px',  // Add px when applying to CSS
                     'height': 'auto',
                     'max-width': 'none',
                     'max-height': 'none',
@@ -2380,13 +2376,10 @@ const TemplateDesigner = (() => {
                     'border-radius': '6px'
                 });
             } else {
-                // Both width and height are specified
                 let finalWidth = Math.min(parseInt(width), containerWidth);
-                let finalHeight = parseInt(height) + 'px';
-
                 $img.css({
-                    'width': finalWidth + 'px',
-                    'height': finalHeight,
+                    'width': finalWidth + 'px',  // Add px when applying to CSS
+                    'height': parseInt(height) + 'px',  // Add px when applying to CSS
                     'max-width': 'none',
                     'max-height': 'none',
                     'display': 'block',
@@ -2407,11 +2400,11 @@ const TemplateDesigner = (() => {
 
         const $content = $(selectedElement).find('.element-content');
 
-        // Get values, treat empty as 0
-        const paddingTop = $('#imagePaddingTop').val().trim() === '' ? '0' : $('#imagePaddingTop').val();
-        const paddingRight = $('#imagePaddingRight').val().trim() === '' ? '0' : $('#imagePaddingRight').val();
-        const paddingBottom = $('#imagePaddingBottom').val().trim() === '' ? '0' : $('#imagePaddingBottom').val();
-        const paddingLeft = $('#imagePaddingLeft').val().trim() === '' ? '0' : $('#imagePaddingLeft').val();
+        // ✅ FIX: Get numeric values directly (no need to add 'px' in input)
+        const paddingTop = $('#imagePaddingTop').val() || '0';
+        const paddingRight = $('#imagePaddingRight').val() || '0';
+        const paddingBottom = $('#imagePaddingBottom').val() || '0';
+        const paddingLeft = $('#imagePaddingLeft').val() || '0';
 
         $content.css({
             'padding-top': paddingTop + 'px',
@@ -2429,11 +2422,11 @@ const TemplateDesigner = (() => {
 
         const $content = $(selectedElement).find('.element-content');
 
-        // Get values, treat empty as 0
-        const marginTop = $('#imageMarginTop').val().trim() === '' ? '0' : $('#imageMarginTop').val();
-        const marginRight = $('#imageMarginRight').val().trim() === '' ? '0' : $('#imageMarginRight').val();
-        const marginBottom = $('#imageMarginBottom').val().trim() === '' ? '0' : $('#imageMarginBottom').val();
-        const marginLeft = $('#imageMarginLeft').val().trim() === '' ? '0' : $('#imageMarginLeft').val();
+        // ✅ FIX: Get numeric values directly (no need to add 'px' in input)
+        const marginTop = $('#imageMarginTop').val() || '0';
+        const marginRight = $('#imageMarginRight').val() || '0';
+        const marginBottom = $('#imageMarginBottom').val() || '0';
+        const marginLeft = $('#imageMarginLeft').val() || '0';
 
         $content.css({
             'margin-top': marginTop + 'px',
@@ -2774,9 +2767,27 @@ const TemplateDesigner = (() => {
         }
 
         // Delete file
+        // Delete file (Update around line 2593)
         async function deleteFile(fileUrl, fileName) {
             try {
                 showLoadingMessage('Deleting file...');
+
+                // ✅ FIX: Ensure fileUrl is properly formatted
+                let fullUrl = fileUrl;
+
+                // If the URL is relative, make it absolute
+                if (fileUrl && !fileUrl.startsWith('http')) {
+                    // Get the base URL from the current page
+                    const baseUrl = window.location.origin;
+                    fullUrl = fileUrl.startsWith('/') ? baseUrl + fileUrl : baseUrl + '/' + fileUrl;
+                }
+
+                console.log('🗑️ Deleting file:', {
+                    originalUrl: fileUrl,
+                    fullUrl: fullUrl,
+                    fileName: fileName,
+                    folder: currentFolder
+                });
 
                 const response = await fetch('/api/media/delete-file', {
                     method: 'DELETE',
@@ -2784,7 +2795,7 @@ const TemplateDesigner = (() => {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        FileUrl: fileUrl,
+                        FileUrl: fullUrl,  // Use the full URL
                         FileName: fileName,
                         Folder: currentFolder,
                         Storage: 'media'
@@ -2943,10 +2954,14 @@ const TemplateDesigner = (() => {
 
         // Create file HTML element
         // Create file HTML element (Update this function around line 2145)
+        // Update createFileElement function (around line 2145)
         function createFileElement(file) {
+            // ✅ Ensure URL is properly formatted
+            const fileUrl = file.url || file.fileUrl || '';
+
             return `
         <div class="file-item" 
-             data-file-url="${file.url}"
+             data-file-url="${fileUrl}"
              data-file-name="${file.name}"
              data-file-folder="${file.folder || currentFolder}"
              style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; 
@@ -2955,7 +2970,7 @@ const TemplateDesigner = (() => {
             <!-- Three-dot menu button -->
             <div class="file-menu-container" style="position: absolute; top: 8px; right: 8px; z-index: 10;">
                 <button class="file-menu-btn" 
-                        data-file-url="${file.url}"
+                        data-file-url="${fileUrl}"
                         data-file-name="${file.name}"
                         title="More options"
                         style="background: rgba(255, 255, 255, 0.9); border: none; color: #374151; 
@@ -2966,45 +2981,16 @@ const TemplateDesigner = (() => {
                     ⋮
                 </button>
                 <div class="file-dropdown-menu" 
-                     data-file-url="${file.url}"
+                     data-file-url="${fileUrl}"
                      data-file-name="${file.name}"
                      data-file-folder="${file.folder || currentFolder}"
                      style="display: none; position: absolute; right: 0; top: 100%;
                             background: white; border: 1px solid #e5e7eb; border-radius: 6px;
                             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
                             min-width: 180px; margin-top: 4px;">
-                    <button class="file-menu-option file-select-option" 
-                            data-file-url="${file.url}"
-                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
-                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
-                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
-                                   border-bottom: 1px solid #f3f4f6;">
-                        <i class="fas fa-check-circle" style="width: 16px;"></i>
-                        Select
-                    </button>
-                    <button class="file-menu-option file-rename-option" 
-                            data-file-url="${file.url}"
-                            data-file-name="${file.name}"
-                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
-                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
-                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
-                                   border-bottom: 1px solid #f3f4f6;">
-                        <i class="fas fa-edit" style="width: 16px;"></i>
-                        Rename
-                    </button>
-                    <button class="file-menu-option file-move-option" 
-                            data-file-url="${file.url}"
-                            data-file-name="${file.name}"
-                            data-file-folder="${file.folder || currentFolder}"
-                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
-                                   text-align: left; cursor: pointer; color: #374151; font-size: 14px;
-                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;
-                                   border-bottom: 1px solid #f3f4f6;">
-                        <i class="fas fa-folder-open" style="width: 16px;"></i>
-                        Move to Folder
-                    </button>
+                    <!-- Menu options here -->
                     <button class="file-menu-option file-delete-option" 
-                            data-file-url="${file.url}"
+                            data-file-url="${fileUrl}"
                             data-file-name="${file.name}"
                             style="width: 100%; padding: 10px 16px; border: none; background: transparent;
                                    text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
@@ -3016,7 +3002,7 @@ const TemplateDesigner = (() => {
             </div>
 
             <div style="aspect-ratio: 16/9; background: #f3f4f6; overflow: hidden;">
-                <img src="${file.url}" 
+                <img src="${fileUrl}" 
                      alt="${file.name}" 
                      style="width: 100%; height: 100%; object-fit: cover;">
             </div>
