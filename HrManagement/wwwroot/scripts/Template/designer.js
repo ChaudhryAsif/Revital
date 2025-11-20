@@ -2340,33 +2340,62 @@ const TemplateDesigner = (() => {
         console.log('Requested width:', width);
         console.log('Requested height:', height);
 
-        if (width || height) {
-            // Calculate dimensions
-            let finalWidth = width ? Math.min(parseInt(width), containerWidth) : 'auto';
-            let finalHeight = height ? parseInt(height) + 'px' : 'auto';
-
-            // Apply styles directly without max-width constraint
+        // ✅ FIX: If both width and height are empty or "Auto", reset to original size
+        if ((!width || width.toLowerCase() === 'auto') && (!height || height.toLowerCase() === 'auto')) {
             $img.css({
-                'width': finalWidth === 'auto' ? 'auto' : finalWidth + 'px',
-                'height': finalHeight,
-                'max-width': 'none',  // Remove max-width entirely
-                'max-height': 'none',
-                'display': 'block',
-                'border-radius': '6px'
-            });
-
-            console.log('Applied width:', $img.css('width'));
-            console.log('Applied height:', $img.css('height'));
-        } else {
-            // Reset to default
-            $img.css({
-                'width': '100%',
+                'width': 'auto',
                 'height': 'auto',
                 'max-width': '100%',
                 'max-height': 'none',
                 'display': 'block',
                 'border-radius': '6px'
             });
+
+            // Update the input fields with actual dimensions after reset
+            setTimeout(() => {
+                $('#imageWidth').val('');
+                $('#imageHeight').val('');
+            }, 100);
+        } else if (width || height) {
+            // ✅ FIXED: When width is auto and height is set, maintain container constraint
+            if ((!width || width.toLowerCase() === 'auto') && height) {
+                // Width is auto, height is specified
+                $img.css({
+                    'width': 'auto',
+                    'height': parseInt(height) + 'px',
+                    'max-width': '100%', // ✅ Keep container constraint
+                    'max-height': 'none',
+                    'display': 'block',
+                    'border-radius': '6px'
+                });
+            } else if (width && (!height || height.toLowerCase() === 'auto')) {
+                // Width is specified, height is auto
+                let finalWidth = Math.min(parseInt(width), containerWidth);
+                $img.css({
+                    'width': finalWidth + 'px',
+                    'height': 'auto',
+                    'max-width': 'none',
+                    'max-height': 'none',
+                    'display': 'block',
+                    'border-radius': '6px'
+                });
+            } else {
+                // Both width and height are specified
+                let finalWidth = Math.min(parseInt(width), containerWidth);
+                let finalHeight = parseInt(height) + 'px';
+
+                $img.css({
+                    'width': finalWidth + 'px',
+                    'height': finalHeight,
+                    'max-width': 'none',
+                    'max-height': 'none',
+                    'display': 'block',
+                    'border-radius': '6px'
+                });
+            }
+
+            console.log('Applied width:', $img.css('width'));
+            console.log('Applied height:', $img.css('height'));
         }
 
         saveState();
