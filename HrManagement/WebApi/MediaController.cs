@@ -232,38 +232,32 @@ namespace HrManagement.WebApi
         }
 
         [HttpDelete("delete-file")]
+        [IgnoreAntiforgeryToken]  // ✅ ADD THIS LINE
         public IActionResult DeleteFile([FromBody] DeleteFileRequest request)
         {
             try
             {
-                // ✅ Extract file name from FileUrl if provided, otherwise use FileName
-                string fileName = request.FileName;
-
-                if (!string.IsNullOrWhiteSpace(request.FileUrl))
+                // ✅ SIMPLIFIED: Just use FileName directly
+                if (string.IsNullOrWhiteSpace(request.FileName) || string.IsNullOrWhiteSpace(request.Folder))
                 {
-                    // Extract filename from URL (handles both relative and absolute URLs)
-                    fileName = Path.GetFileName(new Uri(request.FileUrl, UriKind.RelativeOrAbsolute).LocalPath);
-                }
-
-                // ✅ Validate input
-                if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(request.Folder))
-                {
-                    return BadRequest(new { message = "File name and folder are required" });
+                    return BadRequest(new { success = false, message = "File name and folder are required" });
                 }
 
                 // ✅ PREVENT deleting from "All" folder
                 if (string.Equals(request.Folder, "All", StringComparison.OrdinalIgnoreCase))
                 {
-                    return BadRequest(new { message = "Cannot delete from 'All' folder. Please select the specific folder." });
+                    return BadRequest(new { success = false, message = "Cannot delete from 'All' folder. Please select the specific folder." });
                 }
 
                 // ✅ Build file path
-                var filePath = Path.Combine(_environment.WebRootPath, "media", request.Folder, fileName);
+                var filePath = Path.Combine(_environment.WebRootPath, "media", request.Folder, request.FileName);
+
+                Console.WriteLine($"Attempting to delete file: {filePath}");
 
                 // ✅ Check if file exists
                 if (!System.IO.File.Exists(filePath))
                 {
-                    return NotFound(new { message = $"File not found: {fileName}" });
+                    return NotFound(new { success = false, message = $"File not found: {request.FileName}" });
                 }
 
                 // ✅ Delete the file
@@ -287,27 +281,31 @@ namespace HrManagement.WebApi
                 {
                     success = true,
                     message = "File deleted successfully",
-                    fileName = fileName,
+                    fileName = request.FileName,
                     folderName = request.Folder,
-                    fileCount = fileCount,
+                    folderCount = fileCount,
                     totalFileCount = totalFileCount
                 });
             }
             catch (IOException ex)
             {
+                Console.WriteLine($"IO Error: {ex.Message}");
                 return StatusCode(500, new { success = false, message = $"Failed to delete file: {ex.Message}" });
             }
             catch (UnauthorizedAccessException ex)
             {
+                Console.WriteLine($"Access Error: {ex.Message}");
                 return StatusCode(403, new { success = false, message = $"Access denied: {ex.Message}" });
             }
             catch (Exception ex)
             {
+                Console.WriteLine($"General Error: {ex.Message}");
                 return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
 
         [HttpDelete("delete-folder")]
+        [IgnoreAntiforgeryToken]
         public IActionResult DeleteFolder([FromBody] CreateFolderRequest request)
         {
             try
