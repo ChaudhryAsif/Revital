@@ -624,7 +624,42 @@ const TemplateDesigner = (() => {
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
-            $element.remove();
+            const elementType = $element.data('type');
+
+            // ✅ Special handling for page break deletion
+            if (elementType === 'page-break') {
+                const $currentPage = $element.closest('.page-container');
+                const currentPageNum = $currentPage.data('page');
+                const $nextPage = $currentPage.next('.page-container');
+
+                // Remove the page break element
+                $element.remove();
+
+                // If the next page exists and is empty, ask if user wants to remove it
+                if ($nextPage.length) {
+                    const nextPageElements = $nextPage.children('.doc-element').length;
+
+                    if (nextPageElements === 0) {
+                        // Next page is empty, ask user
+                        const confirmDelete = confirm('The next page is empty. Do you want to remove it as well?');
+
+                        if (confirmDelete) {
+                            $nextPage.remove();
+
+                            // Renumber remaining pages
+                            $('.page-container').each(function (index) {
+                                $(this).attr('id', `page-${index + 1}`).data('page', index + 1);
+                            });
+
+                            console.log('✅ Empty page removed after page break deletion');
+                        }
+                    }
+                }
+            } else {
+                // Normal delete for other elements
+                $element.remove();
+            }
+
             $('#rightPanel').addClass('hidden');
             $('#textFormattingToolbar').removeClass('show');
             selectedElement = null;
@@ -1502,6 +1537,41 @@ const TemplateDesigner = (() => {
     `;
                 break;
 
+            case 'page-break':
+                elementHTML = `
+        <div class="doc-element" id="${elementId}" data-type="page-break">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                    <i class="far fa-trash-alt"></i>
+                </button>
+            </div>
+            <div class="element-content" style="padding: 20px 0; text-align: center; position: relative;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 10px; color: #6b7280;">
+                    <div style="flex: 1; height: 2px; background: repeating-linear-gradient(
+                        to right,
+                        #d1d5db 0px,
+                        #d1d5db 10px,
+                        transparent 10px,
+                        transparent 20px
+                    );"></div>
+                    <div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
+                        <i class="fas fa-file-alt" style="font-size: 16px;"></i>
+                        <span style="font-size: 14px; font-weight: 500;">Page Break</span>
+                    </div>
+                    <div style="flex: 1; height: 2px; background: repeating-linear-gradient(
+                        to right,
+                        #d1d5db 0px,
+                        #d1d5db 10px,
+                        transparent 10px,
+                        transparent 20px
+                    );"></div>
+                </div>
+                <p style="margin: 10px 0 0 0; font-size: 12px; color: #9ca3af;">New page added below</p>
+            </div>
+        </div>
+    `;
+                break;
+
             case 'signature':
                 elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="signature">
@@ -1653,56 +1723,47 @@ const TemplateDesigner = (() => {
                 `;
         }
 
-        const $element = $(elementHTML);
-        $(container).append($element);
+        $(container).append(elementHTML);
+        const $newElement = $(container).find(`#${elementId}`);
 
-        selectElement($element[0]);
+        // ✅ FIXED: Only add new page for page-break elements
+        if (type === 'page-break') {
+            const currentPageNumber = $(container).data('page');
+            const newPageNumber = currentPageNumber + 1;
 
+            // Check if there's already a next page
+            const nextPageId = `page-${newPageNumber}`;
+            const $nextPage = $(`#${nextPageId}`);
+
+            if ($nextPage.length === 0) {
+                // No next page exists, create one
+                const newPage = `
+                <div class="page-container" id="${nextPageId}" data-page="${newPageNumber}">
+                </div>
+            `;
+
+                // Insert the new page after the current page container
+                $(container).after(newPage);
+
+                // Setup drag and drop for the new page
+                const newPageEl = document.getElementById(nextPageId);
+                if (newPageEl) {
+                    newPageEl.addEventListener('dragover', handleDragOver);
+                    newPageEl.addEventListener('drop', handleDrop);
+                }
+
+                console.log('✅ New page created after page break:', nextPageId);
+
+                // Scroll to show the new page
+                setTimeout(() => {
+                    newPageEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 100);
+            }
+        }
+
+        selectElement($newElement[0]);
         setTimeout(() => saveState(), 100);
     };
-
-    //const selectElement = (element) => {
-    //    // Disable cell selection on previously selected table
-    //    if (selectedElement && $(selectedElement).data('type') === 'table') {
-    //        disableTableCellSelection($(selectedElement));
-    //    }
-
-    //    $('.doc-element').removeClass('selected');
-    //    $('#textFormattingToolbar').removeClass('show');
-
-    //    $(element).addClass('selected');
-    //    selectedElement = element;
-
-    //    const toolbar = $(element).find('.element-toolbar')[0];
-    //    if (toolbar) {
-    //        toolbar.offsetHeight;
-    //    }
-
-    //    const type = $(element).data('type');
-
-    //    if (type === 'text' || type === 'table') {
-    //        $('#rightPanel').removeClass('hidden');
-
-    //        setTimeout(() => {
-    //            $('#textFormattingToolbar').addClass('show');
-
-    //            const $content = $(element).find('.element-content');
-    //            const firstEditableElement = $content.find('[contenteditable="true"]').first();
-    //            if (firstEditableElement.length) {
-    //                updateTextStyleDropdown(firstEditableElement[0]);
-    //            }
-    //        }, 50);
-
-    //        loadElementProperties(element);
-
-    //        // ✅ Enable cell selection for tables
-    //        if (type === 'table') {
-    //            enableTableCellSelection($(element));
-    //        }
-    //    } else {
-    //        $('#rightPanel').addClass('hidden');
-    //    }
-    //};
 
     const loadElementProperties = (element) => {
         const $content = $(element).find('.element-content');
@@ -2288,6 +2349,11 @@ const TemplateDesigner = (() => {
             $('#propertiesImage').hide();
             $('#propertiesVideo').show();
             loadVideoProperties(element);
+        }
+        else if (type === 'page-break') {
+            $('#rightPanel').addClass('hidden');
+            $('#textFormattingToolbar').removeClass('show');
+            return;
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -3405,6 +3471,39 @@ const TemplateDesigner = (() => {
 
             $(document).off('mouseleave.fileMenuOption').on('mouseleave.fileMenuOption', '.file-menu-option', function () {
                 $(this).css('background', 'transparent');
+            });
+
+            // ✅ Click handler for page break element
+            $(document).off('click.pageBreakElement').on('click.pageBreakElement', '.doc-element[data-type="page-break"]', function (e) {
+                const $docElement = $(this);
+                const $target = $(e.target);
+
+                // Ignore toolbar button clicks
+                if ($target.closest('.element-toolbar-btn').length) {
+                    return;
+                }
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const wasSelected = $docElement.hasClass('selected');
+
+                if (wasSelected) {
+                    // Deselect
+                    $docElement.removeClass('selected');
+                    selectedElement = null;
+                    $('#rightPanel').addClass('hidden');
+                    $('#textFormattingToolbar').removeClass('show');
+                } else {
+                    // Select (no properties panel for page break)
+                    $('.doc-element').removeClass('selected');
+                    $docElement.addClass('selected');
+                    selectedElement = $docElement[0];
+                    $('#rightPanel').addClass('hidden');
+                    $('#textFormattingToolbar').removeClass('show');
+                }
+
+                return false;
             });
         };
 
