@@ -720,6 +720,23 @@ const TemplateDesigner = (() => {
             const $element = $(this).closest('.doc-element');
             showTableColorPicker($element, 'text');
         });
+
+        // ✅ Prevent any form containing video URL from submitting
+        $('#videoUrl').closest('form').on('submit.preventVideoForm', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        });
+
+        // ✅ Also prevent form submission globally for video-related forms
+        $(document).on('submit.videoUrlForm', 'form', function (e) {
+            if ($(this).find('#videoUrl').length > 0) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                return false;
+            }
+        });
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1466,6 +1483,23 @@ const TemplateDesigner = (() => {
         </div>
     `;
                 break;
+
+            case 'video':
+                elementHTML = `
+        <div class="doc-element" id="${elementId}" data-type="video">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move" title="Move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete" title="Delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="padding: 40px; border: 2px dashed #d1d5db; border-radius: 6px; text-align: center; background: #f9fafb; overflow: hidden;">
+                <i class="fas fa-video" style="font-size: 48px; color: #9ca3af; margin-bottom: 10px;"></i>
+                <p style="color: #6b7280; font-size: 14px; margin-bottom: 5px;">Please select a video</p>
+                <p style="color: #9ca3af; font-size: 12px;">Supported providers: YouTube, Vimeo, Dailymotion, Wistia, Inc., Vidyard, loom</p>
+            </div>
+        </div>
+    `;
                 break;
 
             case 'signature':
@@ -2220,6 +2254,7 @@ const TemplateDesigner = (() => {
             $('#rightPanel').removeClass('hidden');
             $('#propertiesGeneral').show();
             $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
 
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
@@ -2240,12 +2275,19 @@ const TemplateDesigner = (() => {
             $('#rightPanel').removeClass('hidden');
             $('#propertiesGeneral').hide();
             $('#propertiesImage').show();
+            $('#propertiesVideo').hide();
             loadImageProperties(element);
 
             // Add resize handles
             setTimeout(() => {
                 ImageResizer.addResizeHandles($(element));
             }, 50);
+        } else if (type === 'video') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').show();
+            loadVideoProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -2650,7 +2692,7 @@ const TemplateDesigner = (() => {
                 showLoadingMessage('Deleting folder...');
 
                 const response = await fetch('/api/media/delete-folder', {
-                    method: 'DELETE',
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
@@ -2790,7 +2832,7 @@ const TemplateDesigner = (() => {
                 });
 
                 const response = await fetch('/api/media/delete-file', {
-                    method: 'DELETE',
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
@@ -3883,6 +3925,316 @@ const TemplateDesigner = (() => {
         MediaStorage.init();
         ImageResizer.init();
         console.log('✅ Media Storage initialized');
+    });
+
+    // ✅ UPDATED: Load video properties with padding and margin
+    const loadVideoProperties = (element) => {
+        const $content = $(element).find('.element-content');
+        const $video = $content.find('iframe, video');
+
+        if ($video.length) {
+            const videoUrl = $video.is('iframe') ? $video.attr('src') : $video.find('source').attr('src');
+            $('#videoUrl').val(videoUrl || '');
+
+            const bgColor = $content.css('background-color');
+            $('#videoBgColor').val(rgbToHex(bgColor));
+
+            const height = $video.css('height');
+            const width = $video.css('width');
+            $('#videoHeight').val(parseInt(height) || '');
+            $('#videoWidth').val(parseInt(width) || '');
+        } else {
+            $('#videoUrl').val('');
+            $('#videoHeight').val('');
+            $('#videoWidth').val('');
+            const bgColor = $content.css('background-color');
+            $('#videoBgColor').val(rgbToHex(bgColor));
+        }
+
+        // ✅ NEW: Load padding values
+        $('#videoPaddingTop').val(parseInt($content.css('padding-top')) || 0);
+        $('#videoPaddingRight').val(parseInt($content.css('padding-right')) || 0);
+        $('#videoPaddingBottom').val(parseInt($content.css('padding-bottom')) || 0);
+        $('#videoPaddingLeft').val(parseInt($content.css('padding-left')) || 0);
+
+        // ✅ NEW: Load margin values
+        $('#videoMarginTop').val(parseInt($content.css('margin-top')) || 0);
+        $('#videoMarginRight').val(parseInt($content.css('margin-right')) || 0);
+        $('#videoMarginBottom').val(parseInt($content.css('margin-bottom')) || 0);
+        $('#videoMarginLeft').val(parseInt($content.css('margin-left')) || 0);
+    };
+
+    // ✅ NEW: Extract video ID from URL
+    const extractVideoId = (url) => {
+        if (!url) return null;
+
+        // YouTube
+        let match = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+        if (match) return { platform: 'youtube', id: match[1] };
+
+        // Vimeo
+        match = url.match(/vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^\/]*)\/videos\/|album\/(\d+)\/video\/|)(\d+)(?:$|\/|\?)/);
+        if (match) return { platform: 'vimeo', id: match[3] };
+
+        // Dailymotion
+        match = url.match(/dailymotion\.com\/video\/([^_]+)/);
+        if (match) return { platform: 'dailymotion', id: match[1] };
+
+        // Wistia
+        match = url.match(/wistia\.com\/medias\/([a-z0-9]+)/);
+        if (match) return { platform: 'wistia', id: match[1] };
+
+        // Vidyard
+        match = url.match(/vidyard\.com\/watch\/([a-zA-Z0-9]+)/);
+        if (match) return { platform: 'vidyard', id: match[1] };
+
+        // Loom
+        match = url.match(/loom\.com\/share\/([a-z0-9]+)/);
+        if (match) return { platform: 'loom', id: match[1] };
+
+        return null;
+    };
+
+    // ✅ NEW: Get embed URL for video platform
+    const getEmbedUrl = (videoInfo) => {
+        if (!videoInfo) return null;
+
+        const { platform, id } = videoInfo;
+
+        switch (platform) {
+            case 'youtube':
+                return `https://www.youtube.com/embed/${id}`;
+            case 'vimeo':
+                return `https://player.vimeo.com/video/${id}`;
+            case 'dailymotion':
+                return `https://www.dailymotion.com/embed/video/${id}`;
+            case 'wistia':
+                return `https://fast.wistia.net/embed/iframe/${id}`;
+            case 'vidyard':
+                return `https://play.vidyard.com/${id}`;
+            case 'loom':
+                return `https://www.loom.com/embed/${id}`;
+            default:
+                return null;
+        }
+    };
+
+    // ✅ COMPLETE FIX: Video URL handler (Replace lines 2866-2888)
+    $(document).off('change.videoUrl keydown.videoUrl keypress.videoUrl submit.videoUrl')
+        .on('keydown.videoUrl', '#videoUrl', function (e) {
+            // Intercept Enter key BEFORE any browser default action
+            if (e.which === 13 || e.keyCode === 13) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+
+                const videoUrl = $(this).val().trim();
+
+                // Use setTimeout to break out of the current event loop
+                setTimeout(() => {
+                    if (videoUrl) {
+                        processVideoUrlSafely(videoUrl);
+                    }
+                }, 0);
+
+                return false;
+            }
+        })
+        .on('change.videoUrl', '#videoUrl', function (e) {
+            e.preventDefault();
+            const videoUrl = $(this).val().trim();
+
+            if (videoUrl) {
+                // Use setTimeout here too for consistency
+                setTimeout(() => {
+                    processVideoUrlSafely(videoUrl);
+                }, 0);
+            }
+        });
+
+    // ✅ NEW: Safe video URL processor with error handling
+    function processVideoUrlSafely(videoUrl) {
+        try {
+            if (!selectedElement || $(selectedElement).data('type') !== 'video') {
+                console.warn('No video element selected');
+                return;
+            }
+
+            const $element = $(selectedElement).find('.element-content');
+            const videoInfo = extractVideoId(videoUrl);
+
+            if (videoInfo) {
+                const embedUrl = getEmbedUrl(videoInfo);
+
+                // Clear existing content first
+                $element.empty();
+
+                // Create iframe without triggering permission checks
+                const iframe = document.createElement('iframe');
+                iframe.src = embedUrl;
+                iframe.style.width = '100%';
+                iframe.style.maxWidth = '100%';
+                iframe.style.height = '100%';
+                iframe.style.border = 'none';
+                iframe.style.borderRadius = '6px';
+                iframe.style.display = 'block';
+                iframe.setAttribute('allowfullscreen', '');
+                iframe.setAttribute('loading', 'lazy'); // Prevent immediate load
+
+                // Append to DOM
+                $element.append(iframe);
+
+                // Save state after DOM update
+                setTimeout(() => saveState(), 100);
+
+                console.log('✅ Video embedded successfully:', embedUrl);
+            } else {
+                showVideoError('Unsupported video URL. Please use YouTube, Vimeo, Dailymotion, Wistia, Vidyard, or Loom.');
+            }
+        } catch (error) {
+            console.error('❌ Error processing video URL:', error);
+            showVideoError('Failed to embed video. Please try again.');
+        }
+    }
+
+    // ✅ NEW: Show video error message
+    function showVideoError(message) {
+        if (typeof toastr !== 'undefined') {
+            toastr.error(message);
+        } else {
+            alert(message);
+        }
+    }
+
+    // ✅ NEW: Video background color change handler
+    $(document).on('change', '#videoBgColor', function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'video') return;
+
+        const bgColor = $(this).val();
+        $(selectedElement).find('.element-content').css('background-color', bgColor);
+
+        setTimeout(() => saveState(), 100);
+    });
+
+    // ✅ FIXED: Video dimensions change handler with container width constraint
+    // ✅ FIXED: Video dimensions change handler with proper auto height handling
+    $(document).on('input', '#videoHeight, #videoWidth', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'video') return;
+
+        const $video = $(selectedElement).find('iframe, video');
+        const $container = $(selectedElement).find('.element-content');
+        const height = $('#videoHeight').val();
+        const width = $('#videoWidth').val();
+
+        // Get container width to prevent overflow
+        const containerWidth = $container.width();
+
+        // ✅ FIX: Handle height - if empty or "auto", set to auto
+        if (!height || height.toLowerCase() === 'auto') {
+            $video.css({
+                'height': 'auto',
+                'max-height': 'none'
+            });
+            // Update placeholder
+            $('#videoHeight').attr('placeholder', 'auto');
+        } else {
+            $video.css({
+                'height': height + 'px',
+                'max-height': 'none'
+            });
+        }
+
+        // Handle width
+        if (!width || width.toLowerCase() === 'auto') {
+            $video.css({
+                'width': '100%',
+                'max-width': '100%'
+            });
+            $('#videoWidth').attr('placeholder', 'Auto');
+        } else {
+            // Constrain width to container width
+            const finalWidth = Math.min(parseInt(width), containerWidth);
+
+            $video.css({
+                'width': finalWidth + 'px',
+                'max-width': '100%'
+            });
+
+            // Update input to show actual applied width
+            if (finalWidth < parseInt(width)) {
+                $('#videoWidth').val(finalWidth);
+            }
+        }
+
+        saveState();
+    }, 500));
+
+    // ✅ NEW: Video padding input handlers
+    $(document).on('input', '#videoPaddingTop, #videoPaddingRight, #videoPaddingBottom, #videoPaddingLeft', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'video') return;
+
+        const $content = $(selectedElement).find('.element-content');
+
+        const paddingTop = $('#videoPaddingTop').val() || '0';
+        const paddingRight = $('#videoPaddingRight').val() || '0';
+        const paddingBottom = $('#videoPaddingBottom').val() || '0';
+        const paddingLeft = $('#videoPaddingLeft').val() || '0';
+
+        $content.css({
+            'padding-top': paddingTop + 'px',
+            'padding-right': paddingRight + 'px',
+            'padding-bottom': paddingBottom + 'px',
+            'padding-left': paddingLeft + 'px'
+        });
+
+        saveState();
+    }, 500));
+
+    // ✅ NEW: Video margin input handlers
+    $(document).on('input', '#videoMarginTop, #videoMarginRight, #videoMarginBottom, #videoMarginLeft', debounce(function () {
+        if (!selectedElement || $(selectedElement).data('type') !== 'video') return;
+
+        const $content = $(selectedElement).find('.element-content');
+
+        const marginTop = $('#videoMarginTop').val() || '0';
+        const marginRight = $('#videoMarginRight').val() || '0';
+        const marginBottom = $('#videoMarginBottom').val() || '0';
+        const marginLeft = $('#videoMarginLeft').val() || '0';
+
+        $content.css({
+            'margin-top': marginTop + 'px',
+            'margin-right': marginRight + 'px',
+            'margin-bottom': marginBottom + 'px',
+            'margin-left': marginLeft + 'px'
+        });
+
+        saveState();
+    }, 500));
+
+    // ✅ NEW: Click handler for video element
+    $(document).off('click.videoElement').on('click.videoElement', '.doc-element[data-type="video"]', function (e) {
+        const $docElement = $(this);
+        const $target = $(e.target);
+
+        if ($target.closest('.element-toolbar-btn').length) {
+            return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const wasSelected = $docElement.hasClass('selected');
+
+        if (wasSelected) {
+            $docElement.removeClass('selected');
+            selectedElement = null;
+            $('#rightPanel').addClass('hidden');
+            $('#textFormattingToolbar').removeClass('show');
+        } else {
+            selectElement($docElement[0]);
+        }
+
+        return false;
     });
 
     // ✅ Return public API - ADD THIS AT THE END OF THE FILE
