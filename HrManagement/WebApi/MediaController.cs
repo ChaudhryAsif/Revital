@@ -4,6 +4,8 @@ namespace HrManagement.WebApi
 {
     [Route("api/[controller]")]
     [ApiController]
+    [IgnoreAntiforgeryToken]
+
     public class MediaController : ControllerBase
     {
         private readonly IWebHostEnvironment _environment;
@@ -231,8 +233,7 @@ namespace HrManagement.WebApi
             return Ok(folderCounts);
         }
 
-        [HttpDelete("delete-file")]
-        [IgnoreAntiforgeryToken]  // ✅ ADD THIS LINE
+        [HttpPost("delete-file")]
         public IActionResult DeleteFile([FromBody] DeleteFileRequest request)
         {
             try
@@ -304,8 +305,7 @@ namespace HrManagement.WebApi
             }
         }
 
-        [HttpDelete("delete-folder")]
-        [IgnoreAntiforgeryToken]
+        [HttpPost("delete-folder")]
         public IActionResult DeleteFolder([FromBody] CreateFolderRequest request)
         {
             try

@@ -1,4 +1,4 @@
-using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
+﻿using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
 using HrManagement.Data;
 using HrManagement.Filters;
 using HrManagement.Helpers;
@@ -27,11 +27,13 @@ builder.Services.Configure<KestrelServerOptions>(options =>
     options.Limits.MaxRequestBodySize = int.MaxValue;
 });
 
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.PropertyNamingPolicy = null; // Keep original property names
-    });
+// Configure anti-forgery to ignore API controllers
+builder.Services.AddControllers(options =>
+{})
+.AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.PropertyNamingPolicy = null; // Keep original property names
+});
 
 builder.Services.AddHttpContextAccessor();
 // Register IConfiguration
@@ -56,7 +58,8 @@ builder.Services.AddCors(options =>
     {
         policy.AllowAnyOrigin()
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .WithExposedHeaders("Content-Disposition"); // Allow file download headers
     });
 });
 
@@ -101,9 +104,7 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = 1024 * 1024 * 1024; // 1GB
 });
 
-
 builder.Services.AddSignalR();
-
 
 var app = builder.Build();
 
@@ -114,6 +115,7 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
 // Register Global Exception Middleware
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.MapHub<ChatHub>("/chatHub");
@@ -125,18 +127,20 @@ app.UseDirectoryBrowser(new DirectoryBrowserOptions
             Path.Combine(builder.Environment.ContentRootPath, "logs")),
     RequestPath = "/logs"
 });
+
 app.Use(async (context, next) =>
 {
     context.Response.Headers.Remove("X-Frame-Options");
     await next();
 });
+
 app.UseRouting();
 app.UseCors("AllowAll");
 
 app.UseAuthentication();
 app.UseAuthorization();
 //app.UseCookiePolicy();
-
+app.MapControllers();
 app.UseSession();
 
 // Add security headers
@@ -147,7 +151,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
     context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
     //context.Response.Headers.Add("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'");
-    
+
     await next();
 });
 
