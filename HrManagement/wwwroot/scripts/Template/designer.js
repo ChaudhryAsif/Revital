@@ -1502,6 +1502,12 @@ const TemplateDesigner = (() => {
     `;
                 break;
 
+            case 'page-break':
+                // Don't create a draggable element, just add a new page immediately
+                addPageBreak(container);
+                return; // Exit early since we're not creating a standard element
+
+                break;
             case 'signature':
                 elementHTML = `
                     <div class="doc-element" id="${elementId}" data-type="signature">
@@ -1782,6 +1788,51 @@ const TemplateDesigner = (() => {
         pageEl.addEventListener('drop', handleDrop);
 
         setTimeout(() => saveState(), 100);
+    };
+
+    // ✅ CORRECTED: Simply add a new blank page after the current page
+    const addPageBreak = (container) => {
+        // Get the page where the page break was added
+        const $currentPage = $(container);
+        const currentPageNumber = $currentPage.data('page');
+
+        console.log('📄 Adding new page after page:', currentPageNumber);
+
+        // Get all pages after the current page
+        const $subsequentPages = $(`.page-container[data-page]`).filter(function () {
+            return $(this).data('page') > currentPageNumber;
+        });
+
+        // Increment page numbers for all subsequent pages
+        $subsequentPages.each(function () {
+            const oldPageNum = $(this).data('page');
+            const newPageNum = oldPageNum + 1;
+            $(this).data('page', newPageNum);
+            $(this).attr('id', `page-${newPageNum}`);
+        });
+
+        // Create a completely new blank page immediately after current page
+        const newPageNumber = currentPageNumber + 1;
+        const newPageId = `page-${newPageNumber}`;
+
+        const newPage = `
+        <div class="page-container" id="${newPageId}" data-page="${newPageNumber}">
+        </div>
+    `;
+
+        // Insert after current page
+        $currentPage.after(newPage);
+
+        const pageEl = document.getElementById(newPageId);
+        pageEl.addEventListener('dragover', handleDragOver);
+        pageEl.addEventListener('drop', handleDrop);
+
+        // Update the "Add Page" button position (it should be at the end)
+        $('#addPageBtn').appendTo('#documentCanvas');
+
+        setTimeout(() => saveState(), 100);
+
+        console.log('✅ New blank page added:', newPageId);
     };
 
     const saveTemplate = async () => {
