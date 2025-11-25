@@ -1510,23 +1510,29 @@ const TemplateDesigner = (() => {
                 break;
             case 'signature':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="signature">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content">
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Contact</label>
-                            <div style="padding: 40px; border: 2px dashed #ef4444; border-radius: 6px; text-align: center; background: #fef2f2; position: relative;">
-                                <i class="fas fa-signature" style="font-size: 32px; color: #ef4444; margin-bottom: 10px;"></i>
-                                <p style="color: #ef4444; font-weight: 500;">Signature</p>
-                                <span style="position: absolute; top: 10px; right: 10px; background: #ef4444; color: white; padding: 2px 8px; border-radius: 10px; font-size: 12px;">*</span>
-                            </div>
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="signature" data-signer="contact" data-show-name="true" 
+             style="position: absolute; left: 100px; top: 100px; width: 180px;">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="cursor: move;">
+                <label class="signature-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
+                <div class="signature-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; text-align: center; background: #fef2f2; position: relative; min-height: 35px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: move;">
+                    <i class="fas fa-signature" style="font-size: 14px; color: #ef4444; margin-bottom: 2px;"></i>
+                    <p class="signature-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 9px;">Signature</p>
+                    <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
+                </div>
+            </div>
+            <!-- Smaller resize handles -->
+            <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+        </div>
+    `;
                 break;
 
             case 'text-field':
@@ -2273,11 +2279,6 @@ const TemplateDesigner = (() => {
 
     // Update the selectElement function to show image properties (around line 740)
     const selectElement = (element) => {
-        // ✅ FIX: Prevent re-selecting already selected element
-        //if (selectedElement === element) {
-        //    return;
-        //}
-
         // Disable cell selection on previously selected table
         if (selectedElement && $(selectedElement).data('type') === 'table') {
             disableTableCellSelection($(selectedElement));
@@ -2306,6 +2307,7 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').show();
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
 
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
@@ -2327,9 +2329,9 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').hide();
             $('#propertiesImage').show();
             $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
             loadImageProperties(element);
 
-            // Add resize handles
             setTimeout(() => {
                 ImageResizer.addResizeHandles($(element));
             }, 50);
@@ -2338,7 +2340,15 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').hide();
             $('#propertiesImage').hide();
             $('#propertiesVideo').show();
+            $('#propertiesSignature').hide();
             loadVideoProperties(element);
+        } else if (type === 'signature') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
+            $('#propertiesSignature').show();
+            loadSignatureProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -3457,6 +3467,70 @@ const TemplateDesigner = (() => {
             $(document).off('mouseleave.fileMenuOption').on('mouseleave.fileMenuOption', '.file-menu-option', function () {
                 $(this).css('background', 'transparent');
             });
+
+            // ✅ Signature signer dropdown change
+            $(document).on('change', '#signatureSigner', function () {
+                if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
+
+                const signer = $(this).val();
+                $(selectedElement).data('signer', signer);
+                updateSignerLabel(signer);
+
+                setTimeout(() => saveState(), 100);
+            });
+
+            // ✅ Signature placeholder change
+            $(document).on('input', '#signaturePlaceholder', function () {
+                if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
+
+                const placeholder = $(this).val();
+                $(selectedElement).find('.signature-placeholder').text(placeholder || 'Signature');
+
+                setTimeout(() => saveState(), 100);
+            });
+
+            // ✅ Show signer name checkbox
+            $(document).on('change', '#signatureShowName', function () {
+                if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
+
+                const showName = $(this).is(':checked');
+                $(selectedElement).data('show-name', showName);
+
+                // Show/hide label
+                if (showName) {
+                    $(selectedElement).find('.signature-label').show();
+                } else {
+                    $(selectedElement).find('.signature-label').hide();
+                }
+
+                setTimeout(() => saveState(), 100);
+            });
+
+            // ✅ Click handler for signature element
+            $(document).off('click.signatureElement').on('click.signatureElement', '.doc-element[data-type="signature"]', function (e) {
+                const $docElement = $(this);
+                const $target = $(e.target);
+
+                if ($target.closest('.element-toolbar-btn').length) {
+                    return;
+                }
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const wasSelected = $docElement.hasClass('selected');
+
+                if (wasSelected) {
+                    $docElement.removeClass('selected');
+                    selectedElement = null;
+                    $('#rightPanel').addClass('hidden');
+                    $('#textFormattingToolbar').removeClass('show');
+                } else {
+                    selectElement($docElement[0]);
+                }
+
+                return false;
+            });
         };
 
         // Update the return statement at the end of MediaStorage module (around line 2800)
@@ -3723,6 +3797,216 @@ const TemplateDesigner = (() => {
         };
     })();
 
+    // Replace the entire SignatureInteraction module (around line 3700) with this UPDATED version:
+    const SignatureInteraction = (() => {
+        let isDragging = false;
+        let isResizing = false;
+        let draggedElement = null;
+        let offsetX = 0;
+        let offsetY = 0;
+        let startX = 0;
+        let startY = 0;
+        let startWidth = 0;
+        let resizeDirection = null;
+
+        const init = () => {
+            console.log('✅ SignatureInteraction module initialized');
+
+            // ✅ Attach mousedown handler to signature elements
+            $(document).on('mousedown', '.doc-element[data-type="signature"]', function (e) {
+                const $target = $(e.target);
+
+                // ✅ Check if clicking on resize handle - ONLY prevent drag for resize handles
+                if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
+                    handleResizeStart.call(this, e);
+                    return;
+                }
+
+                // ✅ Check if clicking on toolbar buttons - prevent drag
+                if ($target.closest('.element-toolbar-btn').length) {
+                    return;
+                }
+
+                // ✅ NOW ALLOW dragging from signature field AND label AND anywhere else
+                // Removed the check that prevented dragging from signature-field
+                handleDragStart.call(this, e);
+            });
+
+            // ✅ Global mouse move handler
+            $(document).on('mousemove', function (e) {
+                if (isDragging) {
+                    handleDragMove(e);
+                } else if (isResizing) {
+                    handleResizeMove(e);
+                }
+            });
+
+            // ✅ Global mouse up handler
+            $(document).on('mouseup', function (e) {
+                if (isDragging) {
+                    handleDragEnd(e);
+                } else if (isResizing) {
+                    handleResizeEnd(e);
+                }
+            });
+
+            console.log('✅ SignatureInteraction event handlers attached');
+        };
+
+        // ✅ Start dragging
+        function handleDragStart(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $element = $(this);
+
+            isDragging = true;
+            draggedElement = $element[0];
+
+            // ✅ Get the current position of the element
+            const rect = $element[0].getBoundingClientRect();
+
+            // ✅ Calculate offset from mouse to element top-left
+            offsetX = e.clientX - rect.left;
+            offsetY = e.clientY - rect.top;
+
+            // ✅ Add dragging class
+            $element.addClass('is-dragging');
+
+            console.log('🖱️ Started dragging signature element (from anywhere)');
+        };
+
+        // ✅ Handle drag movement
+        function handleDragMove(e) {
+            if (!isDragging || !draggedElement) return;
+
+            e.preventDefault();
+
+            const $element = $(draggedElement);
+            const $container = $element.parent();
+
+            // ✅ Get container dimensions
+            const containerRect = $container[0].getBoundingClientRect();
+            const elementWidth = $element.outerWidth();
+            const elementHeight = $element.outerHeight();
+
+            // ✅ Calculate new position relative to container
+            let newLeft = e.clientX - containerRect.left - offsetX;
+            let newTop = e.clientY - containerRect.top - offsetY;
+
+            // ✅ Constrain to container boundaries
+            newLeft = Math.max(0, Math.min(newLeft, containerRect.width - elementWidth));
+            newTop = Math.max(0, Math.min(newTop, containerRect.height - elementHeight));
+
+            // ✅ Apply new position
+            $element.css({
+                left: newLeft + 'px',
+                top: newTop + 'px',
+                transform: 'none'
+            });
+        };
+
+        // ✅ End dragging
+        function handleDragEnd(e) {
+            if (!isDragging || !draggedElement) return;
+
+            const $element = $(draggedElement);
+
+            // ✅ Remove dragging class
+            $element.removeClass('is-dragging');
+
+            console.log('✅ Finished dragging');
+
+            // ✅ Save state for undo/redo
+            setTimeout(() => {
+                if (typeof saveState === 'function') {
+                    saveState();
+                }
+            }, 100);
+
+            isDragging = false;
+            draggedElement = null;
+        };
+
+        // ✅ Start resizing
+        function handleResizeStart(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $element = $(this);
+            const $handle = $(e.target).closest('.resize-handle');
+
+            isResizing = true;
+            draggedElement = $element[0];
+
+            // ✅ Determine resize direction
+            if ($handle.hasClass('resize-handle-se')) resizeDirection = 'se';
+            else if ($handle.hasClass('resize-handle-sw')) resizeDirection = 'sw';
+            else if ($handle.hasClass('resize-handle-ne')) resizeDirection = 'ne';
+            else if ($handle.hasClass('resize-handle-nw')) resizeDirection = 'nw';
+
+            startX = e.clientX;
+            startY = e.clientY;
+            startWidth = $element.outerWidth();
+
+            console.log('↔️ Started resizing:', resizeDirection);
+        };
+
+        // ✅ Handle resize movement
+        function handleResizeMove(e) {
+            if (!isResizing || !draggedElement) return;
+
+            e.preventDefault();
+
+            const $element = $(draggedElement);
+            const deltaX = e.clientX - startX;
+
+            let newWidth = startWidth;
+
+            // ✅ Calculate new width based on direction
+            switch (resizeDirection) {
+                case 'se':
+                case 'ne':
+                    newWidth = startWidth + deltaX;
+                    break;
+                case 'sw':
+                case 'nw':
+                    newWidth = startWidth - deltaX;
+                    break;
+            }
+
+            // ✅ Apply constraints - SMALLER minimum
+            const minWidth = 120; // Reduced from 150
+            const maxWidth = $element.parent().width() - 40;
+            newWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
+
+            $element.css('width', newWidth + 'px');
+        };
+
+        // ✅ End resizing
+        function handleResizeEnd(e) {
+            if (!isResizing || !draggedElement) return;
+
+            console.log('✅ Finished resizing');
+
+            // ✅ Save state for undo/redo
+            setTimeout(() => {
+                if (typeof saveState === 'function') {
+                    saveState();
+                }
+            }, 100);
+
+            isResizing = false;
+            draggedElement = null;
+            resizeDirection = null;
+        };
+
+        // ✅ Public API
+        return {
+            init: init
+        };
+    })();
+
     // Show delete folder confirmation modal
     // Show delete folder confirmation modal
     function showDeleteFolderConfirmation(folderName) {
@@ -3975,6 +4259,7 @@ const TemplateDesigner = (() => {
         TemplateDesigner.init();
         MediaStorage.init();
         ImageResizer.init();
+        SignatureInteraction.init(); // ✅ ADD THIS LINE
         console.log('✅ Media Storage initialized');
     });
 
@@ -4044,6 +4329,40 @@ const TemplateDesigner = (() => {
         if (match) return { platform: 'loom', id: match[1] };
 
         return null;
+    };
+
+    // ✅ NEW: Load signature properties
+    const loadSignatureProperties = (element) => {
+        const $element = $(element);
+        const signer = $element.data('signer') || 'contact';
+        const showName = $element.data('show-name') !== false;
+        const placeholder = $element.find('.signature-placeholder').text() || 'Signature';
+
+        // Update dropdown
+        $('#signatureSigner').val(signer);
+
+        // Update placeholder
+        $('#signaturePlaceholder').val(placeholder);
+
+        // Update checkbox
+        $('#signatureShowName').prop('checked', showName);
+
+        // Update signer label preview
+        updateSignerLabel(signer);
+    };
+
+    // ✅ NEW: Update signer label in the element
+    const updateSignerLabel = (signer) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
+
+        const signerLabels = {
+            'contact': 'Contact',
+            'sender': 'Sender',
+            'custom': 'Custom User'
+        };
+
+        const label = signerLabels[signer] || 'Contact';
+        $(selectedElement).find('.signature-label').text(label);
     };
 
     // ✅ NEW: Get embed URL for video platform
