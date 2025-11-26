@@ -737,6 +737,72 @@ const TemplateDesigner = (() => {
                 return false;
             }
         });
+
+        // Add these to initEventListeners function
+
+        // ✅ Text field signer dropdown change
+        $(document).on('change', '#textFieldSigner', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const signer = $(this).val();
+            $(selectedElement).data('signer', signer);
+            updateTextFieldLabel(signer);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Text field placeholder change
+        $(document).on('input', '#textFieldPlaceholder', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const placeholder = $(this).val();
+            $(selectedElement).find('.textfield-placeholder').text(placeholder || 'Enter value');
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Text field required checkbox
+        $(document).on('change', '#textFieldRequired', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const required = $(this).is(':checked');
+            $(selectedElement).data('required', required);
+
+            // Show/hide required badge
+            if (required) {
+                $(selectedElement).find('.required-badge').show();
+            } else {
+                $(selectedElement).find('.required-badge').hide();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Click handler for text-field element
+        $(document).off('click.textFieldElement').on('click.textFieldElement', '.doc-element[data-type="text-field"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const wasSelected = $docElement.hasClass('selected');
+
+            if (wasSelected) {
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1535,21 +1601,31 @@ const TemplateDesigner = (() => {
     `;
                 break;
 
+            // Update the text-field case in createElement function (around line 1850)
             case 'text-field':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="text-field">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content">
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Text Field</label>
-                            <input type="text" placeholder="Enter text..." style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="text-field" data-signer="contact" data-required="false"
+             style="position: absolute; left: 100px; top: 100px; width: 250px;">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="cursor: move;">
+                <label class="textfield-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
+                <div class="textfield-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; background: #fef2f2; position: relative; min-height: 35px; display: flex; align-items: center; cursor: move;">
+                    <p class="textfield-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 11px;">Enter value</p>
+                    <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px; display: none;">*</span>
+                </div>
+            </div>
+            <!-- Resize handles -->
+            <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+        </div>
+    `;
                 break;
 
             case 'date':
@@ -2308,7 +2384,7 @@ const TemplateDesigner = (() => {
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
-
+			$('#propertiesTextField').hide();
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
@@ -2330,6 +2406,7 @@ const TemplateDesigner = (() => {
             $('#propertiesImage').show();
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
+            $('#propertiesTextField').hide();
             loadImageProperties(element);
 
             setTimeout(() => {
@@ -2339,6 +2416,7 @@ const TemplateDesigner = (() => {
             $('#rightPanel').removeClass('hidden');
             $('#propertiesGeneral').hide();
             $('#propertiesImage').hide();
+            $('#propertiesTextField').hide();
             $('#propertiesVideo').show();
             $('#propertiesSignature').hide();
             loadVideoProperties(element);
@@ -2347,8 +2425,18 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').hide();
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
+            $('#propertiesTextField').hide();
             $('#propertiesSignature').show();
             loadSignatureProperties(element);
+        } else if (type === 'text-field') {
+            // ✅ NEW: Show properties panel for text field
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
+            $('#propertiesTextField').show();
+            loadTextFieldProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -3812,25 +3900,40 @@ const TemplateDesigner = (() => {
         const init = () => {
             console.log('✅ SignatureInteraction module initialized');
 
-            // ✅ Attach mousedown handler to signature elements
-            $(document).on('mousedown', '.doc-element[data-type="signature"]', function (e) {
+            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"]', function (e) {
                 const $target = $(e.target);
 
-                // ✅ Check if clicking on resize handle - ONLY prevent drag for resize handles
                 if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
                     handleResizeStart.call(this, e);
                     return;
                 }
 
-                // ✅ Check if clicking on toolbar buttons - prevent drag
                 if ($target.closest('.element-toolbar-btn').length) {
                     return;
                 }
 
-                // ✅ NOW ALLOW dragging from signature field AND label AND anywhere else
-                // Removed the check that prevented dragging from signature-field
                 handleDragStart.call(this, e);
             });
+
+            //// ✅ Attach mousedown handler to signature elements
+            //$(document).on('mousedown', '.doc-element[data-type="signature"]', function (e) {
+            //    const $target = $(e.target);
+
+            //    // ✅ Check if clicking on resize handle - ONLY prevent drag for resize handles
+            //    if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
+            //        handleResizeStart.call(this, e);
+            //        return;
+            //    }
+
+            //    // ✅ Check if clicking on toolbar buttons - prevent drag
+            //    if ($target.closest('.element-toolbar-btn').length) {
+            //        return;
+            //    }
+
+            //    // ✅ NOW ALLOW dragging from signature field AND label AND anywhere else
+            //    // Removed the check that prevented dragging from signature-field
+            //    handleDragStart.call(this, e);
+            //});
 
             // ✅ Global mouse move handler
             $(document).on('mousemove', function (e) {
@@ -4007,6 +4110,46 @@ const TemplateDesigner = (() => {
         };
     })();
 
+    // ✅ NEW: Load text field properties
+    const loadTextFieldProperties = (element) => {
+        const $element = $(element);
+        const signer = $element.data('signer') || 'contact';
+        const required = $element.data('required') === 'true' || $element.data('required') === true;
+        const placeholder = $element.find('.textfield-placeholder').text() || 'Enter value';
+
+        // Update dropdown
+        $('#textFieldSigner').val(signer);
+
+        // Update placeholder
+        $('#textFieldPlaceholder').val(placeholder);
+
+        // Update checkbox
+        $('#textFieldRequired').prop('checked', required);
+
+        // Update signer label preview
+        updateTextFieldLabel(signer);
+
+        // Update required badge visibility
+        if (required) {
+            $element.find('.required-badge').show();
+        } else {
+            $element.find('.required-badge').hide();
+        }
+    };
+
+    // ✅ NEW: Update text field label based on signer
+    const updateTextFieldLabel = (signer) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+        const signerLabels = {
+            'contact': 'Contact',
+            'sender': 'Sender',
+            'custom': 'Custom User'
+        };
+
+        const label = signerLabels[signer] || 'Contact';
+        $(selectedElement).find('.textfield-label').text(label);
+    };
     // Show delete folder confirmation modal
     // Show delete folder confirmation modal
     function showDeleteFolderConfirmation(folderName) {

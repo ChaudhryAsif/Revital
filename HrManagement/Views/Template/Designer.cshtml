@@ -1584,6 +1584,51 @@
                             </p>
                         </div> *@
                     </div>
+
+                    <!-- Text Field Properties Panel -->
+                    <div id="propertiesTextField" style="display: none;">
+                        <div style="margin-bottom: 20px;">
+                            <h3 style="margin: 0 0 15px 0; font-size: 14px; font-weight: 600; color: #111827;">To be filled by</h3>
+                            <select id="textFieldSigner" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 15px;">
+                                <option value="contact">Contact</option>
+                                <option value="sender">Sender</option>
+                                <option value="custom">Custom User</option>
+                            </select>
+
+                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                                <div style="width: 40px; height: 40px; background: #fef2f2; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fas fa-user" style="color: #ef4444; font-size: 18px;"></i>
+                                </div>
+                                <div>
+                                    <p style="margin: 0; font-weight: 600; color: #111827; font-size: 14px;">Contact</p>
+                                    <div style="display: flex; gap: 5px; margin-top: 3px;">
+                                        <span style="background: #dcfce7; color: #16a34a; padding: 2px 8px; border-radius: 10px; font-size: 11px;">Primary</span>
+                                        <span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 10px; font-size: 11px;">Signer</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 20px;">
+                            <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #111827;">OPTIONS</h3>
+
+                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 13px;">Placeholder</label>
+                            <input type="text" id="textFieldPlaceholder" value="Enter value"
+                                   style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 15px;">
+
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" id="textFieldRequired" style="width: 18px; height: 18px; cursor: pointer;">
+                                <span style="font-size: 14px; color: #374151; font-weight: 500;">Required</span>
+                            </label>
+                        </div>
+
+                      @*   <div style="margin-bottom: 20px;">
+                            <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #111827;">LINKED FIELDS</h3>
+                            <button style="width: 100%; padding: 10px; background: transparent; border: 2px dashed #d1d5db; border-radius: 6px; color: #3b82f6; cursor: pointer; font-size: 14px; font-weight: 500;">
+                                + Add custom fields
+                            </button>
+                        </div> *@
+                    </div>
                 </div>
             </div>
         </div>
