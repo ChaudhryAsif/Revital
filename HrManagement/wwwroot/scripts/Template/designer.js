@@ -18,26 +18,26 @@ const TemplateDesigner = (() => {
     let selectedFolder = 'my-media';
     let currentStorage = 'media';
 
+    // ✅ NEW: Reordering state
+    let isReordering = false;
+    let draggedReorderElement = null;
+    let dropIndicator = null;
+
     // Initialize
     const init = () => {
         initEventListeners();
         initDragAndDrop();
+        initReordering(); // ✅ NEW: Initialize reordering
 
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
-
-        //loadFolders();
-        //loadFiles(selectedFolder);
-
-        // Setup event handlers
-        //setupEventHandlers();
 
         setTimeout(() => {
             saveState();
         }, 100);
     };
 
-    // ✅ IMPROVED: Save current state to undo stack
+    // ✅ Undo/Redo functionality
     const saveState = () => {
         if (isRestoring) return;
 
@@ -62,7 +62,7 @@ const TemplateDesigner = (() => {
         updateUndoRedoButtons();
     };
 
-    // ✅ Capture current state of all pages and elements
+    // ✅ UPDATED: Capture state with layout info
     const captureState = () => {
         const state = {
             pages: [],
@@ -83,7 +83,9 @@ const TemplateDesigner = (() => {
                     id: $element.attr('id'),
                     type: $element.data('type'),
                     html: $element[0].outerHTML,
-                    selected: $element.hasClass('selected')
+                    selected: $element.hasClass('selected'),
+                    width: $element.css('width'), // ✅ NEW: Store width
+                    display: $element.css('display') // ✅ NEW: Store display
                 };
                 pageData.elements.push(elementData);
             });
@@ -95,6 +97,7 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ FIXED: Restore state with proper event listener reattachment
+    // ✅ UPDATED: Restore state with layout info
     const restoreState = (state) => {
         if (!state) return;
 
@@ -126,6 +129,16 @@ const TemplateDesigner = (() => {
                 $page.append(elementData.html);
 
                 const $restoredElement = $page.find(`#${elementData.id}`);
+
+                // ✅ NEW: Restore width and display
+                if (elementData.width) {
+                    $restoredElement.css('width', elementData.width);
+                }
+                if (elementData.display) {
+                    $restoredElement.css('display', elementData.display);
+                }
+
+                // Restore contenteditable
                 $restoredElement.find('[contenteditable="true"]').each(function () {
                     const isEditable = $(this).attr('contenteditable');
                     if (isEditable === 'true') {
@@ -135,19 +148,17 @@ const TemplateDesigner = (() => {
 
                 if ($restoredElement.data('type') === 'image') {
                     const $content = $restoredElement.find('.element-content');
-
-                    // Remove any existing file input
                     $content.find('.image-upload').remove();
-
-                    // Add a fresh file input
                     const fileInput = document.createElement('input');
                     fileInput.type = 'file';
                     fileInput.accept = 'image/*';
                     fileInput.style.display = 'none';
                     fileInput.className = 'image-upload';
-
                     $content.append(fileInput);
                 }
+
+                // ✅ NEW: Make element resizable
+                makeElementResizable($restoredElement);
             });
         });
 
@@ -170,6 +181,254 @@ const TemplateDesigner = (() => {
         isRestoring = false;
     };
 
+    // ✅ NEW: Handle reorder movement
+    const handleReorderMove = (e) => {
+        if (!isReordering || !draggedReorderElement) return;
+
+        const $draggedElement = $(draggedReorderElement);
+        const $container = $draggedElement.parent();
+
+        // Get all elements in the same container (excluding the dragged one)
+        const $allElements = $container.children('.doc-element').not($draggedElement);
+
+        let closestElement = null;
+        let closestDistance = Infinity;
+        let insertBefore = true;
+
+        // Find the closest element
+        $allElements.each(function () {
+            const $this = $(this);
+            const rect = this.getBoundingClientRect();
+            const centerY = rect.top + rect.height / 2;
+            const centerX = rect.left + rect.width / 2;
+
+            const distance = Math.sqrt(
+                Math.pow(e.clientX - centerX, 2) +
+                Math.pow(e.clientY - centerY, 2)
+            );
+
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestElement = this;
+
+                // Determine if we should insert before or after
+                insertBefore = e.clientY < centerY;
+            }
+        });
+
+        // Show drop indicator
+        if (closestElement) {
+            const rect = closestElement.getBoundingClientRect();
+            const containerRect = $container[0].getBoundingClientRect();
+
+            let indicatorTop;
+            if (insertBefore) {
+                indicatorTop = rect.top - containerRect.top + $container.scrollTop() - 2;
+            } else {
+                indicatorTop = rect.bottom - containerRect.top + $container.scrollTop() - 2;
+            }
+
+            dropIndicator.css({
+                'display': 'block',
+                'top': indicatorTop + 'px',
+                'left': (rect.left - containerRect.left) + 'px',
+                'width': rect.width + 'px'
+            });
+
+            // Store drop info
+            $draggedElement.data('drop-target', closestElement);
+            $draggedElement.data('drop-before', insertBefore);
+        } else if ($allElements.length === 0) {
+            // Empty container - show indicator at top
+            const containerRect = $container[0].getBoundingClientRect();
+            dropIndicator.css({
+                'display': 'block',
+                'top': '10px',
+                'left': '10px',
+                'width': (containerRect.width - 20) + 'px'
+            });
+        }
+    };
+
+    // ✅ NEW: Initialize element reordering
+    const initReordering = () => {
+        console.log('🔄 Initializing element reordering...');
+
+        // Create drop indicator element
+        dropIndicator = $('<div class="drop-indicator"></div>');
+        dropIndicator.css({
+            'position': 'absolute',
+            'height': '4px',
+            'background': '#3b82f6',
+            'border-radius': '2px',
+            'display': 'none',
+            'z-index': '9999',
+            'pointer-events': 'none',
+            'transition': 'all 0.15s ease',
+            'box-shadow': '0 0 8px rgba(59, 130, 246, 0.6)'
+        });
+
+        $('body').append(dropIndicator);
+
+        // Handle drag start on drag handle
+        $(document).on('mousedown', '.element-drag-handle', handleReorderStart);
+    };
+
+    // ✅ NEW: Start reordering
+    const handleReorderStart = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const $element = $(this).closest('.doc-element');
+
+        // Don't allow reordering of positioned elements (signature, text-field, etc.)
+        const elementType = $element.data('type');
+        if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementType)) {
+            return; // These elements use absolute positioning
+        }
+
+        isReordering = true;
+        draggedReorderElement = $element[0];
+
+        // Add dragging class
+        $element.addClass('is-reordering').css('opacity', '0.5');
+
+        // Attach move and end handlers
+        $(document).on('mousemove.reorder', handleReorderMove);
+        $(document).on('mouseup.reorder', handleReorderEnd);
+
+        console.log('🖱️ Started reordering element');
+    };
+
+    // ✅ NEW: End reordering
+    const handleReorderEnd = (e) => {
+        if (!isReordering || !draggedReorderElement) return;
+
+        const $draggedElement = $(draggedReorderElement);
+        const dropTarget = $draggedElement.data('drop-target');
+        const dropBefore = $draggedElement.data('drop-before');
+
+        // Remove dragging state
+        $draggedElement.removeClass('is-reordering').css('opacity', '1');
+        dropIndicator.hide();
+
+        // Perform the reordering
+        if (dropTarget) {
+            if (dropBefore) {
+                $(dropTarget).before($draggedElement);
+            } else {
+                $(dropTarget).after($draggedElement);
+            }
+
+            console.log('✅ Element reordered');
+
+            // Save state
+            setTimeout(() => saveState(), 100);
+        }
+
+        // Clean up
+        $draggedElement.removeData('drop-target drop-before');
+        $(document).off('mousemove.reorder mouseup.reorder');
+
+        isReordering = false;
+        draggedReorderElement = null;
+    };
+
+    // ✅ ENHANCED: Make doc-element resizable for width adjustment
+    const makeElementResizable = ($element) => {
+        // Don't make positioned elements resizable for width
+        const elementType = $element.data('type');
+        if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementType)) {
+            return;
+        }
+
+        // Add resize handles for width adjustment
+        if (!$element.find('.width-resize-handle').length) {
+            const leftHandle = $('<div class="width-resize-handle width-resize-left"></div>');
+            const rightHandle = $('<div class="width-resize-handle width-resize-right"></div>');
+
+            leftHandle.css({
+                'position': 'absolute',
+                'top': '50%',
+                'left': '-5px',
+                'width': '10px',
+                'height': '40px',
+                'background': '#3b82f6',
+                'border-radius': '4px',
+                'cursor': 'ew-resize',
+                'transform': 'translateY(-50%)',
+                'display': 'none',
+                'z-index': '1000',
+                'opacity': '0.8'
+            });
+
+            rightHandle.css({
+                'position': 'absolute',
+                'top': '50%',
+                'right': '-5px',
+                'width': '10px',
+                'height': '40px',
+                'background': '#3b82f6',
+                'border-radius': '4px',
+                'cursor': 'ew-resize',
+                'transform': 'translateY(-50%)',
+                'display': 'none',
+                'z-index': '1000',
+                'opacity': '0.8'
+            });
+
+            $element.append(leftHandle).append(rightHandle);
+
+            // Show handles on hover
+            $element.on('mouseenter', function () {
+                if (!$(this).hasClass('is-reordering')) {
+                    $(this).find('.width-resize-handle').show();
+                }
+            }).on('mouseleave', function () {
+                $(this).find('.width-resize-handle').hide();
+            });
+
+            // Handle width resizing
+            let startX, startWidth;
+
+            leftHandle.on('mousedown', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                startX = e.clientX;
+                startWidth = $element.width();
+
+                $(document).on('mousemove.widthResize', function (e) {
+                    const delta = startX - e.clientX;
+                    const newWidth = Math.max(200, Math.min(startWidth + delta, $element.parent().width()));
+                    $element.css('width', newWidth + 'px');
+                });
+
+                $(document).on('mouseup.widthResize', function () {
+                    $(document).off('mousemove.widthResize mouseup.widthResize');
+                    setTimeout(() => saveState(), 100);
+                });
+            });
+
+            rightHandle.on('mousedown', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                startX = e.clientX;
+                startWidth = $element.width();
+
+                $(document).on('mousemove.widthResize', function (e) {
+                    const delta = e.clientX - startX;
+                    const newWidth = Math.max(200, Math.min(startWidth + delta, $element.parent().width()));
+                    $element.css('width', newWidth + 'px');
+                });
+
+                $(document).on('mouseup.widthResize', function () {
+                    $(document).off('mousemove.widthResize mouseup.widthResize');
+                    setTimeout(() => saveState(), 100);
+                });
+            });
+        }
+    };
+
     // ✅ FIXED: Save typing state before undo
     const undo = () => {
         if (pendingTypingState) {
@@ -186,7 +445,6 @@ const TemplateDesigner = (() => {
         restoreState(previousState);
     };
 
-    // ✅ Redo last undone action
     const redo = () => {
         if (redoStack.length === 0) return;
 
@@ -196,7 +454,6 @@ const TemplateDesigner = (() => {
         restoreState(stateToRestore);
     };
 
-    // ✅ Update undo/redo button states
     const updateUndoRedoButtons = () => {
         const $undoBtn = $('#btnUndo');
         const $redoBtn = $('#btnRedo');
@@ -252,21 +509,11 @@ const TemplateDesigner = (() => {
         $('#closeSidebar').off('click').on('click', () => $('#leftSidebar').addClass('hidden'));
         $('#closeProperties').off('click').on('click', () => $('#rightPanel').addClass('hidden'));
 
-        // ✅ FIX 2: Prevent duplicate handlers on document-level events
-        //$(document).on('click', '.doc-element:not([data-type="image"])', function (e) {
-        //    if (!$(e.target).closest('.element-toolbar-btn').length) {
-        //        e.stopPropagation();
-        //        selectElement(this);
-        //    }
-        //});
-
-        // Update the image element click handler to open media modal
         $(document).off('click.imageElement').on('click.imageElement', '.doc-element[data-type="image"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
 
-            // Ignore toolbar button clicks
-            if ($target.closest('.element-toolbar-btn').length) {
+            if ($target.closest('.element-toolbar-btn').length || $target.closest('.width-resize-handle').length) {
                 return;
             }
 
@@ -276,39 +523,24 @@ const TemplateDesigner = (() => {
             const $img = $docElement.find('img');
             const wasSelected = $docElement.hasClass('selected');
 
-            console.log('📸 Image clicked, wasSelected:', wasSelected);
-
-            // If clicking on uploaded image
             if ($target.is('img')) {
                 if (wasSelected) {
-                    // DESELECT
-                    console.log('🔵 Deselecting image');
                     $docElement.removeClass('selected');
                     selectedElement = null;
                     $('#rightPanel').addClass('hidden');
                     $('#textFormattingToolbar').removeClass('show');
                 } else {
-                    // SELECT
-                    console.log('🟢 Selecting image');
                     selectElement($docElement[0]);
                 }
                 return false;
             }
 
-            // ✅ REMOVED: Modal opening logic when clicking placeholder
-            // Now clicking placeholder will only select the element
-
-            // If clicking on background area (placeholder or background)
             if (wasSelected) {
-                // Already selected - deselect
-                console.log('🔵 Deselecting via background click');
                 $docElement.removeClass('selected');
                 selectedElement = null;
                 $('#rightPanel').addClass('hidden');
                 $('#textFormattingToolbar').removeClass('show');
             } else {
-                // Not selected - select
-                console.log('🟢 Selecting via background click');
                 selectElement($docElement[0]);
             }
 
@@ -329,50 +561,6 @@ const TemplateDesigner = (() => {
             return false;
         });
 
-        // Replace the upload button handler (around line 301) with this debugging version:
-
-        // Replace the upload button handler (around line 301) with this improved version:
-
-        // ✅ FIXED: Upload button handler with better element targeting
-        //$(document).off('click.uploadBtn').on('click.uploadBtn', '.element-toolbar-btn[data-action="upload"]', function (e) {
-        //    e.preventDefault();
-        //    e.stopPropagation();
-
-        //    console.log('✅ Upload button clicked');
-
-        //    const $element = $(this).closest('.doc-element');
-        //    console.log('📦 Element found:', $element.length);
-        //    console.log('📦 Element type:', $element.data('type'));
-
-        //    // Make sure we're working with an image element
-        //    if ($element.data('type') !== 'image') {
-        //        console.error('❌ Not an image element');
-        //        return false;
-        //    }
-
-        //    let $fileInput = $element.find('.image-upload');
-        //    console.log('📁 File input found:', $fileInput.length);
-
-        //    // If file input doesn't exist, create it
-        //    if ($fileInput.length === 0) {
-        //        console.log('🔧 Creating new file input');
-        //        $element.find('.element-content').append('<input type="file" accept="image/*" style="display: none;" class="image-upload">');
-        //        $fileInput = $element.find('.image-upload');
-        //        console.log('📁 New file input created:', $fileInput.length);
-        //    }
-
-        //    if ($fileInput.length) {
-        //        console.log('🚀 Triggering file input click');
-        //        $fileInput[0].click();
-        //    } else {
-        //        console.error('❌ Still no file input found');
-        //        console.log('Element HTML:', $element[0].outerHTML);
-        //    }
-
-        //    return false;
-        //});
-
-        // ✅ CONSOLIDATED: File input change handler
         $(document).off('change.imageUpload').on('change.imageUpload', '.image-upload', function (e) {
             e.stopPropagation();
             const file = e.target.files[0];
@@ -391,7 +579,6 @@ const TemplateDesigner = (() => {
                 reader.readAsDataURL(file);
             }
 
-            // Reset the input so the same file can be selected again if needed
             this.value = '';
         });
 
@@ -614,19 +801,10 @@ const TemplateDesigner = (() => {
             saveState();
         }, 500));
 
-        //$(document).on('click', '.doc-element', function (e) {
-        //    if (!$(e.target).closest('.element-toolbar-btn').length) {
-        //        e.stopPropagation();
-        //        selectElement(this);
-        //    }
-        //});
-
-        // ✅ UPDATE: Delete button handler (find around line 850 and replace)
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
 
-            // ✅ NEW: Close date picker if deleting a date element
             if ($element.data('type') === 'date') {
                 DatePicker.close();
             }
@@ -652,10 +830,12 @@ const TemplateDesigner = (() => {
 
             $element.after(clone);
 
+            // ✅ NEW: Make cloned element resizable
+            makeElementResizable(clone);
+
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ NEW: Table-specific action handlers
         $(document).on('click', '[data-action="add-row-above"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
@@ -728,14 +908,12 @@ const TemplateDesigner = (() => {
             showTableColorPicker($element, 'text');
         });
 
-        // ✅ Prevent any form containing video URL from submitting
         $('#videoUrl').closest('form').on('submit.preventVideoForm', function (e) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         });
 
-        // ✅ Also prevent form submission globally for video-related forms
         $(document).on('submit.videoUrlForm', 'form', function (e) {
             if ($(this).find('#videoUrl').length > 0) {
                 e.preventDefault();
@@ -745,9 +923,6 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // Add these to initEventListeners function
-
-        // ✅ Text field signer dropdown change
         $(document).on('change', '#textFieldSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
@@ -758,7 +933,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Text field placeholder change
         $(document).on('input', '#textFieldPlaceholder', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
@@ -768,14 +942,12 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Text field required checkbox
         $(document).on('change', '#textFieldRequired', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
             const required = $(this).is(':checked');
             $(selectedElement).data('required', required);
 
-            // Show/hide required badge
             if (required) {
                 $(selectedElement).find('.required-badge').show();
             } else {
@@ -785,12 +957,11 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Click handler for text-field element
         $(document).off('click.textFieldElement').on('click.textFieldElement', '.doc-element[data-type="text-field"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
 
-            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle') || $target.closest('.width-resize-handle').length) {
                 return;
             }
 
@@ -810,7 +981,7 @@ const TemplateDesigner = (() => {
 
             return false;
         });
-        // Add this with the other element-specific click handlers:
+
         $(document).off('click.dateElement').on('click.dateElement', '.doc-element[data-type="date"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
@@ -836,8 +1007,6 @@ const TemplateDesigner = (() => {
             return false;
         });
 
-        // ✅ ADD: Date properties event handlers in initEventListeners (around line 750)
-        // Date signer dropdown change
         $(document).on('change', '#dateSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
 
@@ -848,7 +1017,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // Date placeholder change
         $(document).on('input', '#datePlaceholder', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
 
@@ -858,7 +1026,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // Date format change
         $(document).on('change', '#dateFormat', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
 
@@ -868,7 +1035,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // Available dates change
         $(document).on('change', '#availableDates', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
 
@@ -878,14 +1044,12 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // Date required checkbox
         $(document).on('change', '#dateRequired', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
 
             const required = $(this).is(':checked');
             $(selectedElement).data('required', required);
 
-            // Show/hide required badge
             if (required) {
                 $(selectedElement).find('.required-badge').show();
             } else {
@@ -895,7 +1059,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ UPDATE: Add click handler to open date picker when date field is clicked (add to initEventListeners)
         $(document).off('click.openDatePicker').on('click.openDatePicker', '.date-field', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -908,7 +1071,6 @@ const TemplateDesigner = (() => {
             }
         });
 
-        // ✅ Initials signer dropdown change
         $(document).on('change', '#initialsSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
 
@@ -919,7 +1081,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Initials placeholder change
         $(document).on('input', '#initialsPlaceholder', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
 
@@ -929,14 +1090,12 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Initials required checkbox
         $(document).on('change', '#initialsRequired', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
 
             const required = $(this).is(':checked');
             $(selectedElement).data('required', required);
 
-            // Show/hide required badge
             if (required) {
                 $(selectedElement).find('.required-badge').show();
             } else {
@@ -946,7 +1105,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Click handler for initials element
         $(document).off('click.initialsElement').on('click.initialsElement', '.doc-element[data-type="initials"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
@@ -972,7 +1130,6 @@ const TemplateDesigner = (() => {
             return false;
         });
 
-        // ✅ Checkbox signer dropdown change
         $(document).on('change', '#checkboxSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
 
@@ -982,7 +1139,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Checkbox required checkbox
         $(document).on('change', '#checkboxRequired', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
 
@@ -992,14 +1148,12 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Checkbox pre-checked checkbox
         $(document).on('change', '#checkboxPreChecked', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
 
             const preChecked = $(this).is(':checked');
             $(selectedElement).data('pre-checked', preChecked);
 
-            // Update visual state
             const $icon = $(selectedElement).find('.checkbox-icon');
             if (preChecked) {
                 $icon.show();
@@ -1010,7 +1164,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Click handler for checkbox element - toggle check state
         $(document).off('click.checkboxField').on('click.checkboxField', '.checkbox-field', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -1018,7 +1171,6 @@ const TemplateDesigner = (() => {
             const $element = $(this).closest('.doc-element[data-type="checkbox"]');
             const $icon = $(this).find('.checkbox-icon');
 
-            // Toggle check state
             if ($icon.is(':visible')) {
                 $icon.hide();
                 $element.data('pre-checked', false);
@@ -1027,7 +1179,6 @@ const TemplateDesigner = (() => {
                 $element.data('pre-checked', true);
             }
 
-            // Update properties panel if open
             if ($element.hasClass('selected')) {
                 $('#checkboxPreChecked').prop('checked', $element.data('pre-checked'));
             }
@@ -1035,7 +1186,6 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        // ✅ Click handler for checkbox element - select/deselect
         $(document).off('click.checkboxElement').on('click.checkboxElement', '.doc-element[data-type="checkbox"]', function (e) {
             const $docElement = $(this);
             const $target = $(e.target);
@@ -1044,7 +1194,6 @@ const TemplateDesigner = (() => {
                 return;
             }
 
-            // If clicking on the checkbox field itself, don't handle selection here
             if ($target.closest('.checkbox-field').length) {
                 return;
             }
@@ -1770,7 +1919,7 @@ const TemplateDesigner = (() => {
         switch (type) {
             case 'text':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="text">
+                    <div class="doc-element" id="${elementId}" data-type="text" style="width: 100%; display: block; position: relative;">
                         <div class="element-toolbar">
                             <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
                                 <i class="far fa-copy"></i>
@@ -1795,9 +1944,8 @@ const TemplateDesigner = (() => {
 
             case 'image':
                 elementHTML = `
-        <div class="doc-element" id="${elementId}" data-type="image">
+        <div class="doc-element" id="${elementId}" data-type="image" style="width: 100%; display: block; position: relative;">
             <div class="element-toolbar">
-                <!-- ✅ REMOVED: Upload button -->
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
@@ -1814,7 +1962,7 @@ const TemplateDesigner = (() => {
 
             case 'video':
                 elementHTML = `
-        <div class="doc-element" id="${elementId}" data-type="video">
+        <div class="doc-element" id="${elementId}" data-type="video" style="width: 100%; display: block; position: relative;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move" title="Move"><i class="fas fa-arrows-alt"></i></button>
@@ -1920,7 +2068,7 @@ const TemplateDesigner = (() => {
 
             case 'table':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="table">
+                    <div class="doc-element" id="${elementId}" data-type="table" style="width: 100%; display: block; position: relative;">
                         <div class="element-toolbar">
                             <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate"><i class="far fa-copy"></i></button>
                             <button class="element-toolbar-btn" data-action="move" title="Move"><i class="fas fa-arrows-alt"></i></button>
@@ -2009,7 +2157,7 @@ const TemplateDesigner = (() => {
 
             default:
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="${type}">
+                    <div class="doc-element" id="${elementId}" data-type="${type}" style="width: 100%; display: block; position: relative;">
                         <div class="element-toolbar">
                             <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
                         </div>
@@ -2024,6 +2172,8 @@ const TemplateDesigner = (() => {
         const $element = $(elementHTML);
         $(container).append($element);
 
+        // ✅ NEW: Make element resizable for width adjustment
+        makeElementResizable($element);
         selectElement($element[0]);
 
         setTimeout(() => saveState(), 100);
