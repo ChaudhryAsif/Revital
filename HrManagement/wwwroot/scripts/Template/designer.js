@@ -900,6 +900,70 @@ const TemplateDesigner = (() => {
                 DatePicker.open($element[0]);
             }
         });
+
+        // ✅ Initials signer dropdown change
+        $(document).on('change', '#initialsSigner', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
+
+            const signer = $(this).val();
+            $(selectedElement).data('signer', signer);
+            updateInitialsLabel(signer);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Initials placeholder change
+        $(document).on('input', '#initialsPlaceholder', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
+
+            const placeholder = $(this).val();
+            $(selectedElement).find('.initials-placeholder').text(placeholder || 'Initials');
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Initials required checkbox
+        $(document).on('change', '#initialsRequired', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
+
+            const required = $(this).is(':checked');
+            $(selectedElement).data('required', required);
+
+            // Show/hide required badge
+            if (required) {
+                $(selectedElement).find('.required-badge').show();
+            } else {
+                $(selectedElement).find('.required-badge').hide();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Click handler for initials element
+        $(document).off('click.initialsElement').on('click.initialsElement', '.doc-element[data-type="initials"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const wasSelected = $docElement.hasClass('selected');
+
+            if (wasSelected) {
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1817,22 +1881,29 @@ const TemplateDesigner = (() => {
 
             case 'initials':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="initials">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content">
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Initials</label>
-                            <div style="padding: 30px; border: 2px dashed #3b82f6; border-radius: 6px; text-align: center; background: #eff6ff;">
-                                <i class="fas fa-user-edit" style="font-size: 28px; color: #3b82f6; margin-bottom: 8px;"></i>
-                                <p style="color: #3b82f6; font-weight: 500; font-size: 14px;">IN</p>
-                            </div>
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="initials" data-signer="contact" data-required="true"
+             style="position: absolute; left: 100px; top: 100px; width: 120px;">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="cursor: move;">
+                <label class="initials-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
+                <div class="initials-field" style="padding: 8px 12px; border: 2px dashed #8b5cf6; border-radius: 4px; text-align: center; background: #f5f3ff; position: relative; min-height: 35px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: move;">
+                    <i class="fas fa-user-edit" style="font-size: 14px; color: #8b5cf6; margin-bottom: 2px;"></i>
+                    <p class="initials-placeholder" style="color: #8b5cf6; font-weight: 500; margin: 0; font-size: 9px;">Initials</p>
+                    <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #8b5cf6; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
+                </div>
+            </div>
+            <!-- Resize handles -->
+            <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+        </div>
+    `;
                 break;
 
             default:
@@ -2493,6 +2564,7 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesGeneral').show();
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
@@ -2516,6 +2588,7 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesImage').show();
             loadImageProperties(element);
 
@@ -2529,6 +2602,7 @@ const TemplateDesigner = (() => {
             $('#propertiesTextField').hide();
             $('#propertiesSignature').hide();
             $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesVideo').show();
             loadVideoProperties(element);
         } else if (type === 'signature') {
@@ -2538,6 +2612,7 @@ const TemplateDesigner = (() => {
             $('#propertiesVideo').hide();
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesSignature').show();
             loadSignatureProperties(element);
         } else if (type === 'text-field') {
@@ -2548,6 +2623,7 @@ const TemplateDesigner = (() => {
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
             $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesTextField').show();
             loadTextFieldProperties(element);
         } else if (type === 'date') {
@@ -2557,8 +2633,19 @@ const TemplateDesigner = (() => {
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
+            $('#propertiesInitials').hide();
             $('#propertiesDate').show(); // ✅ NEW: Show date properties panel
             loadDateProperties(element);
+        } else if (type === 'initials') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
+            $('#propertiesTextField').hide();
+            $('#propertiesDate').hide();
+            $('#propertiesInitials').show();
+            loadInitialsProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -4289,8 +4376,7 @@ const TemplateDesigner = (() => {
         const init = () => {
             console.log('✅ SignatureInteraction module initialized');
 
-            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"]', function (e) {
-                const $target = $(e.target);
+            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"], .doc-element[data-type="initials"]', function (e) {                const $target = $(e.target);
 
                 if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
                     handleResizeStart.call(this, e);
@@ -4573,6 +4659,47 @@ const TemplateDesigner = (() => {
         } else {
             $element.find('.required-badge').hide();
         }
+    };
+
+    // Load initials properties
+    const loadInitialsProperties = (element) => {
+        const $element = $(element);
+        const signer = $element.data('signer') || 'contact';
+        const required = $element.data('required') === 'true' || $element.data('required') === true;
+        const placeholder = $element.find('.initials-placeholder').text() || 'Initials';
+
+        // Update dropdown
+        $('#initialsSigner').val(signer);
+
+        // Update placeholder
+        $('#initialsPlaceholder').val(placeholder);
+
+        // Update checkbox
+        $('#initialsRequired').prop('checked', required);
+
+        // Update signer label preview
+        updateInitialsLabel(signer);
+
+        // Update required badge SignatureInteraction
+        if (required) {
+            $element.find('.required-badge').show();
+        } else {
+            $element.find('.required-badge').hide();
+        }
+    };
+
+    // Update initials label based on signer
+    const updateInitialsLabel = (signer) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'initials') return;
+
+        const signerLabels = {
+            'contact': 'Contact',
+            'sender': 'Sender',
+            'custom': 'Custom User'
+        };
+
+        const label = signerLabels[signer] || 'Contact';
+        $(selectedElement).find('.initials-label').text(label);
     };
 
     // Update date label based on signer

@@ -1710,6 +1710,41 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Initials Properties -->
+                    <div id="propertiesInitials" style="display: none;">
+                        <div style="padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                            <h4 style="margin: 0 0 15px 0; font-size: 14px; font-weight: 600; color: #111827;">
+                                <i class="fas fa-user-edit" style="color: #8b5cf6; margin-right: 8px;"></i>
+                                Initials Properties
+                            </h4>
+
+                            <!-- Signer Selection -->
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 13px;">To be signed by</label>
+                                <select id="initialsSigner" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                    <option value="contact">Contact</option>
+                                    <option value="sender">Sender</option>
+                                    <option value="custom">Custom User</option>
+                                </select>
+                            </div>
+
+                            <!-- Placeholder -->
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 13px;">Placeholder</label>
+                                <input type="text" id="initialsPlaceholder" value="Initials" placeholder="Enter placeholder text"
+                                       style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                            </div>
+
+                            <!-- Required Field -->
+                            @* <div style="margin-bottom: 15px;">
+                                <label style="display: flex; align-items: center; cursor: pointer;">
+                                    <input type="checkbox" id="initialsRequired" checked style="width: 18px; height: 18px; margin-right: 8px; cursor: pointer;">
+                                    <span style="font-weight: 500; color: #374151; font-size: 13px;">Required field</span>
+                                </label>
+                            </div> *@
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
