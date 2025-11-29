@@ -803,6 +803,103 @@ const TemplateDesigner = (() => {
 
             return false;
         });
+        // Add this with the other element-specific click handlers:
+        $(document).off('click.dateElement').on('click.dateElement', '.doc-element[data-type="date"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const wasSelected = $docElement.hasClass('selected');
+
+            if (wasSelected) {
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
+
+        // ✅ ADD: Date properties event handlers in initEventListeners (around line 750)
+        // Date signer dropdown change
+        $(document).on('change', '#dateSigner', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+            const signer = $(this).val();
+            $(selectedElement).data('signer', signer);
+            updateDateLabel(signer);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Date placeholder change
+        $(document).on('input', '#datePlaceholder', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+            const placeholder = $(this).val();
+            $(selectedElement).find('.date-placeholder').text(placeholder || 'Select date');
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Date format change
+        $(document).on('change', '#dateFormat', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+            const format = $(this).val();
+            $(selectedElement).data('date-format', format);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Available dates change
+        $(document).on('change', '#availableDates', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+            const availableDates = $(this).val();
+            $(selectedElement).data('available-dates', availableDates);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Date required checkbox
+        $(document).on('change', '#dateRequired', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+            const required = $(this).is(':checked');
+            $(selectedElement).data('required', required);
+
+            // Show/hide required badge
+            if (required) {
+                $(selectedElement).find('.required-badge').show();
+            } else {
+                $(selectedElement).find('.required-badge').hide();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ UPDATE: Add click handler to open date picker when date field is clicked (add to initEventListeners)
+        $(document).off('click.openDatePicker').on('click.openDatePicker', '.date-field', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $element = $(this).closest('.doc-element[data-type="date"]');
+
+            if ($element.length) {
+                console.log('📅 Opening date picker for element');
+                DatePicker.open($element[0]);
+            }
+        });
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1630,19 +1727,30 @@ const TemplateDesigner = (() => {
 
             case 'date':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="date">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content">
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">Date</label>
-                            <input type="date" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="date" data-signer="contact" data-required="true" 
+             data-date-format="YYYY-MM-DD" data-available-dates="any"
+             style="position: absolute; left: 100px; top: 100px; width: 200px;">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="cursor: move;">
+                <label class="date-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
+                <div class="date-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; background: #fef2f2; position: relative; min-height: 35px; display: flex; align-items: center; justify-content: center; cursor: move;">
+                    <i class="far fa-calendar-alt" style="font-size: 14px; color: #ef4444; margin-right: 8px;"></i>
+                    <p class="date-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 11px;">Select date</p>
+                    <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
+                </div>
+            </div>
+            <!-- Resize handles -->
+            <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+        </div>
+    `;
                 break;
 
             case 'table':
@@ -2380,11 +2488,12 @@ const TemplateDesigner = (() => {
 
         if (type === 'text' || type === 'table') {
             $('#rightPanel').removeClass('hidden');
-            $('#propertiesGeneral').show();
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
-			$('#propertiesTextField').hide();
+            $('#propertiesTextField').hide();
+            $('#propertiesDate').hide();
+            $('#propertiesGeneral').show();
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
 
@@ -2403,10 +2512,11 @@ const TemplateDesigner = (() => {
         } else if (type === 'image') {
             $('#rightPanel').removeClass('hidden');
             $('#propertiesGeneral').hide();
-            $('#propertiesImage').show();
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
+            $('#propertiesDate').hide();
+            $('#propertiesImage').show();
             loadImageProperties(element);
 
             setTimeout(() => {
@@ -2417,8 +2527,9 @@ const TemplateDesigner = (() => {
             $('#propertiesGeneral').hide();
             $('#propertiesImage').hide();
             $('#propertiesTextField').hide();
-            $('#propertiesVideo').show();
             $('#propertiesSignature').hide();
+            $('#propertiesDate').hide();
+            $('#propertiesVideo').show();
             loadVideoProperties(element);
         } else if (type === 'signature') {
             $('#rightPanel').removeClass('hidden');
@@ -2426,6 +2537,7 @@ const TemplateDesigner = (() => {
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
             $('#propertiesTextField').hide();
+            $('#propertiesDate').hide();
             $('#propertiesSignature').show();
             loadSignatureProperties(element);
         } else if (type === 'text-field') {
@@ -2435,8 +2547,18 @@ const TemplateDesigner = (() => {
             $('#propertiesImage').hide();
             $('#propertiesVideo').hide();
             $('#propertiesSignature').hide();
+            $('#propertiesDate').hide();
             $('#propertiesTextField').show();
             loadTextFieldProperties(element);
+        } else if (type === 'date') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
+            $('#propertiesTextField').hide();
+            $('#propertiesDate').show(); // ✅ NEW: Show date properties panel
+            loadDateProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -3633,6 +3755,273 @@ const TemplateDesigner = (() => {
         };
     })();
 
+    // ✅ ADD: Date Picker Module (add this after the MediaStorage module, around line 3800)
+    // ✅ REPLACE: Date Picker Module with compact inline version (replace the entire DatePicker module around line 3800)
+    const DatePicker = (() => {
+        let currentDate = new Date();
+        let selectedDate = null;
+        let targetElement = null;
+
+        // Open date picker as inline popover
+        const openDatePicker = (element) => {
+            targetElement = element;
+            const $element = $(element);
+
+            // Get current selected date if any
+            const currentValue = $element.find('.date-placeholder').text();
+            if (currentValue && currentValue !== 'Select date') {
+                try {
+                    selectedDate = new Date(currentValue);
+                    currentDate = new Date(selectedDate);
+                } catch (e) {
+                    currentDate = new Date();
+                    selectedDate = null;
+                }
+            } else {
+                currentDate = new Date();
+                selectedDate = null;
+            }
+
+            // Position the picker near the element
+            positionPicker($element);
+            renderCalendar();
+            $('#datePickerPopover').fadeIn(150);
+        };
+
+        // Position picker near the target element
+        const positionPicker = ($element) => {
+            const rect = $element[0].getBoundingClientRect();
+            const $picker = $('#datePickerPopover');
+
+            // Position below the element, aligned to the left
+            const top = rect.bottom + window.scrollY + 5;
+            const left = rect.left + window.scrollX;
+
+            $picker.css({
+                'top': top + 'px',
+                'left': left + 'px'
+            });
+        };
+
+        // Close date picker
+        const closeDatePicker = () => {
+            $('#datePickerPopover').fadeOut(150);
+            setTimeout(() => {
+                targetElement = null;
+                selectedDate = null;
+            }, 150);
+        };
+
+        // Render calendar
+        const renderCalendar = () => {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+
+            // Update month/year display
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            $('#calendarMonthYear').text(`${monthNames[month]} ${year}`);
+
+            // Get first day of month and number of days
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+            // Clear calendar
+            $('#calendarDays').empty();
+
+            // Add previous month's trailing days
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const day = daysInPrevMonth - i;
+                $('#calendarDays').append(`
+                <div class="calendar-day prev-month" data-prev="true" style="padding: 6px; text-align: center; color: #9ca3af; font-size: 12px; cursor: default;">
+                    ${day}
+                </div>
+            `);
+            }
+
+            // Add current month's days
+            const today = new Date();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month, day);
+                const isToday = date.toDateString() === today.toDateString();
+                const isSelected = selectedDate && date.toDateString() === selectedDate.toDateString();
+
+                let style = 'padding: 6px; text-align: center; cursor: pointer; border-radius: 4px; transition: all 0.15s; font-size: 12px; color: #374151;';
+
+                if (isToday && !isSelected) {
+                    style += ' background: #dbeafe; color: #1e40af; font-weight: 600;';
+                }
+
+                if (isSelected) {
+                    style += ' background: #3b82f6; color: white; font-weight: 600;';
+                }
+
+                $('#calendarDays').append(`
+                <div class="calendar-day" data-date="${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}" 
+                     style="${style}">
+                    ${day}
+                </div>
+            `);
+            }
+
+            // Add hover effect
+            $('#calendarDays').off('mouseenter.calendarDay').on('mouseenter.calendarDay', '.calendar-day:not(.prev-month)', function () {
+                if (!$(this).css('background-color').includes('rgb(59, 130, 246)')) {
+                    $(this).css('background', '#f3f4f6');
+                }
+            });
+
+            $('#calendarDays').off('mouseleave.calendarDay').on('mouseleave.calendarDay', '.calendar-day:not(.prev-month)', function () {
+                const dateStr = $(this).data('date');
+                if (dateStr && selectedDate && dateStr === formatDate(selectedDate, 'YYYY-MM-DD')) {
+                    $(this).css('background', '#3b82f6');
+                } else {
+                    const date = new Date(dateStr);
+                    const today = new Date();
+                    if (date.toDateString() === today.toDateString()) {
+                        $(this).css('background', '#dbeafe');
+                    } else {
+                        $(this).css('background', 'transparent');
+                    }
+                }
+            });
+        };
+
+        // Format date based on format string
+        const formatDate = (date, format) => {
+            if (!date) return '';
+
+            const year = date.getFullYear();
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'];
+
+            switch (format) {
+                case 'YYYY-MM-DD':
+                    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                case 'MM/DD/YYYY':
+                    return `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`;
+                case 'DD/MM/YYYY':
+                    return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+                case 'DD-MM-YYYY':
+                    return `${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`;
+                case 'MMM DD, YYYY':
+                    return `${monthNames[month - 1]} ${day}, ${year}`;
+                case 'MMMM DD, YYYY':
+                    return `${fullMonthNames[month - 1]} ${day}, ${year}`;
+                default:
+                    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            }
+        };
+
+        // Initialize event handlers
+        const init = () => {
+            console.log('📅 DatePicker module initialized');
+
+            // Previous month button
+            $(document).off('click.prevMonth').on('click.prevMonth', '#btnPrevMonth', function (e) {
+                e.stopPropagation();
+                currentDate.setMonth(currentDate.getMonth() - 1);
+                renderCalendar();
+            });
+
+            // Next month button
+            $(document).off('click.nextMonth').on('click.nextMonth', '#btnNextMonth', function (e) {
+                e.stopPropagation();
+                currentDate.setMonth(currentDate.getMonth() + 1);
+                renderCalendar();
+            });
+
+            // Day click
+            $(document).off('click.calendarDay').on('click.calendarDay', '.calendar-day:not(.prev-month)', function (e) {
+                e.stopPropagation();
+                const dateStr = $(this).data('date');
+                if (dateStr) {
+                    selectedDate = new Date(dateStr + 'T00:00:00');
+
+                    // Immediately apply and close
+                    if (targetElement) {
+                        const $element = $(targetElement);
+                        const format = $element.data('date-format') || 'YYYY-MM-DD';
+                        const formattedDate = formatDate(selectedDate, format);
+
+                        // Update the date element
+                        $element.find('.date-placeholder').text(formattedDate);
+
+                        // Save state
+                        setTimeout(() => {
+                            if (typeof saveState === 'function') {
+                                saveState();
+                            }
+                        }, 100);
+                    }
+
+                    closeDatePicker();
+                }
+            });
+
+            // Clear button
+            $(document).off('click.clearDate').on('click.clearDate', '#btnClearDate', function (e) {
+                e.stopPropagation();
+                if (targetElement) {
+                    $(targetElement).find('.date-placeholder').text('Select date');
+                    setTimeout(() => {
+                        if (typeof saveState === 'function') {
+                            saveState();
+                        }
+                    }, 100);
+                }
+                closeDatePicker();
+            });
+
+            // Now button
+            $(document).off('click.nowDate').on('click.nowDate', '#btnNowDate', function (e) {
+                e.stopPropagation();
+                selectedDate = new Date();
+
+                if (targetElement) {
+                    const $element = $(targetElement);
+                    const format = $element.data('date-format') || 'YYYY-MM-DD';
+                    const formattedDate = formatDate(selectedDate, format);
+
+                    $element.find('.date-placeholder').text(formattedDate);
+
+                    setTimeout(() => {
+                        if (typeof saveState === 'function') {
+                            saveState();
+                        }
+                    }, 100);
+                }
+
+                closeDatePicker();
+            });
+
+            // Close when clicking outside
+            $(document).off('click.closeDatePicker').on('click.closeDatePicker', function (e) {
+                if (!$(e.target).closest('#datePickerPopover').length &&
+                    !$(e.target).closest('.date-field').length) {
+                    closeDatePicker();
+                }
+            });
+
+            // Prevent picker from closing when clicking inside it
+            $(document).off('click.datePickerPopover').on('click.datePickerPopover', '#datePickerPopover', function (e) {
+                e.stopPropagation();
+            });
+        };
+
+        return {
+            init,
+            open: openDatePicker,
+            close: closeDatePicker
+        };
+    })();
 
     const ImageResizer = (() => {
         let isResizing = false;
@@ -3900,7 +4289,7 @@ const TemplateDesigner = (() => {
         const init = () => {
             console.log('✅ SignatureInteraction module initialized');
 
-            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"]', function (e) {
+            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"]', function (e) {
                 const $target = $(e.target);
 
                 if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
@@ -4150,6 +4539,56 @@ const TemplateDesigner = (() => {
         const label = signerLabels[signer] || 'Contact';
         $(selectedElement).find('.textfield-label').text(label);
     };
+
+    // Load date properties
+    const loadDateProperties = (element) => {
+        const $element = $(element);
+        const signer = $element.data('signer') || 'contact';
+        const required = $element.data('required') === 'true' || $element.data('required') === true;
+        const placeholder = $element.find('.date-placeholder').text() || 'Select date';
+        const dateFormat = $element.data('date-format') || 'YYYY-MM-DD';
+        const availableDates = $element.data('available-dates') || 'any';
+
+        // Update dropdown
+        $('#dateSigner').val(signer);
+
+        // Update placeholder
+        $('#datePlaceholder').val(placeholder);
+
+        // Update date format
+        $('#dateFormat').val(dateFormat);
+
+        // Update available dates
+        $('#availableDates').val(availableDates);
+
+        // Update checkbox
+        $('#dateRequired').prop('checked', required);
+
+        // Update signer label preview
+        updateDateLabel(signer);
+
+        // Update required badge visibility
+        if (required) {
+            $element.find('.required-badge').show();
+        } else {
+            $element.find('.required-badge').hide();
+        }
+    };
+
+    // Update date label based on signer
+    const updateDateLabel = (signer) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'date') return;
+
+        const signerLabels = {
+            'contact': 'Contact',
+            'sender': 'Sender',
+            'custom': 'Custom User'
+        };
+
+        const label = signerLabels[signer] || 'Contact';
+        $(selectedElement).find('.date-label').text(label);
+    };
+
     // Show delete folder confirmation modal
     // Show delete folder confirmation modal
     function showDeleteFolderConfirmation(folderName) {
@@ -4402,7 +4841,8 @@ const TemplateDesigner = (() => {
         TemplateDesigner.init();
         MediaStorage.init();
         ImageResizer.init();
-        SignatureInteraction.init(); // ✅ ADD THIS LINE
+        SignatureInteraction.init();
+        DatePicker.init(); // ✅ ADD THIS LINE
         console.log('✅ Media Storage initialized');
     });
 
