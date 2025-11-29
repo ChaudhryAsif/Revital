@@ -964,6 +964,100 @@ const TemplateDesigner = (() => {
 
             return false;
         });
+
+        // ✅ Checkbox signer dropdown change
+        $(document).on('change', '#checkboxSigner', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
+
+            const signer = $(this).val();
+            $(selectedElement).data('signer', signer);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Checkbox required checkbox
+        $(document).on('change', '#checkboxRequired', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
+
+            const required = $(this).is(':checked');
+            $(selectedElement).data('required', required);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Checkbox pre-checked checkbox
+        $(document).on('change', '#checkboxPreChecked', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'checkbox') return;
+
+            const preChecked = $(this).is(':checked');
+            $(selectedElement).data('pre-checked', preChecked);
+
+            // Update visual state
+            const $icon = $(selectedElement).find('.checkbox-icon');
+            if (preChecked) {
+                $icon.show();
+            } else {
+                $icon.hide();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Click handler for checkbox element - toggle check state
+        $(document).off('click.checkboxField').on('click.checkboxField', '.checkbox-field', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $element = $(this).closest('.doc-element[data-type="checkbox"]');
+            const $icon = $(this).find('.checkbox-icon');
+
+            // Toggle check state
+            if ($icon.is(':visible')) {
+                $icon.hide();
+                $element.data('pre-checked', false);
+            } else {
+                $icon.show();
+                $element.data('pre-checked', true);
+            }
+
+            // Update properties panel if open
+            if ($element.hasClass('selected')) {
+                $('#checkboxPreChecked').prop('checked', $element.data('pre-checked'));
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // ✅ Click handler for checkbox element - select/deselect
+        $(document).off('click.checkboxElement').on('click.checkboxElement', '.doc-element[data-type="checkbox"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+                return;
+            }
+
+            // If clicking on the checkbox field itself, don't handle selection here
+            if ($target.closest('.checkbox-field').length) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const wasSelected = $docElement.hasClass('selected');
+
+            if (wasSelected) {
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1862,21 +1956,21 @@ const TemplateDesigner = (() => {
 
             case 'checkbox':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="checkbox">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                            <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                            <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-                        </div>
-                        <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-                        <div class="element-content">
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" style="width: 18px; height: 18px; cursor: pointer;">
-                                <span contenteditable="true" style="font-size: 14px; color: #374151;">Checkbox Label</span>
-                            </label>
-                        </div>
-                    </div>
-                `;
+        <div class="doc-element" id="${elementId}" data-type="checkbox" data-signer="contact" data-required="true" data-pre-checked="false"
+             style="position: absolute; left: 100px; top: 100px; width: 40px; height: 40px;">
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+            <div class="element-content" style="cursor: move; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+                <div class="checkbox-field" style="width: 24px; height: 24px; border: 2px solid #3b82f6; border-radius: 4px; background: white; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-check checkbox-icon" style="display: none; color: #3b82f6; font-size: 16px;"></i>
+                </div>
+            </div>
+        </div>
+    `;
                 break;
 
             case 'initials':
@@ -2565,6 +2659,7 @@ const TemplateDesigner = (() => {
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesGeneral').show();
             setTimeout(() => {
                 $('#textFormattingToolbar').addClass('show');
@@ -2589,6 +2684,7 @@ const TemplateDesigner = (() => {
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesImage').show();
             loadImageProperties(element);
 
@@ -2603,6 +2699,7 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesDate').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesVideo').show();
             loadVideoProperties(element);
         } else if (type === 'signature') {
@@ -2613,6 +2710,7 @@ const TemplateDesigner = (() => {
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesSignature').show();
             loadSignatureProperties(element);
         } else if (type === 'text-field') {
@@ -2624,6 +2722,7 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesDate').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesTextField').show();
             loadTextFieldProperties(element);
         } else if (type === 'date') {
@@ -2634,6 +2733,7 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
             $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesDate').show(); // ✅ NEW: Show date properties panel
             loadDateProperties(element);
         } else if (type === 'initials') {
@@ -2644,8 +2744,20 @@ const TemplateDesigner = (() => {
             $('#propertiesSignature').hide();
             $('#propertiesTextField').hide();
             $('#propertiesDate').hide();
+            $('#propertiesCheckbox').hide();
             $('#propertiesInitials').show();
             loadInitialsProperties(element);
+        } else if (type === 'checkbox') {
+            $('#rightPanel').removeClass('hidden');
+            $('#propertiesGeneral').hide();
+            $('#propertiesImage').hide();
+            $('#propertiesVideo').hide();
+            $('#propertiesSignature').hide();
+            $('#propertiesTextField').hide();
+            $('#propertiesDate').hide();
+            $('#propertiesInitials').hide();
+            $('#propertiesCheckbox').show();
+            loadCheckboxProperties(element);
         } else {
             $('#rightPanel').addClass('hidden');
         }
@@ -4376,7 +4488,8 @@ const TemplateDesigner = (() => {
         const init = () => {
             console.log('✅ SignatureInteraction module initialized');
 
-            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"], .doc-element[data-type="initials"]', function (e) {                const $target = $(e.target);
+            $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"], .doc-element[data-type="initials"], .doc-element[data-type="checkbox"]', function (e) {
+                const $target = $(e.target);  // ✅ ADD THIS LINE - Define $target first
 
                 if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
                     handleResizeStart.call(this, e);
@@ -4389,26 +4502,6 @@ const TemplateDesigner = (() => {
 
                 handleDragStart.call(this, e);
             });
-
-            //// ✅ Attach mousedown handler to signature elements
-            //$(document).on('mousedown', '.doc-element[data-type="signature"]', function (e) {
-            //    const $target = $(e.target);
-
-            //    // ✅ Check if clicking on resize handle - ONLY prevent drag for resize handles
-            //    if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
-            //        handleResizeStart.call(this, e);
-            //        return;
-            //    }
-
-            //    // ✅ Check if clicking on toolbar buttons - prevent drag
-            //    if ($target.closest('.element-toolbar-btn').length) {
-            //        return;
-            //    }
-
-            //    // ✅ NOW ALLOW dragging from signature field AND label AND anywhere else
-            //    // Removed the check that prevented dragging from signature-field
-            //    handleDragStart.call(this, e);
-            //});
 
             // ✅ Global mouse move handler
             $(document).on('mousemove', function (e) {
@@ -4685,6 +4778,30 @@ const TemplateDesigner = (() => {
             $element.find('.required-badge').show();
         } else {
             $element.find('.required-badge').hide();
+        }
+    };
+
+    // Load checkbox properties
+    // Load checkbox properties
+    const loadCheckboxProperties = (element) => {
+        const $element = $(element);
+        const signer = $element.data('signer') || 'contact';
+        const required = $element.data('required') === 'true' || $element.data('required') === true;
+        const preChecked = $element.data('pre-checked') === 'true' || $element.data('pre-checked') === true;
+
+        // Update dropdown
+        $('#checkboxSigner').val(signer);
+
+        // Update checkboxes
+        $('#checkboxRequired').prop('checked', required);
+        $('#checkboxPreChecked').prop('checked', preChecked);
+
+        // Update visual state
+        const $icon = $element.find('.checkbox-icon');
+        if (preChecked) {
+            $icon.show();
+        } else {
+            $icon.hide();
         }
     };
 
