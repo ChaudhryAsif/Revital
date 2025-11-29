@@ -621,9 +621,16 @@ const TemplateDesigner = (() => {
         //    }
         //});
 
+        // ✅ UPDATE: Delete button handler (find around line 850 and replace)
         $(document).on('click', '[data-action="delete"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
+
+            // ✅ NEW: Close date picker if deleting a date element
+            if ($element.data('type') === 'date') {
+                DatePicker.close();
+            }
+
             $element.remove();
             $('#rightPanel').addClass('hidden');
             $('#textFormattingToolbar').removeClass('show');
@@ -3955,11 +3962,12 @@ const TemplateDesigner = (() => {
     })();
 
     // ✅ ADD: Date Picker Module (add this after the MediaStorage module, around line 3800)
-    // ✅ REPLACE: Date Picker Module with compact inline version (replace the entire DatePicker module around line 3800)
+    // ✅ REPLACE: Date Picker Module with FIXED scroll positioning (replace the entire DatePicker module around line 3800)
     const DatePicker = (() => {
         let currentDate = new Date();
         let selectedDate = null;
         let targetElement = null;
+        let repositionTimer = null;
 
         // Open date picker as inline popover
         const openDatePicker = (element) => {
@@ -3985,26 +3993,98 @@ const TemplateDesigner = (() => {
             positionPicker($element);
             renderCalendar();
             $('#datePickerPopover').fadeIn(150);
+
+            // ✅ FIX: Better scroll event handling with proper scope
+            const scrollHandler = () => {
+                if (targetElement && $('#datePickerPopover').is(':visible')) {
+                    clearTimeout(repositionTimer);
+                    repositionTimer = setTimeout(() => {
+                        positionPicker($(targetElement));
+                    }, 10); // Reduced delay for smoother tracking
+                }
+            };
+
+            // ✅ FIX: Attach to window scroll AND container scroll
+            $(window).on('scroll.datePicker resize.datePicker', scrollHandler);
+
+            // ✅ FIX: Attach to document canvas scroll (parent container)
+            $('#documentCanvas').on('scroll.datePicker', scrollHandler);
+
+            // ✅ FIX: Attach to all scrollable parents
+            $element.parents().on('scroll.datePicker', scrollHandler);
         };
 
-        // Position picker near the target element
+        // ✅ FIXED: Position picker with proper absolute positioning
         const positionPicker = ($element) => {
+            // Check if element still exists in DOM
+            if (!$element || !$element.length || !$element.is(':visible')) {
+                closeDatePicker();
+                return;
+            }
+
             const rect = $element[0].getBoundingClientRect();
             const $picker = $('#datePickerPopover');
 
-            // Position below the element, aligned to the left
-            const top = rect.bottom + window.scrollY + 5;
-            const left = rect.left + window.scrollX;
+            // Check if element is visible in viewport
+            if (rect.bottom < 0 || rect.top > window.innerHeight ||
+                rect.right < 0 || rect.left > window.innerWidth) {
+                closeDatePicker();
+                return;
+            }
 
+            // ✅ FIX: Use fixed positioning relative to viewport
+            const top = rect.bottom + 5; // 5px below the element
+            const left = rect.left;
+
+            // ✅ FIX: Ensure picker stays within viewport
+            const pickerWidth = $picker.outerWidth() || 280;
+            const pickerHeight = $picker.outerHeight() || 350;
+
+            let finalLeft = left;
+            let finalTop = top;
+
+            // ✅ Adjust if picker goes off-screen horizontally
+            if (left + pickerWidth > window.innerWidth) {
+                finalLeft = window.innerWidth - pickerWidth - 10;
+            }
+
+            // ✅ Adjust if picker goes off-screen vertically (show above instead)
+            if (top + pickerHeight > window.innerHeight) {
+                finalTop = rect.top - pickerHeight - 5;
+
+                // If still doesn't fit above, keep it below but adjust
+                if (finalTop < 0) {
+                    finalTop = Math.min(top, window.innerHeight - pickerHeight - 10);
+                }
+            }
+
+            // ✅ Apply position with fixed positioning
             $picker.css({
-                'top': top + 'px',
-                'left': left + 'px'
+                'position': 'fixed',
+                'top': finalTop + 'px',
+                'left': finalLeft + 'px',
+                'z-index': '10000'
             });
+
+            console.log('📍 Picker positioned:', { top: finalTop, left: finalLeft });
         };
 
         // Close date picker
         const closeDatePicker = () => {
             $('#datePickerPopover').fadeOut(150);
+
+            // ✅ FIX: Remove ALL scroll listeners properly
+            $(window).off('scroll.datePicker resize.datePicker');
+            $('#documentCanvas').off('scroll.datePicker');
+            $('.page-container').off('scroll.datePicker');
+
+            // ✅ Remove from all parents
+            if (targetElement) {
+                $(targetElement).parents().off('scroll.datePicker');
+            }
+
+            clearTimeout(repositionTimer);
+
             setTimeout(() => {
                 targetElement = null;
                 selectedDate = null;
