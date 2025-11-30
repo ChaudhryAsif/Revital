@@ -5,6 +5,7 @@ const TemplateDesigner = (() => {
     let elementCounter = 0;
     let savedSelection = null;
     let currentLinkElement = null;
+    let isInitializing = true;
 
     // ✅ Undo/Redo functionality
     let undoStack = [];
@@ -26,14 +27,10 @@ const TemplateDesigner = (() => {
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
 
-        //loadFolders();
-        //loadFiles(selectedFolder);
-
-        // Setup event handlers
-        //setupEventHandlers();
-
         setTimeout(() => {
-            saveState();
+            if (!isInitializing) {
+                saveState();
+            }
         }, 100);
     };
 
@@ -2197,53 +2194,50 @@ const TemplateDesigner = (() => {
         console.log('✅ New blank page added:', newPageId);
     };
 
-    const saveTemplate = async () => {
-        const templateData = {
-            name: 'New Template',
-            pages: []
-        };
+    //const saveTemplate = async () => {
+    //    const templateData = {
+    //        name: 'New Template',
+    //        pages: []
+    //    };
 
-        $('.page-container').each(function () {
-            const pageData = {
-                pageNumber: $(this).data('page'),
-                elements: []
-            };
+    //    $('.page-container').each(function () {
+    //        const pageData = {
+    //            pageNumber: $(this).data('page'),
+    //            elements: []
+    //        };
 
-            $(this).find('.doc-element').each(function () {
-                const elementData = {
-                    id: $(this).attr('id'),
-                    type: $(this).data('type'),
-                    content: $(this).find('.element-content').html()
-                };
-                pageData.elements.push(elementData);
-            });
+    //        $(this).find('.doc-element').each(function () {
+    //            const elementData = {
+    //                id: $(this).attr('id'),
+    //                type: $(this).data('type'),
+    //                content: $(this).find('.element-content').html()
+    //            };
+    //            pageData.elements.push(elementData);
+    //        });
 
-            templateData.pages.push(pageData);
-        });
+    //        templateData.pages.push(pageData);
+    //    });
 
-        try {
-            const response = await fetch('/api/template/save', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(templateData)
-            });
+    //    try {
+    //        const response = await fetch('/api/template/save', {
+    //            method: 'POST',
+    //            headers: {
+    //                'Content-Type': 'application/json'
+    //            },
+    //            body: JSON.stringify(templateData)
+    //        });
 
-            if (response.ok) {
-                alert('Template saved successfully!');
-            } else {
-                alert('Failed to save template');
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('An error occurred while saving');
-        }
-    };
+    //        if (response.ok) {
+    //            alert('Template saved successfully!');
+    //        } else {
+    //            alert('Failed to save template');
+    //        }
+    //    } catch (error) {
+    //        console.error('Error:', error);
+    //        alert('An error occurred while saving');
+    //    }
+    //};
 
-    const publishTemplate = () => {
-        alert('Publishing template...');
-    };
     $(document).on('click', function (e) {
         // ✅ FIX: Better detection for clicks outside elements
         const $target = $(e.target);
@@ -5514,6 +5508,238 @@ const TemplateDesigner = (() => {
         return false;
     });
 
+    // Replace the existing saveTemplate function (around line 1450) with this updated version
+
+    const saveTemplate = async () => {
+        try {
+            // Show loading indicator
+            //showSpinner();
+
+            const templateData = {
+                id: templateId || null, // Get from URL parameter or use null for new template
+                name: $('#templateName').val() || 'New Template',
+                description: $('#templateDescription').val() || '',
+                pages: []
+            };
+
+            $('.page-container').each(function () {
+                const pageData = {
+                    pageNumber: $(this).data('page'),
+                    elements: []
+                };
+
+                $(this).find('.doc-element').each(function () {
+                    const $element = $(this);
+                    const elementData = {
+                        id: $element.attr('id'),
+                        type: $element.data('type'),
+                        content: $element.find('.element-content')[0]?.outerHTML || '',
+                        styles: $element.attr('style') || '',
+                        properties: {
+                            // Capture element-specific properties
+                            position: {
+                                left: $element.css('left'),
+                                top: $element.css('top')
+                            },
+                            dimensions: {
+                                width: $element.css('width'),
+                                height: $element.css('height')
+                            }
+                        }
+                    };
+
+                    // Add type-specific properties
+                    if ($element.data('type') === 'signature') {
+                        elementData.properties.signer = $element.data('signer');
+                        elementData.properties.showName = $element.data('show-name');
+                    } else if ($element.data('type') === 'text-field') {
+                        elementData.properties.signer = $element.data('signer');
+                        elementData.properties.required = $element.data('required');
+                        elementData.properties.placeholder = $element.find('.textfield-placeholder').text();
+                    } else if ($element.data('type') === 'date') {
+                        elementData.properties.signer = $element.data('signer');
+                        elementData.properties.required = $element.data('required');
+                        elementData.properties.dateFormat = $element.data('date-format');
+                        elementData.properties.availableDates = $element.data('available-dates');
+                    }
+
+                    pageData.elements.push(elementData);
+                });
+
+                templateData.pages.push(pageData);
+            });
+
+            const token = localStorage.getItem('jwtToken');
+            const response = await fetch('/api/template/save', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(templateData)
+            });
+
+            const result = await response.json();
+
+            //hideSpinner();
+
+            if (response.ok && result.StatusCode === 200) {
+                // Update template ID for future saves
+                templateId = result.TemplateId;
+
+                Swal.fire({
+                    text: result.Message || 'Template saved successfully!',
+                    icon: 'success',
+                    confirmButtonText: 'Ok',
+                    customClass: {
+                        confirmButton: 'btn btn-primary'
+                    }
+                });
+
+                // Update URL with template ID (optional)
+                if (templateId && !window.location.href.includes('id=')) {
+                    const newUrl = `${window.location.pathname}?id=${templateId}`;
+                    window.history.pushState({ path: newUrl }, '', newUrl);
+                }
+            } else {
+                throw new Error(result.Message || 'Failed to save template');
+            }
+        } catch (error) {
+            //hideSpinner();
+            console.error('Save error:', error);
+
+            Swal.fire({
+                text: error.message || 'An error occurred while saving the template',
+                icon: 'error',
+                confirmButtonText: 'Ok',
+                customClass: {
+                    confirmButton: 'btn btn-primary'
+                }
+            });
+        }
+    };
+
+    // Add template ID variable at the top of the file (around line 10)
+    let templateId = null;
+
+    // Add this function to load existing template when editing
+    const loadTemplate = async (id) => {
+        try {
+            //showSpinner();
+
+            const response = await fetch(`/api/template/load/${id}`);
+            const result = await response.json();
+
+            //hideSpinner();
+
+            if (response.ok && result.StatusCode === 200) {
+                const template = result.Template;
+
+                // Set template ID
+                templateId = template.Id;
+
+                // Clear existing pages except first
+                $('.page-container').not(':first').remove();
+                $('.page-container:first').empty();
+
+                // Restore pages
+                if (template.Pages && template.Pages.length > 0) {
+                    template.Pages.forEach((pageData, index) => {
+                        let $page;
+
+                        if (index === 0) {
+                            $page = $('.page-container:first');
+                        } else {
+                            const newPage = `
+                            <div class="page-container" id="page-${pageData.PageNumber}" data-page="${pageData.PageNumber}">
+                            </div>
+                        `;
+                            $('#addPageBtn').before(newPage);
+                            $page = $(`#page-${pageData.PageNumber}`);
+                        }
+
+                        // Restore elements
+                        pageData.Elements.forEach(elementData => {
+                            // Reconstruct element HTML
+                            const elementHtml = `
+                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
+                                ${elementData.Content}
+                            </div>
+                        `;
+                            $page.append(elementHtml);
+                        });
+                    });
+                }
+
+                console.log('✅ Template loaded successfully');
+            } else {
+                throw new Error(result.Message || 'Failed to load template');
+            }
+        } catch (error) {
+            //hideSpinner();
+            console.error('Load error:', error);
+
+            Swal.fire({
+                text: error.message || 'An error occurred while loading the template',
+                icon: 'error',
+                confirmButtonText: 'Ok'
+            });
+        }
+    };
+
+    // Initialize: Check if editing existing template
+    $(document).ready(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const id = urlParams.get('id');
+
+        if (id) {
+            templateId = parseInt(id);
+            loadTemplate(templateId);
+        }
+    });
+
+    // Update publish button handler
+    const publishTemplate = async () => {
+        if (!templateId) {
+            Swal.fire({
+                text: 'Please save the template first before publishing',
+                icon: 'warning',
+                confirmButtonText: 'Ok'
+            });
+            return;
+        }
+
+        try {
+            //showSpinner();
+
+            const response = await fetch(`/api/template/publish/${templateId}`, {
+                method: 'POST'
+            });
+
+            const result = await response.json();
+
+            //hideSpinner();
+
+            if (response.ok && result.StatusCode === 200) {
+                Swal.fire({
+                    text: 'Template published successfully!',
+                    icon: 'success',
+                    confirmButtonText: 'Ok'
+                });
+            } else {
+                throw new Error(result.Message || 'Failed to publish template');
+            }
+        } catch (error) {
+            //hideSpinner();
+            console.error('Publish error:', error);
+
+            Swal.fire({
+                text: error.message || 'An error occurred while publishing the template',
+                icon: 'error',
+                confirmButtonText: 'Ok'
+            });
+        }
+    };
     // ✅ Return public API - ADD THIS AT THE END OF THE FILE
     return {
         init
