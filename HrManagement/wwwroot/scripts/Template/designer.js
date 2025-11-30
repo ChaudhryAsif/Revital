@@ -592,8 +592,7 @@ const TemplateDesigner = (() => {
 
         $('#addPageBtn').on('click', addNewPage);
 
-        $('#btnSave').on('click', saveTemplate);
-
+        $('#btnSave').off('click').on('click', saveTemplate);
         $('#btnPublish').on('click', publishTemplate);
 
         $('#bgColor').on('change', function () {
