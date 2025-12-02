@@ -23,6 +23,7 @@ const TemplateDesigner = (() => {
     const init = () => {
         initEventListeners();
         initDragAndDrop();
+        initElementReordering(); // ✅ ADD THIS LINE
 
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
@@ -1727,6 +1728,230 @@ const TemplateDesigner = (() => {
 
         pageContainer.addEventListener('dragover', handleDragOver);
         pageContainer.addEventListener('drop', handleDrop);
+    };
+
+    // Add this after the initDragAndDrop function (around line 1296)
+
+    // ✅ NEW: Initialize element reordering functionality
+    // Update the initElementReordering function (around line 1350)
+    const initElementReordering = () => {
+        console.log('🔄 Initializing element reordering...');
+
+        // ✅ IMPROVED: Handle drag start with better event handling
+        $(document).on('mousedown', '.element-drag-handle', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $handle = $(this);
+            const $element = $handle.closest('.doc-element');
+
+            // Don't reorder signature, text-field, date, initials, checkbox (they have absolute positioning)
+            const elementType = $element.data('type');
+            if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementType)) {
+                console.log('⚠️ This element type uses absolute positioning and cannot be reordered');
+                return;
+            }
+
+            // ✅ IMPORTANT: Select element first if not already selected
+            if (!$element.hasClass('selected')) {
+                $('.doc-element').removeClass('selected');
+                $element.addClass('selected');
+                selectedElement = $element[0];
+            }
+
+            // ✅ Start reordering
+            startElementReordering($element[0], e);
+
+            return false; // Prevent default and stop propagation
+        });
+
+        // ✅ NEW: Prevent text selection during drag
+        $(document).on('selectstart', '.doc-element.is-reordering', function (e) {
+            e.preventDefault();
+            return false;
+        });
+    };
+
+    // Update the startElementReordering function (around line 1380)
+    const startElementReordering = (element, e) => {
+        isReordering = true;
+        reorderingElement = element;
+        reorderStartY = e.clientY;
+
+        const $element = $(element);
+        const $container = $element.parent();
+
+        // ✅ Ensure element stays selected
+        $element.addClass('selected');
+        selectedElement = element;
+
+        // Create placeholder
+        reorderPlaceholder = $element.clone();
+        reorderPlaceholder.css({
+            'opacity': '0.3',
+            'background': '#e5e7eb',
+            'border': '2px dashed #9ca3af',
+            'height': $element.outerHeight() + 'px',
+            'margin': $element.css('margin'),
+            'pointer-events': 'none'
+        });
+        reorderPlaceholder.html('');
+        reorderPlaceholder.addClass('reorder-placeholder');
+        reorderPlaceholder.removeClass('selected');
+
+        // Insert placeholder
+        $element.after(reorderPlaceholder);
+
+        // Style dragging element
+        $element.css({
+            'position': 'relative',
+            'z-index': '1000',
+            'opacity': '0.8',
+            'cursor': 'grabbing',
+            'box-shadow': '0 8px 16px rgba(0, 0, 0, 0.2)',
+            'user-select': 'none'
+        });
+
+        // Add class for visual feedback
+        $element.addClass('is-reordering');
+
+        // ✅ Force drag handle to stay visible
+        $element.find('.element-drag-handle').css({
+            'opacity': '1',
+            'display': 'flex',
+            'cursor': 'grabbing'
+        });
+
+        console.log('🔄 Started reordering element');
+
+        // Attach move and end handlers
+        $(document).on('mousemove.reorder', handleReorderMove);
+        $(document).on('mouseup.reorder', handleReorderEnd);
+
+        // ✅ Prevent text selection globally
+        $('body').css('user-select', 'none');
+    };
+
+    // Update the handleReorderEnd function (around line 1460)
+    // Replace the handleReorderEnd function (around line 1460) with this FIXED version:
+
+    const handleReorderEnd = (e) => {
+        if (!isReordering || !reorderingElement) return;
+
+        const $element = $(reorderingElement);
+
+        // Remove move and end handlers
+        $(document).off('mousemove.reorder');
+        $(document).off('mouseup.reorder');
+
+        // ✅ CRITICAL FIX: Remove placeholder BEFORE resetting element position
+        if (reorderPlaceholder && $(reorderPlaceholder).length) {
+            const $placeholder = $(reorderPlaceholder);
+
+            // Move element to placeholder position
+            $element.insertBefore($placeholder);
+
+            // NOW remove the placeholder
+            $placeholder.remove();
+            reorderPlaceholder = null;
+        }
+
+        // Reset element styles
+        $element.css({
+            'position': '',
+            'z-index': '',
+            'opacity': '',
+            'cursor': '',
+            'box-shadow': '',
+            'transform': '',
+            'user-select': ''
+        });
+
+        $element.removeClass('is-reordering');
+        $element.addClass('selected');
+
+        // Reset drag handle styles
+        $element.find('.element-drag-handle').css({
+            'opacity': '',
+            'display': '',
+            'cursor': ''
+        });
+
+        console.log('✅ Finished reordering element');
+
+        // Re-enable text selection
+        $('body').css('user-select', '');
+
+        // ✅ NEW: Cleanup any orphaned placeholders
+        cleanupOrphanedPlaceholders();
+
+        // Save state
+        setTimeout(() => saveState(), 100);
+
+        // Reset variables
+        isReordering = false;
+        reorderingElement = null;
+        reorderStartY = 0;
+    };
+
+    const cleanupOrphanedPlaceholders = () => {
+        $('.reorder-placeholder').each(function () {
+            if (!$(this).siblings('.is-reordering').length) {
+                console.log('🧹 Removing orphaned placeholder');
+                $(this).remove();
+            }
+        });
+    };
+
+    let isReordering = false;
+    let reorderingElement = null;
+    let reorderPlaceholder = null;
+    let reorderStartY = 0;
+    let reorderCurrentY = 0;
+
+    // ✅ Handle reorder movement
+    const handleReorderMove = (e) => {
+        if (!isReordering || !reorderingElement) return;
+
+        e.preventDefault();
+
+        const $element = $(reorderingElement);
+        const deltaY = e.clientY - reorderStartY;
+
+        // Move element visually
+        $element.css('transform', `translateY(${deltaY}px)`);
+
+        // Get all sibling elements (excluding placeholder and current element)
+        const $container = $element.parent();
+        const $siblings = $container.children('.doc-element').not($element).not('.reorder-placeholder');
+
+        // Find target position based on mouse Y position
+        let targetElement = null;
+        let insertBefore = false;
+
+        $siblings.each(function () {
+            const rect = this.getBoundingClientRect();
+            const elementCenter = rect.top + rect.height / 2;
+
+            if (e.clientY < elementCenter) {
+                targetElement = this;
+                insertBefore = true;
+                return false; // Break loop
+            } else if (e.clientY > rect.bottom) {
+                targetElement = this;
+                insertBefore = false;
+            }
+        });
+
+        // Move placeholder to target position
+        if (targetElement) {
+            const $target = $(targetElement);
+            if (insertBefore) {
+                $(reorderPlaceholder).insertBefore($target);
+            } else {
+                $(reorderPlaceholder).insertAfter($target);
+            }
+        }
     };
 
     let draggedType = null;
