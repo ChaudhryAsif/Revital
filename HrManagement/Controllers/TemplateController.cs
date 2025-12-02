@@ -17,10 +17,68 @@ namespace HrManagement.Controllers
             _context = context;
         }
 
-        public IActionResult Index()
+        // GET: /Template/Index - List all templates
+        // Replace your existing Index method with this:
+        public async Task<IActionResult> Index()
         {
-            return View();
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    var query = @"
+                SELECT 
+                    Id,
+                    Name,
+                    Description,
+                    CreatedDate,
+                    ModifiedDate,
+                    IsPublished
+                FROM Templates
+                WHERE IsActive = 1
+                ORDER BY CreatedDate DESC";
+
+                    var templates = await connection.QueryAsync<TemplateViewModel>(query);
+
+                    // Calculate PageCount for each template
+                    foreach (var template in templates)
+                    {
+                        // Count pages from JsonData
+                        var countQuery = "SELECT JsonData FROM Templates WHERE Id = @Id";
+                        var jsonData = await connection.QueryFirstOrDefaultAsync<string>(countQuery, new { Id = template.Id });
+
+                        if (!string.IsNullOrEmpty(jsonData))
+                        {
+                            try
+                            {
+                                var pages = JsonSerializer.Deserialize<List<TemplatePage>>(jsonData);
+                                template.PageCount = pages?.Count ?? 0;
+                            }
+                            catch
+                            {
+                                template.PageCount = 0;
+                            }
+                        }
+                        else
+                        {
+                            template.PageCount = 0;
+                        }
+                    }
+
+                    return View(templates.ToList());
+                }
+            }
+            catch (Exception ex)
+            {
+                // Log the error
+                Console.WriteLine($"Error loading templates: {ex.Message}");
+
+                // Return empty list on error
+                return View(new List<TemplateViewModel>());
+            }
         }
+
 
         public IActionResult Designer(int? id)
         {
@@ -236,6 +294,118 @@ namespace HrManagement.Controllers
                 {
                     StatusCode = 500,
                     Message = "An error occurred while publishing the template",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        // Add these new API endpoints to your existing TemplateController class
+
+        [HttpDelete]
+        [Route("api/template/delete/{id}")]
+        public async Task<IActionResult> DeleteTemplate(int id)
+        {
+            try
+            {
+                var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Soft delete (set IsActive = 0)
+                    var query = @"
+                UPDATE Templates 
+                SET 
+                    IsActive = 0,
+                    ModifiedById = @ModifiedById,
+                    ModifiedBy = @ModifiedBy,
+                    ModifiedDate = @ModifiedDate
+                WHERE Id = @Id AND IsActive = 1";
+
+                    var rowsAffected = await connection.ExecuteAsync(query, new
+                    {
+                        Id = id,
+                        ModifiedById = loggedinUserId,
+                        ModifiedBy = loggedinUserId,
+                        ModifiedDate = DateTime.Now
+                    });
+
+                    if (rowsAffected == 0)
+                    {
+                        return NotFound(new { StatusCode = 404, Message = "Template not found" });
+                    }
+
+                    return Ok(new { StatusCode = 200, Message = "Template deleted successfully" });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while deleting the template",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        [HttpPost]
+        [Route("api/template/duplicate/{id}")]
+        public async Task<IActionResult> DuplicateTemplate(int id)
+        {
+            try
+            {
+                var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Get the original template
+                    var selectQuery = "SELECT * FROM Templates WHERE Id = @Id AND IsActive = 1";
+                    var original = await connection.QueryFirstOrDefaultAsync<Template>(selectQuery, new { Id = id });
+
+                    if (original == null)
+                    {
+                        return NotFound(new { StatusCode = 404, Message = "Template not found" });
+                    }
+
+                    // Insert duplicate
+                    var insertQuery = @"
+                INSERT INTO Templates 
+                (Name, Description, HtmlContent, JsonData, CreatedById, CreatedBy, CreatedDate, IsActive, IsPublished)
+                VALUES 
+                (@Name, @Description, @HtmlContent, @JsonData, @CreatedById, @CreatedBy, @CreatedDate, @IsActive, @IsPublished);
+                SELECT CAST(SCOPE_IDENTITY() as int);";
+
+                    var newTemplateId = await connection.ExecuteScalarAsync<int>(insertQuery, new
+                    {
+                        Name = $"{original.Name} (Copy)",
+                        Description = original.Description,
+                        HtmlContent = original.HtmlContent,
+                        JsonData = original.JsonData,
+                        CreatedById = loggedinUserId,
+                        CreatedBy = loggedinUserId,
+                        CreatedDate = DateTime.Now,
+                        IsActive = true,
+                        IsPublished = false
+                    });
+
+                    return Ok(new
+                    {
+                        StatusCode = 200,
+                        Message = "Template duplicated successfully",
+                        TemplateId = newTemplateId
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while duplicating the template",
                     Error = ex.Message
                 });
             }

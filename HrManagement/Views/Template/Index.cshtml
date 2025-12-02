@@ -1,0 +1,267 @@
+@model List<HrManagement.Models.TemplateViewModel>
+@{
+    ViewData["Title"] = "Templates";
+}
+
+<style>
+    .table-hover tbody tr:hover {
+        background-color: #f8f9fa;
+        cursor: pointer;
+    }
+
+    .status-badge {
+        padding: 0.35rem 0.75rem;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .status-published {
+        background-color: #d4edda;
+        color: #155724;
+    }
+
+    .status-draft {
+        background-color: #e2e3e5;
+        color: #383d41;
+    }
+
+    .action-btn {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+    }
+
+</style>
+
+<div class="d-flex flex-column flex-column-fluid">
+    <!-- Breadcrumb -->
+    <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+        <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
+            <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
+                <h1 class="page-heading d-flex text-gray-900 fw-bold fs-3 flex-column justify-content-center my-0">Document Templates</h1>
+                <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
+                    <li class="breadcrumb-item text-muted">
+                        <a href="@Url.Action("Index", "Home")" class="text-muted text-hover-primary">Home</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <span class="bullet bg-gray-500 w-5px h-2px"></span>
+                    </li>
+                    <li class="breadcrumb-item text-muted">Templates</li>
+                </ul>
+            </div>
+            <div class="d-flex align-items-center gap-2 gap-lg-3">
+                <a href="@Url.Action("Designer", "Template")" class="btn btn-sm btn-primary" target="_blank">
+                    <i class="fas fa-plus fs-4 me-2"></i>New Template
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="kt_app_content" class="app-content flex-column-fluid">
+        <div id="kt_app_content_container" class="app-container container-xxl">
+
+            <!-- Search/Filter Card (Separate Section) -->
+            <div class="card mb-5 mb-xl-8">
+                <div class="card-body pt-6">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Search</label>
+                            <input type="text" id="searchInput" class="form-control" placeholder="Search templates...">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Status</label>
+                            <select id="statusFilter" class="form-select">
+                                <option value="">All Status</option>
+                                <option value="published">Published</option>
+                                <option value="draft">Draft</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Sort By</label>
+                            <select id="sortBy" class="form-select">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                                <option value="name">Name (A-Z)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="button" id="btnSearch" class="btn btn-primary w-100">
+                                <i class="fas fa-search me-2"></i>Search
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Templates Table Card -->
+            <div class="card">
+                <div class="card-header border-0 pt-6">
+                    <div class="card-title">
+                        <span class="fw-bold fs-3">Templates List</span>
+                    </div>
+                </div>
+                <div class="card-body py-4">
+                    @if (Model == null || !Model.Any())
+                    {
+                        <!-- Empty State -->
+                        <div class="text-center py-10">
+                            <i class="fas fa-file-alt fa-4x text-muted mb-4"></i>
+                            <h4 class="fw-bold mb-3">No Templates Yet</h4>
+                            <p class="text-muted mb-5">Get started by creating your first template</p>
+                            <a href="@Url.Action("Designer", "Template")" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>Create Template
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- Records per page dropdown -->
+                        <div class="d-flex align-items-center mb-4">
+                            <select id="recordsPerPage" class="form-select form-select-sm w-auto">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                            <span class="text-muted ms-2">records</span>
+                        </div>
+
+                        <!-- Table/Grid View -->
+                        <div class="table-responsive">
+                            <table class="table table-row-dashed table-row-gray-300 align-middle gs-0 gy-4" id="templatesTable">
+                                <thead>
+                                    <tr class="fw-bold text-muted">
+                                        <th class="min-w-200px">Template Name</th>
+                                        <th class="min-w-150px">Description</th>
+                                        <th class="min-w-100px text-center">Status</th>
+                                        <th class="min-w-100px text-center">Pages</th>
+                                        <th class="min-w-120px">Created Date</th>
+                                        <th class="min-w-120px">Modified Date</th>
+                                        <th class="min-w-150px text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="templatesTableBody">
+                                    @foreach (var template in Model)
+                                    {
+                                        <tr class="template-row"
+                                            data-status="@(template.IsPublished ? "published" : "draft")"
+                                            data-name="@template.Name.ToLower()"
+                                            data-date="@template.CreatedDate.Ticks">
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="symbol symbol-45px me-3">
+                                                        <span class="symbol-label bg-light-primary">
+                                                            <i class="fas fa-file-alt fs-2 text-primary"></i>
+                                                        </span>
+                                                    </div>
+                                                    <div class="d-flex justify-content-start flex-column">
+                                                        <span class="text-gray-800 fw-bold text-hover-primary fs-6">
+                                                            @template.Name
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted fw-semibold d-block">
+                                                    @(string.IsNullOrEmpty(template.Description) ? "-" : template.Description)
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                @if (template.IsPublished)
+                                                {
+                                                    <span class="badge badge-light-success">Published</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge badge-light-warning">Draft</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="text-muted fw-semibold">
+                                                    @template.PageCount @(template.PageCount == 1 ? "Page" : "Pages")
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted fw-semibold">@template.CreatedDate.ToString("MMM dd, yyyy")</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted fw-semibold">
+                                                    @(template.ModifiedDate.HasValue? template.ModifiedDate.Value.ToString("MMM dd, yyyy") : "-")
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                               @*  <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
+                                                        onclick="previewTemplate(@template.Id)"
+                                                        title="Preview">
+                                                    <i class="ki-duotone ki-eye fs-2">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                        <span class="path3"></span>
+                                                    </i>
+                                                </button> *@
+                                                <a href="@Url.Action("Designer", "Template")?id=@template.Id"
+                                                   class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
+                                                   target="_blank"
+                                                   title="Edit">
+                                                    <i class="ki-duotone ki-pencil fs-2">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                    </i>
+                                                </a>
+                                                <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
+                                                        onclick="duplicateTemplate(@template.Id)"
+                                                        title="Duplicate">
+                                                    <i class="ki-duotone ki-copy fs-2">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                    </i>
+                                                </button>
+                                                <button class="btn btn-icon btn-bg-light btn-active-color-danger btn-sm"
+                                                        onclick="deleteTemplate(@template.Id, '@template.Name')"
+                                                        title="Delete">
+                                                    <i class="ki-duotone ki-trash fs-2">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                        <span class="path3"></span>
+                                                        <span class="path4"></span>
+                                                        <span class="path5"></span>
+                                                    </i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Template</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the template <strong id="deleteTemplateName"></strong>?</p>
+                <p class="text-danger mb-0">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/scripts/Template/list.js"></script>
+}

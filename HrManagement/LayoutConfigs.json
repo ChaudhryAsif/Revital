@@ -381,6 +381,14 @@
           "Link": "Template/Designer",
           "Target": "_blank",
           "AllowedRoles": "1" // ✅ Only Role 1 (Admin)
+        },
+        "template-page": {
+          "IconFa": "fa fa-file-text",
+          "addClass": "template-page",
+          "Text": "Template List",
+          "Link": "Template/Index",
+          "Target": "_blank",
+          "AllowedRoles": "1"
         }
       }
     }
