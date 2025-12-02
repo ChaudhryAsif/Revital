@@ -1011,6 +1011,95 @@
         .doc-element[data-type="checkbox"] {
             transition: opacity 0.2s;
         }
+
+        /*------------------------------------------- ✅ Element reordering styles --------------------------------------*/
+        /* Replace the element drag handle styles (around line 800-850) with this: */
+
+        /* ✅ Element reordering styles */
+        .doc-element.is-reordering {
+            transition: none !important;
+            pointer-events: auto !important; /* Ensure element remains interactive */
+        }
+
+        .reorder-placeholder {
+            pointer-events: none !important;
+            user-select: none !important;
+            opacity: 0.3 !important;
+            background: #e5e7eb !important;
+            border: 2px dashed #9ca3af !important;
+            /* ✅ NEW: Prevent placeholder from interfering */
+            position: relative !important;
+            /* ✅ NEW: Ensure placeholder is removed from flow */
+            visibility: visible !important;
+        }
+
+        /* ✅ NEW: Hide any orphaned placeholders */
+        .doc-element.reorder-placeholder:not(.is-reordering) {
+            display: none !important;
+        }
+
+        /* ✅ Element drag handle styles */
+        .element-drag-handle {
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: grab;
+            transition: all 0.2s;
+            opacity: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            color: #9ca3af;
+            font-size: 16px;
+            z-index: 5;
+        }
+
+        /* Show on hover */
+        .doc-element:hover .element-drag-handle {
+            opacity: 1;
+            display: flex;
+        }
+
+        /* Full opacity when element is selected */
+        .doc-element.selected .element-drag-handle {
+            opacity: 1;
+            display: flex;
+        }
+
+        /* Keep visible during reordering */
+        .doc-element.is-reordering .element-drag-handle {
+            opacity: 1 !important;
+            display: flex !important;
+            cursor: grabbing;
+        }
+
+        /* Hover effect on drag handle */
+        .element-drag-handle:hover {
+            background: #f3f4f6;
+            border-radius: 4px;
+            color: #374151;
+        }
+
+        /* Active state */
+        .element-drag-handle:active {
+            cursor: grabbing;
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        /* Ensure toolbar stays visible during reorder */
+        .doc-element.is-reordering .element-toolbar {
+            opacity: 1 !important;
+            display: flex !important;
+        }
+
+        .doc-element.selected .element-toolbar {
+            opacity: 1;
+            display: flex;
+        }
     </style>
 </head>
 <body>
