@@ -1991,42 +1991,41 @@ const TemplateDesigner = (() => {
         switch (type) {
             case 'text':
                 elementHTML = `
-                    <div class="doc-element" id="${elementId}" data-type="text">
-                        <div class="element-toolbar">
-                            <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
-                                <i class="far fa-copy"></i>
-                            </button>
-                            <button class="element-toolbar-btn" data-action="move" title="Move">
-                                <i class="fas fa-arrows-alt"></i>
-                            </button>
-                            <button class="element-toolbar-btn" data-action="delete" title="Delete">
-                                <i class="far fa-trash-alt"></i>
-                            </button>
-                        </div>
-                        <div class="element-drag-handle">
-                            <i class="fas fa-grip-vertical"></i>
-                        </div>
-                        <div class="element-content" style="padding: 15px; border: 2px solid #e5e7eb; border-radius: 6px; background: #f9fafb;">
-                            <h2 contenteditable="true" style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
-                            <p contenteditable="true" style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
-                        </div>
+                <div class="doc-element" id="${elementId}" data-type="text">
+                    <div class="element-toolbar">
+                        <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                            <i class="far fa-copy"></i>
+                        </button>
+                        <button class="element-toolbar-btn" data-action="move" title="Move">
+                            <i class="fas fa-arrows-alt"></i>
+                        </button>
+                        <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                            <i class="far fa-trash-alt"></i>
+                        </button>
                     </div>
-                `;
+                    <div class="element-drag-handle">
+                        <i class="fas fa-grip-vertical"></i>
+                    </div>
+                    <div class="element-content" style="padding: 10px; border: none; background: transparent;">
+                        <h2 contenteditable="true" style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
+                        <p contenteditable="true" style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
+                    </div>
+                </div>
+            `;
                 break;
 
             case 'image':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="image">
             <div class="element-toolbar">
-                <!-- ✅ REMOVED: Upload button -->
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="padding: 40px; border: 2px dashed #d1d5db; border-radius: 6px; text-align: center; background: #f9fafb;">
-                <i class="far fa-image" style="font-size: 48px; color: #9ca3af; margin-bottom: 10px;"></i>
-                <p style="color: #6b7280; font-size: 14px;">Click to upload image</p>
+            <div class="element-content" style="padding: 10px; border: none; background: transparent; text-align: center;">
+                <i class="far fa-image" style="font-size: 48px; color: #d1d5db; margin-bottom: 10px;"></i>
+                <p style="color: #9ca3af; font-size: 14px;">Click to upload image</p>
                 <input type="file" accept="image/*" style="display: none;" class="image-upload">
             </div>
         </div>
@@ -2042,10 +2041,10 @@ const TemplateDesigner = (() => {
                 <button class="element-toolbar-btn" data-action="delete" title="Delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="padding: 40px; border: 2px dashed #d1d5db; border-radius: 6px; text-align: center; background: #f9fafb; overflow: hidden;">
-                <i class="fas fa-video" style="font-size: 48px; color: #9ca3af; margin-bottom: 10px;"></i>
-                <p style="color: #6b7280; font-size: 14px; margin-bottom: 5px;">Please select a video</p>
-                <p style="color: #9ca3af; font-size: 12px;">Supported providers: YouTube, Vimeo, Dailymotion, Wistia, Inc., Vidyard, loom</p>
+            <div class="element-content" style="padding: 10px; border: none; background: transparent; text-align: center; overflow: hidden;">
+                <i class="fas fa-video" style="font-size: 48px; color: #d1d5db; margin-bottom: 10px;"></i>
+                <p style="color: #9ca3af; font-size: 14px; margin-bottom: 5px;">Please select a video</p>
+                <p style="color: #d1d5db; font-size: 12px;">Supported providers: YouTube, Vimeo, Dailymotion, Wistia, Inc., Vidyard, loom</p>
             </div>
         </div>
     `;
