@@ -636,7 +636,8 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        $(document).on('click', '[data-action="duplicate"]', function (e) {
+        // Around line 833
+        $(document).off('click.duplicateElement').on('click.duplicateElement', '[data-action="duplicate"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
             const clone = $element.clone();
