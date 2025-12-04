@@ -2247,7 +2247,62 @@ const TemplateDesigner = (() => {
 
         selectElement($element[0]);
 
+        // ✅ Check if element causes page overflow
+        setTimeout(() => {
+            checkPageOverflow($element);
+        }, 50);
+
         setTimeout(() => saveState(), 100);
+    };
+
+    // ✅ NEW: Check if element would overflow page and move to next page
+    const checkPageOverflow = ($element) => {
+        const $page = $element.closest('.page-container');
+        const pageHeight = 1123; // A4 height in pixels
+        const pagePadding = 80; // Top and bottom padding (40px each)
+        const availableHeight = pageHeight - pagePadding;
+
+        // Calculate total height of all elements in page
+        let totalHeight = 0;
+        $page.find('.doc-element').each(function () {
+            const $el = $(this);
+            const elHeight = $el.outerHeight(true); // Include margins
+            totalHeight += elHeight;
+        });
+
+        // If content exceeds available height, move overflow elements to next page
+        if (totalHeight > availableHeight) {
+            console.log('⚠️ Page overflow detected, moving elements to next page');
+
+            // Get or create next page
+            let $nextPage = $page.next('.page-container');
+            if (!$nextPage.length) {
+                addNewPage();
+                $nextPage = $page.next('.page-container');
+            }
+
+            // Move overflowing elements to next page
+            let currentHeight = 0;
+            const $elements = $page.find('.doc-element');
+
+            $elements.each(function () {
+                const $el = $(this);
+                const elHeight = $el.outerHeight(true);
+                currentHeight += elHeight;
+
+                // If this element causes overflow, move it and all subsequent elements
+                if (currentHeight > availableHeight) {
+                    $el.detach().appendTo($nextPage);
+                }
+            });
+
+            // Recursively check the next page
+            if ($nextPage.find('.doc-element').length > 0) {
+                checkPageOverflow($nextPage.find('.doc-element').first());
+            }
+
+            setTimeout(() => saveState(), 100);
+        }
     };
 
     //const selectElement = (element) => {
