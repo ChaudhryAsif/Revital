@@ -4262,36 +4262,63 @@ const TemplateDesigner = (() => {
                     if (!selection.rangeCount) return;
 
                     const range = selection.getRangeAt(0);
+                    const currentElement = $(this);
 
-                    // Create a new paragraph with contenteditable="true"
+                    // ✅ CRITICAL FIX: Create a proper paragraph element
                     const newPara = document.createElement('p');
                     newPara.setAttribute('contenteditable', 'true');
                     newPara.setAttribute('tabindex', '0');
 
-                    // Copy styles from current element
-                    const $current = $(this);
-                    newPara.style.fontFamily = $current.css('font-family') || 'Open Sans';
-                    newPara.style.fontSize = $current.css('font-size') || '14px';
-                    newPara.style.color = $current.css('color') || '#6b7280';
-                    newPara.style.marginBottom = '10px';
+                    // ✅ Copy ALL styles from current element
+                    const currentStyles = {
+                        fontFamily: currentElement.css('font-family') || 'Open Sans',
+                        fontSize: currentElement.css('font-size') || '14px',
+                        color: currentElement.css('color') || '#6b7280',
+                        fontWeight: currentElement.css('font-weight') || 'normal',
+                        fontStyle: currentElement.css('font-style') || 'normal',
+                        textDecoration: currentElement.css('text-decoration') || 'none',
+                        textAlign: currentElement.css('text-align') || 'left',
+                        lineHeight: currentElement.css('line-height') || '1.6',
+                        marginBottom: '10px'
+                    };
 
-                    // Add a zero-width space to make the paragraph focusable
-                    newPara.innerHTML = '&#8203;'; // Zero-width space
+                    // ✅ Apply all styles
+                    Object.keys(currentStyles).forEach(key => {
+                        newPara.style[key] = currentStyles[key];
+                    });
 
-                    // Delete selected content if any
-                    range.deleteContents();
+                    // ✅ Add a non-breaking space as initial content
+                    newPara.innerHTML = '&nbsp;';
 
-                    // Insert the new paragraph
-                    range.insertNode(newPara);
+                    // ✅ Get content after cursor
+                    const afterCursor = range.cloneRange();
+                    afterCursor.selectNodeContents(this);
+                    afterCursor.setStart(range.endContainer, range.endOffset);
+                    const afterContent = afterCursor.extractContents();
 
-                    // Move cursor to the new paragraph
-                    range.setStart(newPara, 0);
-                    range.setEnd(newPara, 0);
+                    // ✅ If there's content after cursor, put it in the new paragraph
+                    if (afterContent.textContent.trim().length > 0) {
+                        newPara.innerHTML = '';
+                        newPara.appendChild(afterContent);
+                    }
+
+                    // ✅ Insert the new paragraph after the current element
+                    $(this).after(newPara);
+
+                    // ✅ Place cursor at the start of new paragraph
+                    const newRange = document.createRange();
+                    newRange.setStart(newPara, 0);
+                    newRange.collapse(true);
                     selection.removeAllRanges();
-                    selection.addRange(range);
+                    selection.addRange(newRange);
 
-                    // Focus the new paragraph
+                    // ✅ Focus the new paragraph
                     newPara.focus();
+
+                    // ✅ CRITICAL: Force contenteditable
+                    newPara.contentEditable = 'true';
+
+                    console.log('✅ Created new paragraph with proper structure');
 
                     // Save state after a short delay
                     setTimeout(() => saveState(), 100);
