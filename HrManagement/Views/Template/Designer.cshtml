@@ -1100,6 +1100,42 @@
             opacity: 1;
             display: flex;
         }
+
+        /* A4 Page Size - Fixed Dimensions */
+        .page-container {
+            width: 794px; /* A4 width at 96 DPI (210mm) */
+            height: 1123px; /* A4 height at 96 DPI (297mm) */
+            min-height: 1123px;
+            max-height: 1123px;
+            margin: 0 auto 30px auto;
+            padding: 40px;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden; /* Prevent content from overflowing visually */
+            box-sizing: border-box;
+        }
+
+            /* Content area with scroll prevention */
+            .page-container::after {
+                content: '';
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 40px;
+                background: linear-gradient(to top, rgba(255,255,255,0.9), transparent);
+                pointer-events: none;
+                z-index: 5;
+            }
+
+        /* Document canvas scrollable container */
+        #documentCanvas {
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 20px;
+        }
     </style>
 </head>
 <body>

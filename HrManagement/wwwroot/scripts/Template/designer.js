@@ -109,9 +109,9 @@ const TemplateDesigner = (() => {
                 $page.attr('id', pageData.id).data('page', pageData.pageNumber);
             } else {
                 const newPage = `
-                    <div class="page-container" id="${pageData.id}" data-page="${pageData.pageNumber}">
-                    </div>
-                `;
+                <div class="page-container" id="${pageData.id}" data-page="${pageData.pageNumber}">
+                </div>
+            `;
                 $('#addPageBtn').before(newPage);
                 $page = $(`#${pageData.id}`);
 
@@ -124,20 +124,33 @@ const TemplateDesigner = (() => {
                 $page.append(elementData.html);
 
                 const $restoredElement = $page.find(`#${elementData.id}`);
-                $restoredElement.find('[contenteditable="true"]').each(function () {
-                    const isEditable = $(this).attr('contenteditable');
-                    if (isEditable === 'true') {
+
+                // ✅ CRITICAL FIX: Restore contenteditable for ALL text/table elements
+                if (elementData.type === 'text' || elementData.type === 'table') {
+                    // Find ALL h1, h2, h3, h4, h5, h6, p, td tags inside this element
+                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td').each(function () {
+                        // Force contenteditable to true
                         this.contentEditable = 'true';
-                    }
-                });
+                        $(this).attr('contenteditable', 'true');
+                        $(this).attr('tabindex', '0'); // Make focusable
+                    });
+                }
 
-                if ($restoredElement.data('type') === 'image') {
+                // ✅ Reattach click handlers for text and table elements
+                if (elementData.type === 'text' || elementData.type === 'table') {
+                    $restoredElement.off('click.restored').on('click.restored', function (e) {
+                        if (!$(e.target).closest('.element-toolbar-btn').length) {
+                            e.stopPropagation();
+                            selectElement(this);
+                        }
+                    });
+                }
+
+                // Handle image elements
+                if (elementData.type === 'image') {
                     const $content = $restoredElement.find('.element-content');
-
-                    // Remove any existing file input
                     $content.find('.image-upload').remove();
 
-                    // Add a fresh file input
                     const fileInput = document.createElement('input');
                     fileInput.type = 'file';
                     fileInput.accept = 'image/*';
@@ -636,7 +649,8 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
-        $(document).on('click', '[data-action="duplicate"]', function (e) {
+        // Around line 833
+        $(document).off('click.duplicateElement').on('click.duplicateElement', '[data-action="duplicate"]', function (e) {
             e.stopPropagation();
             const $element = $(this).closest('.doc-element');
             const clone = $element.clone();
@@ -2246,7 +2260,62 @@ const TemplateDesigner = (() => {
 
         selectElement($element[0]);
 
+        // ✅ Check if element causes page overflow
+        setTimeout(() => {
+            checkPageOverflow($element);
+        }, 50);
+
         setTimeout(() => saveState(), 100);
+    };
+
+    // ✅ NEW: Check if element would overflow page and move to next page
+    const checkPageOverflow = ($element) => {
+        const $page = $element.closest('.page-container');
+        const pageHeight = 1123; // A4 height in pixels
+        const pagePadding = 80; // Top and bottom padding (40px each)
+        const availableHeight = pageHeight - pagePadding;
+
+        // Calculate total height of all elements in page
+        let totalHeight = 0;
+        $page.find('.doc-element').each(function () {
+            const $el = $(this);
+            const elHeight = $el.outerHeight(true); // Include margins
+            totalHeight += elHeight;
+        });
+
+        // If content exceeds available height, move overflow elements to next page
+        if (totalHeight > availableHeight) {
+            console.log('⚠️ Page overflow detected, moving elements to next page');
+
+            // Get or create next page
+            let $nextPage = $page.next('.page-container');
+            if (!$nextPage.length) {
+                addNewPage();
+                $nextPage = $page.next('.page-container');
+            }
+
+            // Move overflowing elements to next page
+            let currentHeight = 0;
+            const $elements = $page.find('.doc-element');
+
+            $elements.each(function () {
+                const $el = $(this);
+                const elHeight = $el.outerHeight(true);
+                currentHeight += elHeight;
+
+                // If this element causes overflow, move it and all subsequent elements
+                if (currentHeight > availableHeight) {
+                    $el.detach().appendTo($nextPage);
+                }
+            });
+
+            // Recursively check the next page
+            if ($nextPage.find('.doc-element').length > 0) {
+                checkPageOverflow($nextPage.find('.doc-element').first());
+            }
+
+            setTimeout(() => saveState(), 100);
+        }
     };
 
     //const selectElement = (element) => {
@@ -2566,6 +2635,7 @@ const TemplateDesigner = (() => {
         const currentColor = targetElement.css('color') || '#111827';
         const currentFontFamily = targetElement.css('font-family') || 'Open Sans';
 
+        // ✅ CRITICAL FIX: Ensure new element has contenteditable="true"
         const newElement = $(`<${config.tag} contenteditable="true"></${config.tag}>`);
 
         newElement.css({
@@ -2578,14 +2648,24 @@ const TemplateDesigner = (() => {
             'color': currentColor
         });
 
+        // ✅ ADDED: Ensure contenteditable is REALLY set
+        newElement.attr('contenteditable', 'true');
+        newElement.attr('tabindex', '0');
+
         newElement.html(currentContent);
 
         targetElement.replaceWith(newElement);
+
+        // ✅ Force the new element to be editable
+        newElement[0].contentEditable = 'true';
 
         newElement.focus();
 
         $('#textStyle').val(style);
         updateTextStyleDropdown(newElement[0]);
+
+        // Save state after creating new element
+        setTimeout(() => saveState(), 100);
     };
 
     const updateTextStyleDropdown = (element) => {
@@ -4164,6 +4244,167 @@ const TemplateDesigner = (() => {
 
                 return false;
             });
+
+            // ✅ NEW: Handle Enter key in contenteditable elements to ensure new paragraphs are editable
+            $(document).on('keydown', '[contenteditable="true"]', function (e) {
+                // Only handle Enter key
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+
+                    const selection = window.getSelection();
+                    if (!selection.rangeCount) return;
+
+                    const range = selection.getRangeAt(0);
+
+                    // Create a new paragraph with contenteditable="true"
+                    const newPara = document.createElement('p');
+                    newPara.setAttribute('contenteditable', 'true');
+                    newPara.setAttribute('tabindex', '0');
+
+                    // Copy styles from current element
+                    const $current = $(this);
+                    newPara.style.fontFamily = $current.css('font-family') || 'Open Sans';
+                    newPara.style.fontSize = $current.css('font-size') || '14px';
+                    newPara.style.color = $current.css('color') || '#6b7280';
+                    newPara.style.marginBottom = '10px';
+
+                    // Add a zero-width space to make the paragraph focusable
+                    newPara.innerHTML = '&#8203;'; // Zero-width space
+
+                    // Delete selected content if any
+                    range.deleteContents();
+
+                    // Insert the new paragraph
+                    range.insertNode(newPara);
+
+                    // Move cursor to the new paragraph
+                    range.setStart(newPara, 0);
+                    range.setEnd(newPara, 0);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+
+                    // Focus the new paragraph
+                    newPara.focus();
+
+                    // Save state after a short delay
+                    setTimeout(() => saveState(), 100);
+
+                    return false;
+                }
+            });
+
+            // ✅ NEW: Handle paste events to ensure pasted content is editable
+            // ✅ IMPROVED: Handle paste events and strip unwanted styles (background colors)
+            $(document).on('paste', '[contenteditable="true"]', function (e) {
+                e.preventDefault(); // Prevent default paste behavior
+
+                // Get the pasted content
+                const clipboardData = e.originalEvent.clipboardData || window.clipboardData;
+                const pastedData = clipboardData.getData('text/html') || clipboardData.getData('text/plain');
+
+                if (!pastedData) return;
+
+                console.log('📋 Pasted content:', pastedData);
+
+                // Create a temporary div to parse the pasted HTML
+                const $temp = $('<div>').html(pastedData);
+
+                // ✅ CRITICAL: Remove ALL background colors and unwanted styles
+                $temp.find('*').each(function () {
+                    // Remove background color styles
+                    $(this).css('background-color', '');
+                    $(this).css('background', '');
+
+                    // Remove background-color from style attribute
+                    const style = $(this).attr('style');
+                    if (style) {
+                        const cleanedStyle = style
+                            .replace(/background-color\s*:\s*[^;]+;?/gi, '')
+                            .replace(/background\s*:\s*[^;]+;?/gi, '')
+                            .trim();
+
+                        if (cleanedStyle) {
+                            $(this).attr('style', cleanedStyle);
+                        } else {
+                            $(this).removeAttr('style');
+                        }
+                    }
+                });
+
+                // Find all headings and paragraphs in the pasted content
+                $temp.find('h1, h2, h3, h4, h5, h6, p, div, span').each(function () {
+                    // Force contenteditable="true" on text elements
+                    if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
+                        $(this).attr('contenteditable', 'true');
+                        $(this).attr('tabindex', '0');
+                    }
+
+                    // Copy default styles from current element
+                    const $current = $(e.target).closest('[contenteditable="true"]');
+                    if ($current.length) {
+                        // Only set font family if not already set
+                        if (!$(this).css('font-family') || $(this).css('font-family') === 'inherit') {
+                            $(this).css('font-family', $current.css('font-family') || 'Open Sans');
+                        }
+
+                        // Only set color if not already set
+                        if (!$(this).css('color') || $(this).css('color') === 'inherit') {
+                            $(this).css('color', $current.css('color') || '#111827');
+                        }
+                    }
+
+                    // ✅ ENSURE no background color remains
+                    $(this).css('background-color', '');
+                    $(this).css('background', '');
+                });
+
+                // Get the cleaned HTML
+                let cleanedHtml = $temp.html();
+
+                // If no HTML tags, wrap in a paragraph
+                if (!cleanedHtml.match(/<(h[1-6]|p|div)/i)) {
+                    cleanedHtml = `<p contenteditable="true" tabindex="0" style="font-family: 'Open Sans'; color: #111827; margin-bottom: 10px;">${cleanedHtml}</p>`;
+                }
+
+                // Insert the cleaned content at cursor position
+                const selection = window.getSelection();
+                if (!selection.rangeCount) return;
+
+                const range = selection.getRangeAt(0);
+                range.deleteContents();
+
+                // Create a fragment from the cleaned HTML
+                const fragment = document.createRange().createContextualFragment(cleanedHtml);
+                range.insertNode(fragment);
+
+                // Move cursor to the end of pasted content
+                range.collapse(false);
+                selection.removeAllRanges();
+                selection.addRange(range);
+
+                // ✅ FINAL CLEANUP: Remove any remaining background colors
+                setTimeout(() => {
+                    const $container = $(e.target).closest('.element-content');
+                    $container.find('*').each(function () {
+                        // Force remove background colors
+                        this.style.backgroundColor = '';
+                        this.style.background = '';
+
+                        // Ensure text elements are editable
+                        if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
+                            this.contentEditable = 'true';
+                            $(this).attr('contenteditable', 'true');
+                            $(this).attr('tabindex', '0');
+                        }
+                    });
+
+                    console.log('✅ All pasted elements cleaned and made editable');
+
+                    // Save state after paste
+                    setTimeout(() => saveState(), 100);
+                }, 50);
+            });
+
         };
 
         // Update the return statement at the end of MediaStorage module (around line 2800)
