@@ -125,14 +125,21 @@ const TemplateDesigner = (() => {
 
                 const $restoredElement = $page.find(`#${elementData.id}`);
 
-                // ✅ CRITICAL FIX: Restore contenteditable for ALL text/table elements
+                // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL text elements recursively
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    // Find ALL h1, h2, h3, h4, h5, h6, p, td tags inside this element
-                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td').each(function () {
-                        // Force contenteditable to true
-                        this.contentEditable = 'true';
-                        $(this).attr('contenteditable', 'true');
-                        $(this).attr('tabindex', '0'); // Make focusable
+                    // Find ALL h1-h6, p, td, div tags recursively
+                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td, div').addBack('h1, h2, h3, h4, h5, h6, p, td, div').each(function () {
+                        // ✅ CRITICAL: Force contenteditable on ALL text containers
+                        const tagName = this.tagName.toLowerCase();
+
+                        // Only make actual text containers editable (not structural divs)
+                        if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
+                            this.contentEditable = 'true';
+                            $(this).attr('contenteditable', 'true');
+                            $(this).attr('tabindex', '0');
+
+                            console.log(`✅ Restored contenteditable on ${tagName}`);
+                        }
                     });
                 }
 
@@ -6131,11 +6138,48 @@ const TemplateDesigner = (() => {
                             </div>
                         `;
                             $page.append(elementHtml);
+
+                            // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
+                            const $restoredElement = $page.find(`#${elementData.Id}`);
+
+                            if (elementData.Type === 'text' || elementData.Type === 'table') {
+                                // ✅ CRITICAL: Use .find() WITHOUT .addBack() to get ALL descendants
+                                // Then manually check each element
+                                $restoredElement.find('*').each(function () {
+                                    const tagName = this.tagName.toLowerCase();
+
+                                    // Make text containers editable
+                                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
+                                        // ✅ FORCE contenteditable THREE ways for maximum compatibility
+                                        this.contentEditable = 'true';
+                                        this.setAttribute('contenteditable', 'true');
+                                        $(this).attr('contenteditable', 'true').attr('tabindex', '0');
+
+                                        console.log(`✅ Restored contenteditable on ${tagName} (${$(this).text().substring(0, 30)}...)`);
+                                    }
+                                });
+
+                                // ✅ ALSO check direct children of element-content
+                                $restoredElement.find('.element-content').children().each(function () {
+                                    const tagName = this.tagName.toLowerCase();
+
+                                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'].includes(tagName)) {
+                                        // Check if this element contains text
+                                        if ($(this).children().length === 0 || $(this).find('h1, h2, h3, h4, h5, h6, p').length === 0) {
+                                            this.contentEditable = 'true';
+                                            this.setAttribute('contenteditable', 'true');
+                                            $(this).attr('contenteditable', 'true').attr('tabindex', '0');
+
+                                            console.log(`✅ Restored contenteditable on root ${tagName}`);
+                                        }
+                                    }
+                                });
+                            }
                         });
                     });
-                }
 
-                console.log('✅ Template loaded successfully');
+                    console.log('✅ Template loaded successfully with ALL elements editable');
+                }
             } else {
                 throw new Error(result.Message || 'Failed to load template');
             }
