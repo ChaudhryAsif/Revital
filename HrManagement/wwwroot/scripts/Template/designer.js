@@ -42,27 +42,31 @@ const TemplateDesigner = (() => {
     const saveState = () => {
         if (isRestoring) return;
 
-        const currentState = captureState();
+        // ✅ ADD: Debounce to prevent rapid duplicate saves
+        clearTimeout(saveStateDebounceTimer);
 
-        if (undoStack.length > 0) {
-            const lastState = undoStack[undoStack.length - 1];
-            if (JSON.stringify(lastState) === JSON.stringify(currentState)) {
-                return;
+        saveStateDebounceTimer = setTimeout(() => {
+            const currentState = captureState();
+
+            if (undoStack.length > 0) {
+                const lastState = undoStack[undoStack.length - 1];
+                if (JSON.stringify(lastState) === JSON.stringify(currentState)) {
+                    return; // ✅ Prevent duplicate states
+                }
             }
-        }
 
-        undoStack.push(currentState);
+            undoStack.push(currentState);
 
-        if (undoStack.length > MAX_HISTORY) {
-            undoStack.shift();
-        }
+            if (undoStack.length > MAX_HISTORY) {
+                undoStack.shift();
+            }
 
-        redoStack = [];
-        pendingTypingState = false;
+            redoStack = []; // ✅ Clear redo stack on new action
+            pendingTypingState = false;
 
-        updateUndoRedoButtons();
+            updateUndoRedoButtons();
+        }, 100); // 100ms debounce
     };
-
     // ✅ Capture current state of all pages and elements
     const captureState = () => {
         const state = {
@@ -96,6 +100,10 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ FIXED: Restore state with proper event listener reattachment
+    // ✅ ADD: Missing variable
+    let saveStateDebounceTimer;
+
+    // ✅ FIXED: Restore state with proper HTML normalization
     const restoreState = (state) => {
         if (!state) return;
 
@@ -128,25 +136,24 @@ const TemplateDesigner = (() => {
 
                 const $restoredElement = $page.find(`#${elementData.id}`);
 
-                // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL text elements recursively
+                // ✅ CRITICAL FIX: Clean up HTML and restore contenteditable
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    // Find ALL h1-h6, p, td, div tags recursively
-                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td, div').addBack('h1, h2, h3, h4, h5, h6, p, td, div').each(function () {
-                        // ✅ CRITICAL: Force contenteditable on ALL text containers
+                    // ✅ NEW: Remove empty paragraphs and normalize HTML
+                    cleanupTextElement($restoredElement);
+
+                    // Restore contenteditable on text elements
+                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td, div').each(function () {
                         const tagName = this.tagName.toLowerCase();
 
-                        // Only make actual text containers editable (not structural divs)
                         if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
                             this.contentEditable = 'true';
                             $(this).attr('contenteditable', 'true');
                             $(this).attr('tabindex', '0');
-
-                            console.log(`✅ Restored contenteditable on ${tagName}`);
                         }
                     });
                 }
 
-                // ✅ Reattach click handlers for text and table elements
+                // Reattach click handlers for text and table elements
                 if (elementData.type === 'text' || elementData.type === 'table') {
                     $restoredElement.off('click.restored').on('click.restored', function (e) {
                         if (!$(e.target).closest('.element-toolbar-btn').length) {
@@ -169,11 +176,17 @@ const TemplateDesigner = (() => {
 
                     $content.append(fileInput);
                 }
+
+                // Restore positioning for absolute elements
+                if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.type)) {
+                    console.log(`✅ Restored ${elementData.type} element with position`);
+                }
             });
         });
 
         elementCounter = state.elementCounter;
 
+        // Restore selection
         if (state.selectedElementId) {
             const $selectedEl = $(`#${state.selectedElementId}`);
             if ($selectedEl.length) {
@@ -189,6 +202,91 @@ const TemplateDesigner = (() => {
         updateUndoRedoButtons();
 
         isRestoring = false;
+
+        console.log('✅ State restored successfully without extra lines');
+    };
+
+    // ✅ NEW: Function to clean up text elements (remove empty paragraphs, normalize HTML)
+    const cleanupTextElement = ($element) => {
+        const $content = $element.find('.element-content');
+
+        // Find all paragraphs and headings
+        $content.find('h1, h2, h3, h4, h5, h6, p').each(function () {
+            const $para = $(this);
+            const text = $para.text().trim();
+            const html = $para.html().trim();
+
+            // ✅ Remove completely empty paragraphs
+            if (!text && (!html || html === '<br>' || html === '&nbsp;')) {
+                console.log('🧹 Removing empty paragraph:', $para[0].outerHTML);
+                $para.remove();
+                return;
+            }
+
+            // ✅ Remove paragraphs with only whitespace
+            if (!text && html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '') {
+                console.log('🧹 Removing whitespace-only paragraph');
+                $para.remove();
+                return;
+            }
+
+            // ✅ Normalize line breaks (remove excessive <br> tags)
+            if (html.includes('<br>')) {
+                // Replace multiple consecutive <br> with single <br>
+                const normalizedHtml = html.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
+                if (normalizedHtml !== html) {
+                    $para.html(normalizedHtml);
+                    console.log('🧹 Normalized line breaks');
+                }
+            }
+        });
+
+        console.log('✅ Text element cleaned up');
+    };
+
+    // ✅ NEW: Manual cleanup function - removes ALL empty paragraphs from selected element
+    const cleanupEmptyLines = () => {
+        if (!selectedElement) {
+            //toastr.warning('Please select a text element first');
+            return;
+        }
+
+        const $element = $(selectedElement);
+        const elementType = $element.data('type');
+
+        if (elementType !== 'text' && elementType !== 'table') {
+            //toastr.warning('This feature only works with text elements');
+            return;
+        }
+
+        const $content = $element.find('.element-content');
+        let removedCount = 0;
+
+        // Find and remove empty paragraphs
+        $content.find('h1, h2, h3, h4, h5, h6, p').each(function () {
+            const $para = $(this);
+            const text = $para.text().trim();
+            const html = $para.html().trim();
+
+            // Check if paragraph is empty or contains only whitespace/breaks
+            const isEmpty = !text && (!html ||
+                html === '<br>' ||
+                html === '&nbsp;' ||
+                html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '');
+
+            if (isEmpty) {
+                console.log('🧹 Removing empty line:', $para[0].tagName);
+                $para.remove();
+                removedCount++;
+            }
+        });
+
+        if (removedCount > 0) {
+            //toastr.success(`Removed ${removedCount} empty line${removedCount > 1 ? 's' : ''}`);
+            setTimeout(() => saveState(), 100);
+        } else {
+            //toastr.info('No empty lines found');
+        }
     };
 
     // ✅ FIXED: Save typing state before undo
@@ -1227,12 +1325,10 @@ const TemplateDesigner = (() => {
     // Add this function after the showDeletePageConfirmation function
 
     // Delete a page and all its content
-    // Delete a page and all its content
     const deletePage = (pageId) => {
         const $page = $(`#${pageId}`);
         const pageNumber = $page.data('page');
 
-        // Prevent deleting if it's the only page
         if ($('.page-container').length <= 1) {
             if (typeof toastr !== 'undefined') {
                 toastr.warning('Cannot delete the last page');
@@ -1244,10 +1340,8 @@ const TemplateDesigner = (() => {
 
         console.log('🗑️ Deleting page:', pageId);
 
-        // Remove the page
         $page.remove();
 
-        // Renumber remaining pages AND update menu attributes
         $('.page-container').each(function (index) {
             const newPageNumber = index + 1;
             const newPageId = `page-${newPageNumber}`;
@@ -1255,7 +1349,6 @@ const TemplateDesigner = (() => {
             $(this).data('page', newPageNumber);
             $(this).attr('id', newPageId);
 
-            // ✅ CRITICAL FIX: Update ALL menu-related data attributes
             const $menuBtn = $(this).find('.page-menu-btn');
             const $dropdownMenu = $(this).find('.page-dropdown-menu');
             const $deleteOption = $(this).find('.page-delete-option');
@@ -1274,22 +1367,18 @@ const TemplateDesigner = (() => {
                 $deleteOption.attr('data-page-id', newPageId);
                 $deleteOption.data('page-id', newPageId);
             }
-
-            console.log(`✅ Updated page ${index + 1}: ID=${newPageId}`);
         });
 
-        // ✅ NEW: Force re-initialization of event handlers
         reinitializePageMenuHandlers();
 
-        // Show success message
         if (typeof toastr !== 'undefined') {
             toastr.success('Page deleted successfully');
         }
 
-        // Save state
+        // ✅ CRITICAL: Save state after page deletion
         setTimeout(() => saveState(), 100);
 
-        console.log('✅ Page deleted and remaining pages renumbered');
+        console.log('✅ Page deleted and state saved');
     };
 
     // ✅ NEW: Function to reinitialize page menu event handlers
@@ -4764,7 +4853,8 @@ const TemplateDesigner = (() => {
                 return false;
             });
 
-            // ✅ NEW: Handle Enter key in contenteditable elements to ensure new paragraphs are editable
+            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
+            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
             $(document).on('keydown', '[contenteditable="true"]', function (e) {
                 // Only handle Enter key
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -4776,12 +4866,15 @@ const TemplateDesigner = (() => {
                     const range = selection.getRangeAt(0);
                     const currentElement = $(this);
 
-                    // ✅ CRITICAL FIX: Create a proper paragraph element
+                    // ✅ REMOVED: The empty check that was preventing multiple lines
+                    // You can now press Enter as many times as you want
+
+                    // Create a proper paragraph element
                     const newPara = document.createElement('p');
                     newPara.setAttribute('contenteditable', 'true');
                     newPara.setAttribute('tabindex', '0');
 
-                    // ✅ Copy ALL styles from current element
+                    // Copy ALL styles from current element
                     const currentStyles = {
                         fontFamily: currentElement.css('font-family') || 'Open Sans',
                         fontSize: currentElement.css('font-size') || '14px',
@@ -4794,74 +4887,127 @@ const TemplateDesigner = (() => {
                         marginBottom: '10px'
                     };
 
-                    // ✅ Apply all styles
+                    // Apply all styles
                     Object.keys(currentStyles).forEach(key => {
                         newPara.style[key] = currentStyles[key];
                     });
 
-                    // ✅ Add a non-breaking space as initial content
+                    // Add a non-breaking space as initial content
                     newPara.innerHTML = '&nbsp;';
 
-                    // ✅ Get content after cursor
+                    // Get content after cursor
                     const afterCursor = range.cloneRange();
                     afterCursor.selectNodeContents(this);
                     afterCursor.setStart(range.endContainer, range.endOffset);
                     const afterContent = afterCursor.extractContents();
 
-                    // ✅ If there's content after cursor, put it in the new paragraph
+                    // If there's content after cursor, put it in the new paragraph
                     if (afterContent.textContent.trim().length > 0) {
                         newPara.innerHTML = '';
                         newPara.appendChild(afterContent);
                     }
 
-                    // ✅ Insert the new paragraph after the current element
+                    // Insert the new paragraph after the current element
                     $(this).after(newPara);
 
-                    // ✅ Place cursor at the start of new paragraph
+                    // Place cursor at the start of new paragraph
                     const newRange = document.createRange();
                     newRange.setStart(newPara, 0);
                     newRange.collapse(true);
                     selection.removeAllRanges();
                     selection.addRange(newRange);
 
-                    // ✅ Focus the new paragraph
+                    // Focus the new paragraph
                     newPara.focus();
 
-                    // ✅ CRITICAL: Force contenteditable
+                    // Force contenteditable
                     newPara.contentEditable = 'true';
 
-                    console.log('✅ Created new paragraph with proper structure');
+                    console.log('✅ Created new paragraph - unlimited lines allowed');
 
                     // Save state after a short delay
                     setTimeout(() => saveState(), 100);
 
                     return false;
                 }
+
+                if (e.key === 'Backspace') {
+                    const $current = $(this);
+                    const text = $current.text().trim();
+                    const selection = window.getSelection();
+
+                    // If element is empty and cursor is at start
+                    if ((!text || text === '\u00A0') && selection.rangeCount > 0) {
+                        const range = selection.getRangeAt(0);
+
+                        if (range.startOffset === 0) {
+                            const $prev = $current.prev('[contenteditable="true"]');
+
+                            if ($prev.length) {
+                                e.preventDefault();
+
+                                // Remove current empty element
+                                $current.remove();
+
+                                // Place cursor at end of previous element
+                                const prevElement = $prev[0];
+                                const newRange = document.createRange();
+                                newRange.selectNodeContents(prevElement);
+                                newRange.collapse(false);
+                                selection.removeAllRanges();
+                                selection.addRange(newRange);
+
+                                prevElement.focus();
+
+                                setTimeout(() => saveState(), 100);
+
+                                return false;
+                            }
+                        }
+                    }
+                }
+            });
+
+            // ✅ Add cleanup button event handler in initEventListeners
+            $(document).on('click', '#btnCleanup', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                cleanupEmptyLines();
             });
 
             // ✅ NEW: Handle paste events to ensure pasted content is editable
-            // ✅ FIXED: Update the paste event handler to trigger pagination
+            // ✅ FIXED: Paste handler that preserves cursor position
             $(document).on('paste', '[contenteditable="true"]', function (e) {
-                e.preventDefault(); // Prevent default paste behavior
+                e.preventDefault();
 
-                // Get the pasted content
                 const clipboardData = e.originalEvent.clipboardData || window.clipboardData;
                 const pastedData = clipboardData.getData('text/html') || clipboardData.getData('text/plain');
 
                 if (!pastedData) return;
 
-                console.log('📋 Pasted content:', pastedData);
+                console.log('📋 Pasting content at cursor position');
+
+                // ✅ CRITICAL: Save cursor position FIRST
+                const selection = window.getSelection();
+                if (!selection.rangeCount) return;
+
+                const range = selection.getRangeAt(0);
+                const cursorContainer = range.startContainer;
+                const cursorOffset = range.startOffset;
+
+                console.log('📍 Cursor position saved:', {
+                    container: cursorContainer,
+                    offset: cursorOffset
+                });
 
                 // Create a temporary div to parse the pasted HTML
                 const $temp = $('<div>').html(pastedData);
 
-                // ✅ CRITICAL: Remove ALL background colors and unwanted styles
+                // Remove ALL background colors from pasted content
                 $temp.find('*').each(function () {
-                    // Remove background color styles
                     $(this).css('background-color', '');
                     $(this).css('background', '');
 
-                    // Remove background-color from style attribute
                     const style = $(this).attr('style');
                     if (style) {
                         const cleanedStyle = style
@@ -4877,31 +5023,40 @@ const TemplateDesigner = (() => {
                     }
                 });
 
-                // Find all headings and paragraphs in the pasted content
+                // ✅ CHANGED: Only remove TRULY empty elements (no text AND no nested content)
                 $temp.find('h1, h2, h3, h4, h5, h6, p, div, span').each(function () {
-                    // Force contenteditable="true" on text elements
-                    if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
-                        $(this).attr('contenteditable', 'true');
-                        $(this).attr('tabindex', '0');
+                    const $el = $(this);
+                    const text = $el.text().trim();
+                    const html = $el.html().trim();
+                    const hasChildren = $el.children().length > 0;
+
+                    // ✅ NEW: Only remove if TRULY empty (no text AND no children)
+                    if (!text && !hasChildren && (!html || html === '<br>' || html === '&nbsp;')) {
+                        $el.remove();
+                        return;
+                    }
+
+                    // Force contenteditable on text elements
+                    if ($el.is('h1, h2, h3, h4, h5, h6, p')) {
+                        $el.attr('contenteditable', 'true');
+                        $el.attr('tabindex', '0');
                     }
 
                     // Copy default styles from current element
                     const $current = $(e.target).closest('[contenteditable="true"]');
                     if ($current.length) {
-                        // Only set font family if not already set
-                        if (!$(this).css('font-family') || $(this).css('font-family') === 'inherit') {
-                            $(this).css('font-family', $current.css('font-family') || 'Open Sans');
+                        if (!$el.css('font-family') || $el.css('font-family') === 'inherit') {
+                            $el.css('font-family', $current.css('font-family') || 'Open Sans');
                         }
 
-                        // Only set color if not already set
-                        if (!$(this).css('color') || $(this).css('color') === 'inherit') {
-                            $(this).css('color', $current.css('color') || '#111827');
+                        if (!$el.css('color') || $el.css('color') === 'inherit') {
+                            $el.css('color', $current.css('color') || '#111827');
                         }
                     }
 
-                    // ✅ ENSURE no background color remains
-                    $(this).css('background-color', '');
-                    $(this).css('background', '');
+                    // Ensure no background color remains
+                    $el.css('background-color', '');
+                    $el.css('background', '');
                 });
 
                 // Get the cleaned HTML
@@ -4912,31 +5067,53 @@ const TemplateDesigner = (() => {
                     cleanedHtml = `<p contenteditable="true" tabindex="0" style="font-family: 'Open Sans'; color: #111827; margin-bottom: 10px;">${cleanedHtml}</p>`;
                 }
 
-                // Insert the cleaned content at cursor position
-                const selection = window.getSelection();
-                if (!selection.rangeCount) return;
+                // ✅ CRITICAL: Use the saved cursor position to insert content
+                const newRange = document.createRange();
 
-                const range = selection.getRangeAt(0);
-                range.deleteContents();
+                try {
+                    // Restore the exact cursor position
+                    newRange.setStart(cursorContainer, cursorOffset);
+                    newRange.setEnd(cursorContainer, cursorOffset);
 
-                // Create a fragment from the cleaned HTML
-                const fragment = document.createRange().createContextualFragment(cleanedHtml);
-                range.insertNode(fragment);
+                    // Delete any selected content at cursor position
+                    newRange.deleteContents();
 
-                // Move cursor to the end of pasted content
-                range.collapse(false);
-                selection.removeAllRanges();
-                selection.addRange(range);
+                    // Create a fragment from the cleaned HTML
+                    const fragment = document.createRange().createContextualFragment(cleanedHtml);
 
-                // ✅ FINAL CLEANUP: Remove any remaining background colors
+                    // Insert at cursor position
+                    newRange.insertNode(fragment);
+
+                    // Move cursor to the end of pasted content
+                    newRange.collapse(false);
+                    selection.removeAllRanges();
+                    selection.addRange(newRange);
+
+                    console.log('✅ Content pasted at cursor position successfully');
+
+                } catch (error) {
+                    console.error('❌ Error pasting at cursor:', error);
+
+                    // Fallback: Insert at the end if cursor position fails
+                    const selection2 = window.getSelection();
+                    if (selection2.rangeCount > 0) {
+                        const range2 = selection2.getRangeAt(0);
+                        range2.deleteContents();
+                        const fragment = document.createRange().createContextualFragment(cleanedHtml);
+                        range2.insertNode(fragment);
+                        range2.collapse(false);
+                        selection2.removeAllRanges();
+                        selection2.addRange(range2);
+                    }
+                }
+
+                // Final cleanup
                 setTimeout(() => {
                     const $container = $(e.target).closest('.element-content');
                     $container.find('*').each(function () {
-                        // Force remove background colors
                         this.style.backgroundColor = '';
                         this.style.background = '';
 
-                        // Ensure text elements are editable
                         if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
                             this.contentEditable = 'true';
                             $(this).attr('contenteditable', 'true');
@@ -4944,24 +5121,18 @@ const TemplateDesigner = (() => {
                         }
                     });
 
-                    console.log('✅ All pasted elements cleaned and made editable');
+                    console.log('✅ Pasted content cleaned');
 
-                    // ✅ CRITICAL FIX: Trigger pagination after paste
+                    // Trigger pagination after paste
                     const $element = $(e.target).closest('.doc-element');
                     if ($element.length && $element.data('type') === 'text') {
-                        console.log('📄 Triggering pagination after paste...');
-
-                        // Wait for DOM to update before checking pagination
                         setTimeout(() => {
                             handleTextPagination($element);
-
-                            // Save state after pagination
                             setTimeout(() => saveState(), 100);
                         }, 100);
                     }
                 }, 50);
             });
-
         };
 
         // Update the return statement at the end of MediaStorage module (around line 2800)
