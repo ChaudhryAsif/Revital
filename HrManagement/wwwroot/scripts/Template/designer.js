@@ -28,6 +28,9 @@ const TemplateDesigner = (() => {
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
 
+        // ✅ ADD THIS LINE HERE - Add menu to existing pages on initialization
+        addMenuToExistingPages();
+
         setTimeout(() => {
             if (!isInitializing) {
                 saveState();
@@ -39,27 +42,31 @@ const TemplateDesigner = (() => {
     const saveState = () => {
         if (isRestoring) return;
 
-        const currentState = captureState();
+        // ✅ ADD: Debounce to prevent rapid duplicate saves
+        clearTimeout(saveStateDebounceTimer);
 
-        if (undoStack.length > 0) {
-            const lastState = undoStack[undoStack.length - 1];
-            if (JSON.stringify(lastState) === JSON.stringify(currentState)) {
-                return;
+        saveStateDebounceTimer = setTimeout(() => {
+            const currentState = captureState();
+
+            if (undoStack.length > 0) {
+                const lastState = undoStack[undoStack.length - 1];
+                if (JSON.stringify(lastState) === JSON.stringify(currentState)) {
+                    return; // ✅ Prevent duplicate states
+                }
             }
-        }
 
-        undoStack.push(currentState);
+            undoStack.push(currentState);
 
-        if (undoStack.length > MAX_HISTORY) {
-            undoStack.shift();
-        }
+            if (undoStack.length > MAX_HISTORY) {
+                undoStack.shift();
+            }
 
-        redoStack = [];
-        pendingTypingState = false;
+            redoStack = []; // ✅ Clear redo stack on new action
+            pendingTypingState = false;
 
-        updateUndoRedoButtons();
+            updateUndoRedoButtons();
+        }, 100); // 100ms debounce
     };
-
     // ✅ Capture current state of all pages and elements
     const captureState = () => {
         const state = {
@@ -93,6 +100,10 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ FIXED: Restore state with proper event listener reattachment
+    // ✅ ADD: Missing variable
+    let saveStateDebounceTimer;
+
+    // ✅ FIXED: Restore state with proper HTML normalization
     const restoreState = (state) => {
         if (!state) return;
 
@@ -125,18 +136,24 @@ const TemplateDesigner = (() => {
 
                 const $restoredElement = $page.find(`#${elementData.id}`);
 
-                // ✅ CRITICAL FIX: Restore contenteditable for ALL text/table elements
+                // ✅ CRITICAL FIX: Clean up HTML and restore contenteditable
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    // Find ALL h1, h2, h3, h4, h5, h6, p, td tags inside this element
-                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td').each(function () {
-                        // Force contenteditable to true
-                        this.contentEditable = 'true';
-                        $(this).attr('contenteditable', 'true');
-                        $(this).attr('tabindex', '0'); // Make focusable
+                    // ✅ NEW: Remove empty paragraphs and normalize HTML
+                    cleanupTextElement($restoredElement);
+
+                    // Restore contenteditable on text elements
+                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td, div').each(function () {
+                        const tagName = this.tagName.toLowerCase();
+
+                        if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
+                            this.contentEditable = 'true';
+                            $(this).attr('contenteditable', 'true');
+                            $(this).attr('tabindex', '0');
+                        }
                     });
                 }
 
-                // ✅ Reattach click handlers for text and table elements
+                // Reattach click handlers for text and table elements
                 if (elementData.type === 'text' || elementData.type === 'table') {
                     $restoredElement.off('click.restored').on('click.restored', function (e) {
                         if (!$(e.target).closest('.element-toolbar-btn').length) {
@@ -159,11 +176,17 @@ const TemplateDesigner = (() => {
 
                     $content.append(fileInput);
                 }
+
+                // Restore positioning for absolute elements
+                if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.type)) {
+                    console.log(`✅ Restored ${elementData.type} element with position`);
+                }
             });
         });
 
         elementCounter = state.elementCounter;
 
+        // Restore selection
         if (state.selectedElementId) {
             const $selectedEl = $(`#${state.selectedElementId}`);
             if ($selectedEl.length) {
@@ -179,6 +202,91 @@ const TemplateDesigner = (() => {
         updateUndoRedoButtons();
 
         isRestoring = false;
+
+        console.log('✅ State restored successfully without extra lines');
+    };
+
+    // ✅ NEW: Function to clean up text elements (remove empty paragraphs, normalize HTML)
+    const cleanupTextElement = ($element) => {
+        const $content = $element.find('.element-content');
+
+        // Find all paragraphs and headings
+        $content.find('h1, h2, h3, h4, h5, h6, p').each(function () {
+            const $para = $(this);
+            const text = $para.text().trim();
+            const html = $para.html().trim();
+
+            // ✅ Remove completely empty paragraphs
+            if (!text && (!html || html === '<br>' || html === '&nbsp;')) {
+                console.log('🧹 Removing empty paragraph:', $para[0].outerHTML);
+                $para.remove();
+                return;
+            }
+
+            // ✅ Remove paragraphs with only whitespace
+            if (!text && html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '') {
+                console.log('🧹 Removing whitespace-only paragraph');
+                $para.remove();
+                return;
+            }
+
+            // ✅ Normalize line breaks (remove excessive <br> tags)
+            if (html.includes('<br>')) {
+                // Replace multiple consecutive <br> with single <br>
+                const normalizedHtml = html.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
+                if (normalizedHtml !== html) {
+                    $para.html(normalizedHtml);
+                    console.log('🧹 Normalized line breaks');
+                }
+            }
+        });
+
+        console.log('✅ Text element cleaned up');
+    };
+
+    // ✅ NEW: Manual cleanup function - removes ALL empty paragraphs from selected element
+    const cleanupEmptyLines = () => {
+        if (!selectedElement) {
+            //toastr.warning('Please select a text element first');
+            return;
+        }
+
+        const $element = $(selectedElement);
+        const elementType = $element.data('type');
+
+        if (elementType !== 'text' && elementType !== 'table') {
+            //toastr.warning('This feature only works with text elements');
+            return;
+        }
+
+        const $content = $element.find('.element-content');
+        let removedCount = 0;
+
+        // Find and remove empty paragraphs
+        $content.find('h1, h2, h3, h4, h5, h6, p').each(function () {
+            const $para = $(this);
+            const text = $para.text().trim();
+            const html = $para.html().trim();
+
+            // Check if paragraph is empty or contains only whitespace/breaks
+            const isEmpty = !text && (!html ||
+                html === '<br>' ||
+                html === '&nbsp;' ||
+                html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '');
+
+            if (isEmpty) {
+                console.log('🧹 Removing empty line:', $para[0].tagName);
+                $para.remove();
+                removedCount++;
+            }
+        });
+
+        if (removedCount > 0) {
+            //toastr.success(`Removed ${removedCount} empty line${removedCount > 1 ? 's' : ''}`);
+            setTimeout(() => saveState(), 100);
+        } else {
+            //toastr.info('No empty lines found');
+        }
     };
 
     // ✅ FIXED: Save typing state before undo
@@ -240,14 +348,27 @@ const TemplateDesigner = (() => {
         });
 
         $(document).on('keydown', function (e) {
+            // ✅ Define allowed navigation/editing keys
+            const allowedKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown',
+                'Enter', 'Tab'];
+
             if ($(e.target).attr('contenteditable') === 'true') {
+                // ✅ FIRST: Check for undo/redo shortcuts
                 if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'y')) {
-                    // Allow undo/redo
-                } else {
-                    return;
+                    // Don't return - let it fall through to handlers below
+                }
+                // ✅ SECOND: Allow navigation and editing keys
+                else if (allowedKeys.includes(e.key)) {
+                    return; // Let the browser handle these naturally
+                }
+                // ✅ THIRD: Block all other keys when editing
+                else {
+                    return; // Block other global shortcuts
                 }
             }
 
+            // ✅ Global keyboard shortcuts (undo/redo)
             if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 undo();
@@ -262,6 +383,66 @@ const TemplateDesigner = (() => {
         $('#btnAddElement').off('click').on('click', () => toggleSidebar('left'));
         $('#closeSidebar').off('click').on('click', () => $('#leftSidebar').addClass('hidden'));
         $('#closeProperties').off('click').on('click', () => $('#rightPanel').addClass('hidden'));
+
+        // Add these event handlers inside the initEventListeners function
+
+        // Page menu button click
+        $(document).off('click.pageMenuBtn').on('click.pageMenuBtn', '.page-menu-btn', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            const $menu = $(`.page-dropdown-menu[data-page-id="${pageId}"]`);
+
+            // Close all other menus
+            $('.page-dropdown-menu').not($menu).hide();
+
+            // Toggle this menu
+            $menu.toggle();
+
+            console.log('📋 Page menu toggled for:', pageId);
+        });
+
+        // Page delete option click
+        $(document).off('click.pageDeleteOption').on('click.pageDeleteOption', '.page-delete-option', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+
+            // Hide the menu
+            $('.page-dropdown-menu').hide();
+
+            // Show confirmation modal
+            if (pageId) {
+                console.log('🗑️ Delete clicked for page:', pageId);
+                showDeletePageConfirmation(pageId);
+            }
+        });
+
+        // Close dropdown when clicking outside
+        $(document).off('click.closePageDropdown').on('click.closePageDropdown', function (e) {
+            if (!$(e.target).closest('.page-menu-container').length) {
+                $('.page-dropdown-menu').hide();
+            }
+        });
+
+        // Hover effects
+        $(document).off('mouseenter.pageMenuBtn').on('mouseenter.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', '#f3f4f6');
+        });
+
+        $(document).off('mouseleave.pageMenuBtn').on('mouseleave.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', 'white');
+        });
+
+        $(document).off('mouseenter.pageDeleteOption').on('mouseenter.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', '#fef2f2');
+        });
+
+        $(document).off('mouseleave.pageDeleteOption').on('mouseleave.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', 'transparent');
+        });
 
         // ✅ FIX 2: Prevent duplicate handlers on document-level events
         //$(document).on('click', '.doc-element:not([data-type="image"])', function (e) {
@@ -589,9 +770,19 @@ const TemplateDesigner = (() => {
             }
         });
 
+        // ✅ UPDATE: Modify the input event handler for contenteditable elements
         $(document).on('input', '[contenteditable="true"]', function () {
             pendingTypingState = true;
             clearTimeout(typingTimer);
+
+            // Debounce pagination check
+            clearTimeout(paginationTimer);
+            const $element = $(this).closest('.doc-element');
+
+            paginationTimer = setTimeout(() => {
+                handleTextPagination($element);
+            }, 500);
+
             typingTimer = setTimeout(() => {
                 saveState();
             }, 1500);
@@ -604,7 +795,7 @@ const TemplateDesigner = (() => {
             }
         });
 
-        $('#addPageBtn').on('click', addNewPage);
+        $('#addPageBtn').off('click').on('click', addNewPage);
 
         $('#btnSave').off('click').on('click', saveTemplate);
         $('#btnPublish').on('click', publishTemplate);
@@ -1076,6 +1267,400 @@ const TemplateDesigner = (() => {
 
             return false;
         });
+    };
+
+    // Add this function after the initEventListeners function
+
+    // Show delete page confirmation modal
+    function showDeletePageConfirmation(pageId) {
+        const $page = $(`#${pageId}`);
+        const pageNumber = $page.data('page');
+        const elementCount = $page.find('.doc-element').length;
+
+        const modalHtml = `
+        <div id="deletePageModal" class="modal" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10000; align-items: center; justify-content: center;">
+            <div class="modal-content" style="max-width: 500px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #111827;">Delete Page</h3>
+                    <button class="btn-close-delete-page-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding: 20px;">
+                    <p style="margin: 0 0 20px 0; color: #374151;">
+                        Are you sure you want to delete <strong>Page ${pageNumber}</strong>?
+                        ${elementCount > 0 ? `<br><br>This page contains <strong>${elementCount} element${elementCount > 1 ? 's' : ''}</strong> that will also be deleted.` : ''}
+                        <br><br>This action cannot be undone.
+                    </p>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button class="btn-cancel-delete-page" style="padding: 10px 20px; background: #f3f4f6; color: #374151; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Cancel</button>
+                        <button class="btn-confirm-delete-page" data-page-id="${pageId}" style="padding: 10px 20px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Delete Page</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        // Remove any existing modal
+        $('#deletePageModal').remove();
+
+        // Append new modal to body
+        $('body').append(modalHtml);
+
+        // Close modal handlers
+        $(document).off('click.closeDeletePageModal').on('click.closeDeletePageModal', '.btn-close-delete-page-modal, .btn-cancel-delete-page', function () {
+            $('#deletePageModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+        });
+
+        // Confirm delete handler
+        $(document).off('click.confirmDeletePage').on('click.confirmDeletePage', '.btn-confirm-delete-page', function () {
+            const pageToDelete = $(this).data('page-id');
+
+            // Close modal
+            $('#deletePageModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+
+            // Delete the page
+            deletePage(pageToDelete);
+        });
+
+        // Close on background click
+        $(document).off('click.deletePageModalOverlay').on('click.deletePageModalOverlay', '#deletePageModal', function (e) {
+            if ($(e.target).is('#deletePageModal')) {
+                $(this).fadeOut(200, function () {
+                    $(this).remove();
+                });
+            }
+        });
+    }
+
+    // Add this function after the showDeletePageConfirmation function
+
+    // Delete a page and all its content
+    const deletePage = (pageId) => {
+        const $page = $(`#${pageId}`);
+        const pageNumber = $page.data('page');
+
+        if ($('.page-container').length <= 1) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Cannot delete the last page');
+            } else {
+                alert('Cannot delete the last page');
+            }
+            return;
+        }
+
+        console.log('🗑️ Deleting page:', pageId);
+
+        $page.remove();
+
+        $('.page-container').each(function (index) {
+            const newPageNumber = index + 1;
+            const newPageId = `page-${newPageNumber}`;
+
+            $(this).data('page', newPageNumber);
+            $(this).attr('id', newPageId);
+
+            const $menuBtn = $(this).find('.page-menu-btn');
+            const $dropdownMenu = $(this).find('.page-dropdown-menu');
+            const $deleteOption = $(this).find('.page-delete-option');
+
+            if ($menuBtn.length) {
+                $menuBtn.attr('data-page-id', newPageId);
+                $menuBtn.data('page-id', newPageId);
+            }
+
+            if ($dropdownMenu.length) {
+                $dropdownMenu.attr('data-page-id', newPageId);
+                $dropdownMenu.data('page-id', newPageId);
+            }
+
+            if ($deleteOption.length) {
+                $deleteOption.attr('data-page-id', newPageId);
+                $deleteOption.data('page-id', newPageId);
+            }
+        });
+
+        reinitializePageMenuHandlers();
+
+        if (typeof toastr !== 'undefined') {
+            toastr.success('Page deleted successfully');
+        }
+
+        // ✅ CRITICAL: Save state after page deletion
+        setTimeout(() => saveState(), 100);
+
+        console.log('✅ Page deleted and state saved');
+    };
+
+    // ✅ NEW: Function to reinitialize page menu event handlers
+    const reinitializePageMenuHandlers = () => {
+        console.log('🔄 Reinitializing page menu handlers...');
+
+        // Remove ALL existing handlers first to prevent duplicates
+        $(document).off('click.pageMenuBtn');
+        $(document).off('click.pageDeleteOption');
+        $(document).off('click.closePageDropdown');
+        $(document).off('mouseenter.pageMenuBtn');
+        $(document).off('mouseleave.pageMenuBtn');
+        $(document).off('mouseenter.pageDeleteOption');
+        $(document).off('mouseleave.pageDeleteOption');
+
+        // Re-attach handlers
+        $(document).on('click.pageMenuBtn', '.page-menu-btn', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            console.log('📋 Menu clicked for:', pageId, '(after reattach)');
+
+            const $menu = $(`.page-dropdown-menu[data-page-id="${pageId}"]`);
+
+            // Close all other menus
+            $('.page-dropdown-menu').not($menu).hide();
+
+            // Toggle this menu
+            $menu.toggle();
+        });
+
+        $(document).on('click.pageDeleteOption', '.page-delete-option', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            console.log('🗑️ Delete clicked for:', pageId, '(after reattach)');
+
+            // Hide the menu
+            $('.page-dropdown-menu').hide();
+
+            // Show confirmation modal
+            if (pageId) {
+                showDeletePageConfirmation(pageId);
+            }
+        });
+
+        $(document).on('click.closePageDropdown', function (e) {
+            if (!$(e.target).closest('.page-menu-container').length) {
+                $('.page-dropdown-menu').hide();
+            }
+        });
+
+        // Hover effects
+        $(document).on('mouseenter.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', '#f3f4f6');
+        });
+
+        $(document).on('mouseleave.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', 'white');
+        });
+
+        $(document).on('mouseenter.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', '#fef2f2');
+        });
+
+        $(document).on('mouseleave.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', 'transparent');
+        });
+
+        console.log('✅ Page menu handlers reinitialized');
+    };
+
+    // Add this function after the deletePage function (around line 2750)
+
+    // ✅ NEW: Add menu to existing pages
+    const addMenuToExistingPages = () => {
+        $('.page-container').each(function () {
+            const $page = $(this);
+            const pageId = $page.attr('id');
+
+            // Skip if menu already exists
+            if ($page.find('.page-menu-container').length > 0) {
+                return;
+            }
+
+            // ✅ OPTIONAL: Don't add menu to first page (remove this if-block if you want menu on ALL pages)
+            if ($page.data('page') === 1) {
+                return;
+            }
+
+            const menuHtml = `
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${pageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${pageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${pageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
+        `;
+
+            $page.append(menuHtml);
+        });
+
+        console.log('✅ Menus added to existing pages');
+    };
+
+    // ✅ ADD: New function to handle automatic text pagination
+    const handleTextPagination = ($element) => {
+        const $page = $element.closest('.page-container');
+        const pageHeight = 1123; // A4 height in pixels (842pt = 1123px at 96 DPI)
+        const pagePadding = 80; // Top and bottom padding (40px each)
+        const availableHeight = pageHeight - pagePadding;
+
+        // Calculate current page content height
+        let totalContentHeight = 0;
+        $page.find('.doc-element').each(function () {
+            totalContentHeight += $(this).outerHeight(true);
+        });
+
+        // If content exceeds available height, split to next page
+        if (totalContentHeight > availableHeight) {
+            console.log('📄 Content overflow detected, paginating...');
+
+            // Get or create next page
+            let $nextPage = $page.next('.page-container');
+            if (!$nextPage.length) {
+                addNewPage();
+                $nextPage = $page.next('.page-container');
+            }
+
+            // Find which element causes overflow
+            let currentHeight = 0;
+            const $elements = $page.find('.doc-element');
+
+            $elements.each(function (index) {
+                const $el = $(this);
+                const elHeight = $el.outerHeight(true);
+                currentHeight += elHeight;
+
+                // If this element causes overflow
+                if (currentHeight > availableHeight) {
+                    // For text elements, check if we can split the content
+                    if ($el.data('type') === 'text') {
+                        const splitResult = splitTextElement($el, availableHeight - (currentHeight - elHeight));
+
+                        if (splitResult.overflow) {
+                            // Move overflow content to next page
+                            const $newElement = $el.clone();
+                            $newElement.attr('id', `element-${++elementCounter}`);
+                            $newElement.find('.element-content').html(splitResult.overflowContent);
+                            $nextPage.prepend($newElement);
+
+                            // Update current element with remaining content
+                            $el.find('.element-content').html(splitResult.remainingContent);
+                        }
+                    } else {
+                        // For non-text elements, move entire element to next page
+                        $el.detach().prependTo($nextPage);
+                    }
+
+                    // Move all subsequent elements to next page as well
+                    $elements.slice(index + 1).each(function () {
+                        $(this).detach().appendTo($nextPage);
+                    });
+
+                    return false; // Break the loop
+                }
+            });
+
+            // Recursively check next page for overflow
+            setTimeout(() => {
+                handleTextPagination($nextPage.find('.doc-element').first());
+            }, 100);
+        }
+    };
+
+    // ✅ ADD: Function to split text content intelligently
+    const splitTextElement = ($element, availableSpace) => {
+        const $content = $element.find('.element-content');
+        const $editableElements = $content.find('[contenteditable="true"]');
+
+        let remainingContent = '';
+        let overflowContent = '';
+        let currentHeight = 0;
+        let splitOccurred = false;
+
+        $editableElements.each(function () {
+            const $editable = $(this);
+            const tagName = this.tagName.toLowerCase();
+            const text = $editable.html();
+            const elementHeight = $editable.outerHeight(true);
+
+            if (!splitOccurred && currentHeight + elementHeight > availableSpace) {
+                // This element needs to be split
+                splitOccurred = true;
+
+                // Try to split at word boundaries
+                const words = text.split(' ');
+                let tempContent = '';
+                let splitIndex = 0;
+
+                // Create temporary element to measure height
+                const $temp = $editable.clone();
+                $temp.css({
+                    'position': 'absolute',
+                    'visibility': 'hidden',
+                    'width': $editable.width() + 'px'
+                });
+                $('body').append($temp);
+
+                for (let i = 0; i < words.length; i++) {
+                    $temp.html(tempContent + words[i] + ' ');
+                    if ($temp.outerHeight(true) + currentHeight > availableSpace) {
+                        splitIndex = i;
+                        break;
+                    }
+                    tempContent += words[i] + ' ';
+                }
+
+                $temp.remove();
+
+                // Create remaining and overflow content
+                const remainingWords = words.slice(0, splitIndex).join(' ');
+                const overflowWords = words.slice(splitIndex).join(' ');
+
+                if (remainingWords) {
+                    remainingContent += `<${tagName} contenteditable="true" style="${$editable.attr('style')}">${remainingWords}</${tagName}>`;
+                }
+
+                if (overflowWords) {
+                    overflowContent += `<${tagName} contenteditable="true" style="${$editable.attr('style')}">${overflowWords}</${tagName}>`;
+                }
+            } else if (splitOccurred) {
+                // All subsequent elements go to overflow
+                overflowContent += this.outerHTML;
+            } else {
+                // Element fits on current page
+                remainingContent += this.outerHTML;
+                currentHeight += elementHeight;
+            }
+        });
+
+        return {
+            overflow: splitOccurred,
+            remainingContent: remainingContent,
+            overflowContent: overflowContent
+        };
     };
 
     // ✅ NEW: Table manipulation functions
@@ -1996,6 +2581,8 @@ const TemplateDesigner = (() => {
         draggedType = null;
     };
 
+    let paginationTimer;
+
     const createElement = (type, container) => {
         elementCounter++;
         const elementId = `element-${elementCounter}`;
@@ -2260,10 +2847,15 @@ const TemplateDesigner = (() => {
 
         selectElement($element[0]);
 
-        // ✅ Check if element causes page overflow
+        //// ✅ Check if element causes page overflow
+        //setTimeout(() => {
+        //    checkPageOverflow($element);
+        //}, 50);
+        // ✅ NEW: Check for pagination after adding element
         setTimeout(() => {
-            checkPageOverflow($element);
-        }, 50);
+            handleTextPagination($element);
+            saveState();
+        }, 100);
 
         setTimeout(() => saveState(), 100);
     };
@@ -2428,9 +3020,38 @@ const TemplateDesigner = (() => {
         const newPageId = `page-${pageCount + 1}`;
 
         const newPage = `
-            <div class="page-container" id="${newPageId}" data-page="${pageCount + 1}">
+        <div class="page-container" id="${newPageId}" data-page="${pageCount + 1}" 
+             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+            <!-- Three-dot menu for page deletion -->
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${newPageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${newPageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${newPageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
             </div>
-        `;
+        </div>
+    `;
 
         $('#addPageBtn').before(newPage);
 
@@ -4245,7 +4866,8 @@ const TemplateDesigner = (() => {
                 return false;
             });
 
-            // ✅ NEW: Handle Enter key in contenteditable elements to ensure new paragraphs are editable
+            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
+            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
             $(document).on('keydown', '[contenteditable="true"]', function (e) {
                 // Only handle Enter key
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -4255,67 +4877,150 @@ const TemplateDesigner = (() => {
                     if (!selection.rangeCount) return;
 
                     const range = selection.getRangeAt(0);
+                    const currentElement = $(this);
 
-                    // Create a new paragraph with contenteditable="true"
+                    // ✅ REMOVED: The empty check that was preventing multiple lines
+                    // You can now press Enter as many times as you want
+
+                    // Create a proper paragraph element
                     const newPara = document.createElement('p');
                     newPara.setAttribute('contenteditable', 'true');
                     newPara.setAttribute('tabindex', '0');
 
-                    // Copy styles from current element
-                    const $current = $(this);
-                    newPara.style.fontFamily = $current.css('font-family') || 'Open Sans';
-                    newPara.style.fontSize = $current.css('font-size') || '14px';
-                    newPara.style.color = $current.css('color') || '#6b7280';
-                    newPara.style.marginBottom = '10px';
+                    // Copy ALL styles from current element
+                    const currentStyles = {
+                        fontFamily: currentElement.css('font-family') || 'Open Sans',
+                        fontSize: currentElement.css('font-size') || '14px',
+                        color: currentElement.css('color') || '#6b7280',
+                        fontWeight: currentElement.css('font-weight') || 'normal',
+                        fontStyle: currentElement.css('font-style') || 'normal',
+                        textDecoration: currentElement.css('text-decoration') || 'none',
+                        textAlign: currentElement.css('text-align') || 'left',
+                        lineHeight: currentElement.css('line-height') || '1.6',
+                        marginBottom: '10px'
+                    };
 
-                    // Add a zero-width space to make the paragraph focusable
-                    newPara.innerHTML = '&#8203;'; // Zero-width space
+                    // Apply all styles
+                    Object.keys(currentStyles).forEach(key => {
+                        newPara.style[key] = currentStyles[key];
+                    });
 
-                    // Delete selected content if any
-                    range.deleteContents();
+                    // Add a non-breaking space as initial content
+                    newPara.innerHTML = '&nbsp;';
 
-                    // Insert the new paragraph
-                    range.insertNode(newPara);
+                    // Get content after cursor
+                    const afterCursor = range.cloneRange();
+                    afterCursor.selectNodeContents(this);
+                    afterCursor.setStart(range.endContainer, range.endOffset);
+                    const afterContent = afterCursor.extractContents();
 
-                    // Move cursor to the new paragraph
-                    range.setStart(newPara, 0);
-                    range.setEnd(newPara, 0);
+                    // If there's content after cursor, put it in the new paragraph
+                    if (afterContent.textContent.trim().length > 0) {
+                        newPara.innerHTML = '';
+                        newPara.appendChild(afterContent);
+                    }
+
+                    // Insert the new paragraph after the current element
+                    $(this).after(newPara);
+
+                    // Place cursor at the start of new paragraph
+                    const newRange = document.createRange();
+                    newRange.setStart(newPara, 0);
+                    newRange.collapse(true);
                     selection.removeAllRanges();
-                    selection.addRange(range);
+                    selection.addRange(newRange);
 
                     // Focus the new paragraph
                     newPara.focus();
+
+                    // Force contenteditable
+                    newPara.contentEditable = 'true';
+
+                    console.log('✅ Created new paragraph - unlimited lines allowed');
 
                     // Save state after a short delay
                     setTimeout(() => saveState(), 100);
 
                     return false;
                 }
+
+                if (e.key === 'Backspace') {
+                    const $current = $(this);
+                    const text = $current.text().trim();
+                    const selection = window.getSelection();
+
+                    // If element is empty and cursor is at start
+                    if ((!text || text === '\u00A0') && selection.rangeCount > 0) {
+                        const range = selection.getRangeAt(0);
+
+                        if (range.startOffset === 0) {
+                            const $prev = $current.prev('[contenteditable="true"]');
+
+                            if ($prev.length) {
+                                e.preventDefault();
+
+                                // Remove current empty element
+                                $current.remove();
+
+                                // Place cursor at end of previous element
+                                const prevElement = $prev[0];
+                                const newRange = document.createRange();
+                                newRange.selectNodeContents(prevElement);
+                                newRange.collapse(false);
+                                selection.removeAllRanges();
+                                selection.addRange(newRange);
+
+                                prevElement.focus();
+
+                                setTimeout(() => saveState(), 100);
+
+                                return false;
+                            }
+                        }
+                    }
+                }
+            });
+
+            // ✅ Add cleanup button event handler in initEventListeners
+            $(document).on('click', '#btnCleanup', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                cleanupEmptyLines();
             });
 
             // ✅ NEW: Handle paste events to ensure pasted content is editable
-            // ✅ IMPROVED: Handle paste events and strip unwanted styles (background colors)
+            // ✅ FIXED: Paste handler that preserves cursor position
             $(document).on('paste', '[contenteditable="true"]', function (e) {
-                e.preventDefault(); // Prevent default paste behavior
+                e.preventDefault();
 
-                // Get the pasted content
                 const clipboardData = e.originalEvent.clipboardData || window.clipboardData;
                 const pastedData = clipboardData.getData('text/html') || clipboardData.getData('text/plain');
 
                 if (!pastedData) return;
 
-                console.log('📋 Pasted content:', pastedData);
+                console.log('📋 Pasting content at cursor position');
+
+                // ✅ CRITICAL: Save cursor position FIRST
+                const selection = window.getSelection();
+                if (!selection.rangeCount) return;
+
+                const range = selection.getRangeAt(0);
+                const cursorContainer = range.startContainer;
+                const cursorOffset = range.startOffset;
+
+                console.log('📍 Cursor position saved:', {
+                    container: cursorContainer,
+                    offset: cursorOffset
+                });
 
                 // Create a temporary div to parse the pasted HTML
                 const $temp = $('<div>').html(pastedData);
 
-                // ✅ CRITICAL: Remove ALL background colors and unwanted styles
+                // Remove ALL background colors from pasted content
                 $temp.find('*').each(function () {
-                    // Remove background color styles
                     $(this).css('background-color', '');
                     $(this).css('background', '');
 
-                    // Remove background-color from style attribute
                     const style = $(this).attr('style');
                     if (style) {
                         const cleanedStyle = style
@@ -4331,31 +5036,40 @@ const TemplateDesigner = (() => {
                     }
                 });
 
-                // Find all headings and paragraphs in the pasted content
+                // ✅ CHANGED: Only remove TRULY empty elements (no text AND no nested content)
                 $temp.find('h1, h2, h3, h4, h5, h6, p, div, span').each(function () {
-                    // Force contenteditable="true" on text elements
-                    if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
-                        $(this).attr('contenteditable', 'true');
-                        $(this).attr('tabindex', '0');
+                    const $el = $(this);
+                    const text = $el.text().trim();
+                    const html = $el.html().trim();
+                    const hasChildren = $el.children().length > 0;
+
+                    // ✅ NEW: Only remove if TRULY empty (no text AND no children)
+                    if (!text && !hasChildren && (!html || html === '<br>' || html === '&nbsp;')) {
+                        $el.remove();
+                        return;
+                    }
+
+                    // Force contenteditable on text elements
+                    if ($el.is('h1, h2, h3, h4, h5, h6, p')) {
+                        $el.attr('contenteditable', 'true');
+                        $el.attr('tabindex', '0');
                     }
 
                     // Copy default styles from current element
                     const $current = $(e.target).closest('[contenteditable="true"]');
                     if ($current.length) {
-                        // Only set font family if not already set
-                        if (!$(this).css('font-family') || $(this).css('font-family') === 'inherit') {
-                            $(this).css('font-family', $current.css('font-family') || 'Open Sans');
+                        if (!$el.css('font-family') || $el.css('font-family') === 'inherit') {
+                            $el.css('font-family', $current.css('font-family') || 'Open Sans');
                         }
 
-                        // Only set color if not already set
-                        if (!$(this).css('color') || $(this).css('color') === 'inherit') {
-                            $(this).css('color', $current.css('color') || '#111827');
+                        if (!$el.css('color') || $el.css('color') === 'inherit') {
+                            $el.css('color', $current.css('color') || '#111827');
                         }
                     }
 
-                    // ✅ ENSURE no background color remains
-                    $(this).css('background-color', '');
-                    $(this).css('background', '');
+                    // Ensure no background color remains
+                    $el.css('background-color', '');
+                    $el.css('background', '');
                 });
 
                 // Get the cleaned HTML
@@ -4366,31 +5080,53 @@ const TemplateDesigner = (() => {
                     cleanedHtml = `<p contenteditable="true" tabindex="0" style="font-family: 'Open Sans'; color: #111827; margin-bottom: 10px;">${cleanedHtml}</p>`;
                 }
 
-                // Insert the cleaned content at cursor position
-                const selection = window.getSelection();
-                if (!selection.rangeCount) return;
+                // ✅ CRITICAL: Use the saved cursor position to insert content
+                const newRange = document.createRange();
 
-                const range = selection.getRangeAt(0);
-                range.deleteContents();
+                try {
+                    // Restore the exact cursor position
+                    newRange.setStart(cursorContainer, cursorOffset);
+                    newRange.setEnd(cursorContainer, cursorOffset);
 
-                // Create a fragment from the cleaned HTML
-                const fragment = document.createRange().createContextualFragment(cleanedHtml);
-                range.insertNode(fragment);
+                    // Delete any selected content at cursor position
+                    newRange.deleteContents();
 
-                // Move cursor to the end of pasted content
-                range.collapse(false);
-                selection.removeAllRanges();
-                selection.addRange(range);
+                    // Create a fragment from the cleaned HTML
+                    const fragment = document.createRange().createContextualFragment(cleanedHtml);
 
-                // ✅ FINAL CLEANUP: Remove any remaining background colors
+                    // Insert at cursor position
+                    newRange.insertNode(fragment);
+
+                    // Move cursor to the end of pasted content
+                    newRange.collapse(false);
+                    selection.removeAllRanges();
+                    selection.addRange(newRange);
+
+                    console.log('✅ Content pasted at cursor position successfully');
+
+                } catch (error) {
+                    console.error('❌ Error pasting at cursor:', error);
+
+                    // Fallback: Insert at the end if cursor position fails
+                    const selection2 = window.getSelection();
+                    if (selection2.rangeCount > 0) {
+                        const range2 = selection2.getRangeAt(0);
+                        range2.deleteContents();
+                        const fragment = document.createRange().createContextualFragment(cleanedHtml);
+                        range2.insertNode(fragment);
+                        range2.collapse(false);
+                        selection2.removeAllRanges();
+                        selection2.addRange(range2);
+                    }
+                }
+
+                // Final cleanup
                 setTimeout(() => {
                     const $container = $(e.target).closest('.element-content');
                     $container.find('*').each(function () {
-                        // Force remove background colors
                         this.style.backgroundColor = '';
                         this.style.background = '';
 
-                        // Ensure text elements are editable
                         if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
                             this.contentEditable = 'true';
                             $(this).attr('contenteditable', 'true');
@@ -4398,13 +5134,18 @@ const TemplateDesigner = (() => {
                         }
                     });
 
-                    console.log('✅ All pasted elements cleaned and made editable');
+                    console.log('✅ Pasted content cleaned');
 
-                    // Save state after paste
-                    setTimeout(() => saveState(), 100);
+                    // Trigger pagination after paste
+                    const $element = $(e.target).closest('.doc-element');
+                    if ($element.length && $element.data('type') === 'text') {
+                        setTimeout(() => {
+                            handleTextPagination($element);
+                            setTimeout(() => saveState(), 100);
+                        }, 100);
+                    }
                 }, 50);
             });
-
         };
 
         // Update the return statement at the end of MediaStorage module (around line 2800)
@@ -6131,11 +6872,48 @@ const TemplateDesigner = (() => {
                             </div>
                         `;
                             $page.append(elementHtml);
+
+                            // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
+                            const $restoredElement = $page.find(`#${elementData.Id}`);
+
+                            if (elementData.Type === 'text' || elementData.Type === 'table') {
+                                // ✅ CRITICAL: Use .find() WITHOUT .addBack() to get ALL descendants
+                                // Then manually check each element
+                                $restoredElement.find('*').each(function () {
+                                    const tagName = this.tagName.toLowerCase();
+
+                                    // Make text containers editable
+                                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
+                                        // ✅ FORCE contenteditable THREE ways for maximum compatibility
+                                        this.contentEditable = 'true';
+                                        this.setAttribute('contenteditable', 'true');
+                                        $(this).attr('contenteditable', 'true').attr('tabindex', '0');
+
+                                        console.log(`✅ Restored contenteditable on ${tagName} (${$(this).text().substring(0, 30)}...)`);
+                                    }
+                                });
+
+                                // ✅ ALSO check direct children of element-content
+                                $restoredElement.find('.element-content').children().each(function () {
+                                    const tagName = this.tagName.toLowerCase();
+
+                                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'].includes(tagName)) {
+                                        // Check if this element contains text
+                                        if ($(this).children().length === 0 || $(this).find('h1, h2, h3, h4, h5, h6, p').length === 0) {
+                                            this.contentEditable = 'true';
+                                            this.setAttribute('contenteditable', 'true');
+                                            $(this).attr('contenteditable', 'true').attr('tabindex', '0');
+
+                                            console.log(`✅ Restored contenteditable on root ${tagName}`);
+                                        }
+                                    }
+                                });
+                            }
                         });
                     });
-                }
 
-                console.log('✅ Template loaded successfully');
+                    console.log('✅ Template loaded successfully with ALL elements editable');
+                }
             } else {
                 throw new Error(result.Message || 'Failed to load template');
             }
