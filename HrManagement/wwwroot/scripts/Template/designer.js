@@ -28,6 +28,9 @@ const TemplateDesigner = (() => {
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
 
+        // ✅ ADD THIS LINE HERE - Add menu to existing pages on initialization
+        addMenuToExistingPages();
+
         setTimeout(() => {
             if (!isInitializing) {
                 saveState();
@@ -269,6 +272,66 @@ const TemplateDesigner = (() => {
         $('#btnAddElement').off('click').on('click', () => toggleSidebar('left'));
         $('#closeSidebar').off('click').on('click', () => $('#leftSidebar').addClass('hidden'));
         $('#closeProperties').off('click').on('click', () => $('#rightPanel').addClass('hidden'));
+
+        // Add these event handlers inside the initEventListeners function
+
+        // Page menu button click
+        $(document).off('click.pageMenuBtn').on('click.pageMenuBtn', '.page-menu-btn', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            const $menu = $(`.page-dropdown-menu[data-page-id="${pageId}"]`);
+
+            // Close all other menus
+            $('.page-dropdown-menu').not($menu).hide();
+
+            // Toggle this menu
+            $menu.toggle();
+
+            console.log('📋 Page menu toggled for:', pageId);
+        });
+
+        // Page delete option click
+        $(document).off('click.pageDeleteOption').on('click.pageDeleteOption', '.page-delete-option', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+
+            // Hide the menu
+            $('.page-dropdown-menu').hide();
+
+            // Show confirmation modal
+            if (pageId) {
+                console.log('🗑️ Delete clicked for page:', pageId);
+                showDeletePageConfirmation(pageId);
+            }
+        });
+
+        // Close dropdown when clicking outside
+        $(document).off('click.closePageDropdown').on('click.closePageDropdown', function (e) {
+            if (!$(e.target).closest('.page-menu-container').length) {
+                $('.page-dropdown-menu').hide();
+            }
+        });
+
+        // Hover effects
+        $(document).off('mouseenter.pageMenuBtn').on('mouseenter.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', '#f3f4f6');
+        });
+
+        $(document).off('mouseleave.pageMenuBtn').on('mouseleave.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', 'white');
+        });
+
+        $(document).off('mouseenter.pageDeleteOption').on('mouseenter.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', '#fef2f2');
+        });
+
+        $(document).off('mouseleave.pageDeleteOption').on('mouseleave.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', 'transparent');
+        });
 
         // ✅ FIX 2: Prevent duplicate handlers on document-level events
         //$(document).on('click', '.doc-element:not([data-type="image"])', function (e) {
@@ -621,7 +684,7 @@ const TemplateDesigner = (() => {
             }
         });
 
-        $('#addPageBtn').on('click', addNewPage);
+        $('#addPageBtn').off('click').on('click', addNewPage);
 
         $('#btnSave').off('click').on('click', saveTemplate);
         $('#btnPublish').on('click', publishTemplate);
@@ -1093,6 +1156,266 @@ const TemplateDesigner = (() => {
 
             return false;
         });
+    };
+
+    // Add this function after the initEventListeners function
+
+    // Show delete page confirmation modal
+    function showDeletePageConfirmation(pageId) {
+        const $page = $(`#${pageId}`);
+        const pageNumber = $page.data('page');
+        const elementCount = $page.find('.doc-element').length;
+
+        const modalHtml = `
+        <div id="deletePageModal" class="modal" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10000; align-items: center; justify-content: center;">
+            <div class="modal-content" style="max-width: 500px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #111827;">Delete Page</h3>
+                    <button class="btn-close-delete-page-modal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #6b7280;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding: 20px;">
+                    <p style="margin: 0 0 20px 0; color: #374151;">
+                        Are you sure you want to delete <strong>Page ${pageNumber}</strong>?
+                        ${elementCount > 0 ? `<br><br>This page contains <strong>${elementCount} element${elementCount > 1 ? 's' : ''}</strong> that will also be deleted.` : ''}
+                        <br><br>This action cannot be undone.
+                    </p>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button class="btn-cancel-delete-page" style="padding: 10px 20px; background: #f3f4f6; color: #374151; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Cancel</button>
+                        <button class="btn-confirm-delete-page" data-page-id="${pageId}" style="padding: 10px 20px; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">Delete Page</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        // Remove any existing modal
+        $('#deletePageModal').remove();
+
+        // Append new modal to body
+        $('body').append(modalHtml);
+
+        // Close modal handlers
+        $(document).off('click.closeDeletePageModal').on('click.closeDeletePageModal', '.btn-close-delete-page-modal, .btn-cancel-delete-page', function () {
+            $('#deletePageModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+        });
+
+        // Confirm delete handler
+        $(document).off('click.confirmDeletePage').on('click.confirmDeletePage', '.btn-confirm-delete-page', function () {
+            const pageToDelete = $(this).data('page-id');
+
+            // Close modal
+            $('#deletePageModal').fadeOut(200, function () {
+                $(this).remove();
+            });
+
+            // Delete the page
+            deletePage(pageToDelete);
+        });
+
+        // Close on background click
+        $(document).off('click.deletePageModalOverlay').on('click.deletePageModalOverlay', '#deletePageModal', function (e) {
+            if ($(e.target).is('#deletePageModal')) {
+                $(this).fadeOut(200, function () {
+                    $(this).remove();
+                });
+            }
+        });
+    }
+
+    // Add this function after the showDeletePageConfirmation function
+
+    // Delete a page and all its content
+    // Delete a page and all its content
+    const deletePage = (pageId) => {
+        const $page = $(`#${pageId}`);
+        const pageNumber = $page.data('page');
+
+        // Prevent deleting if it's the only page
+        if ($('.page-container').length <= 1) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Cannot delete the last page');
+            } else {
+                alert('Cannot delete the last page');
+            }
+            return;
+        }
+
+        console.log('🗑️ Deleting page:', pageId);
+
+        // Remove the page
+        $page.remove();
+
+        // Renumber remaining pages AND update menu attributes
+        $('.page-container').each(function (index) {
+            const newPageNumber = index + 1;
+            const newPageId = `page-${newPageNumber}`;
+
+            $(this).data('page', newPageNumber);
+            $(this).attr('id', newPageId);
+
+            // ✅ CRITICAL FIX: Update ALL menu-related data attributes
+            const $menuBtn = $(this).find('.page-menu-btn');
+            const $dropdownMenu = $(this).find('.page-dropdown-menu');
+            const $deleteOption = $(this).find('.page-delete-option');
+
+            if ($menuBtn.length) {
+                $menuBtn.attr('data-page-id', newPageId);
+                $menuBtn.data('page-id', newPageId);
+            }
+
+            if ($dropdownMenu.length) {
+                $dropdownMenu.attr('data-page-id', newPageId);
+                $dropdownMenu.data('page-id', newPageId);
+            }
+
+            if ($deleteOption.length) {
+                $deleteOption.attr('data-page-id', newPageId);
+                $deleteOption.data('page-id', newPageId);
+            }
+
+            console.log(`✅ Updated page ${index + 1}: ID=${newPageId}`);
+        });
+
+        // ✅ NEW: Force re-initialization of event handlers
+        reinitializePageMenuHandlers();
+
+        // Show success message
+        if (typeof toastr !== 'undefined') {
+            toastr.success('Page deleted successfully');
+        }
+
+        // Save state
+        setTimeout(() => saveState(), 100);
+
+        console.log('✅ Page deleted and remaining pages renumbered');
+    };
+
+    // ✅ NEW: Function to reinitialize page menu event handlers
+    const reinitializePageMenuHandlers = () => {
+        console.log('🔄 Reinitializing page menu handlers...');
+
+        // Remove ALL existing handlers first to prevent duplicates
+        $(document).off('click.pageMenuBtn');
+        $(document).off('click.pageDeleteOption');
+        $(document).off('click.closePageDropdown');
+        $(document).off('mouseenter.pageMenuBtn');
+        $(document).off('mouseleave.pageMenuBtn');
+        $(document).off('mouseenter.pageDeleteOption');
+        $(document).off('mouseleave.pageDeleteOption');
+
+        // Re-attach handlers
+        $(document).on('click.pageMenuBtn', '.page-menu-btn', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            console.log('📋 Menu clicked for:', pageId, '(after reattach)');
+
+            const $menu = $(`.page-dropdown-menu[data-page-id="${pageId}"]`);
+
+            // Close all other menus
+            $('.page-dropdown-menu').not($menu).hide();
+
+            // Toggle this menu
+            $menu.toggle();
+        });
+
+        $(document).on('click.pageDeleteOption', '.page-delete-option', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const pageId = $(this).data('page-id');
+            console.log('🗑️ Delete clicked for:', pageId, '(after reattach)');
+
+            // Hide the menu
+            $('.page-dropdown-menu').hide();
+
+            // Show confirmation modal
+            if (pageId) {
+                showDeletePageConfirmation(pageId);
+            }
+        });
+
+        $(document).on('click.closePageDropdown', function (e) {
+            if (!$(e.target).closest('.page-menu-container').length) {
+                $('.page-dropdown-menu').hide();
+            }
+        });
+
+        // Hover effects
+        $(document).on('mouseenter.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', '#f3f4f6');
+        });
+
+        $(document).on('mouseleave.pageMenuBtn', '.page-menu-btn', function () {
+            $(this).css('background', 'white');
+        });
+
+        $(document).on('mouseenter.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', '#fef2f2');
+        });
+
+        $(document).on('mouseleave.pageDeleteOption', '.page-delete-option', function () {
+            $(this).css('background', 'transparent');
+        });
+
+        console.log('✅ Page menu handlers reinitialized');
+    };
+
+    // Add this function after the deletePage function (around line 2750)
+
+    // ✅ NEW: Add menu to existing pages
+    const addMenuToExistingPages = () => {
+        $('.page-container').each(function () {
+            const $page = $(this);
+            const pageId = $page.attr('id');
+
+            // Skip if menu already exists
+            if ($page.find('.page-menu-container').length > 0) {
+                return;
+            }
+
+            // ✅ OPTIONAL: Don't add menu to first page (remove this if-block if you want menu on ALL pages)
+            if ($page.data('page') === 1) {
+                return;
+            }
+
+            const menuHtml = `
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${pageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${pageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${pageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
+        `;
+
+            $page.append(menuHtml);
+        });
+
+        console.log('✅ Menus added to existing pages');
     };
 
     // ✅ ADD: New function to handle automatic text pagination
@@ -2597,6 +2920,34 @@ const TemplateDesigner = (() => {
         const newPage = `
         <div class="page-container" id="${newPageId}" data-page="${pageCount + 1}" 
              style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+            <!-- Three-dot menu for page deletion -->
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${newPageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${newPageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${newPageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
         </div>
     `;
 
