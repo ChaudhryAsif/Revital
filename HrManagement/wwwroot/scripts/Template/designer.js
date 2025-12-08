@@ -348,14 +348,27 @@ const TemplateDesigner = (() => {
         });
 
         $(document).on('keydown', function (e) {
+            // ✅ Define allowed navigation/editing keys
+            const allowedKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown',
+                'Enter', 'Tab'];
+
             if ($(e.target).attr('contenteditable') === 'true') {
+                // ✅ FIRST: Check for undo/redo shortcuts
                 if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'y')) {
-                    // Allow undo/redo
-                } else {
-                    return;
+                    // Don't return - let it fall through to handlers below
+                }
+                // ✅ SECOND: Allow navigation and editing keys
+                else if (allowedKeys.includes(e.key)) {
+                    return; // Let the browser handle these naturally
+                }
+                // ✅ THIRD: Block all other keys when editing
+                else {
+                    return; // Block other global shortcuts
                 }
             }
 
+            // ✅ Global keyboard shortcuts (undo/redo)
             if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 undo();
