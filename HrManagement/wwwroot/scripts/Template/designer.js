@@ -653,6 +653,8 @@ const TemplateDesigner = (() => {
             e.preventDefault();
         });
 
+        // ✅ FIXED: Text formatting toolbar handler (around line 440)
+        // ✅ FIXED: Text formatting toolbar handler (around line 455)
         $('.text-formatting-toolbar').on('click', '[data-command]', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -664,8 +666,32 @@ const TemplateDesigner = (() => {
                 $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
                 $(this).addClass('active');
             } else if (['bold', 'italic', 'underline', 'strikeThrough'].includes(command)) {
+                // ✅ FIX: Always try to restore selection if it exists
+                if (savedSelection) {
+                    try {
+                        const selection = window.getSelection();
+                        selection.removeAllRanges();
+                        selection.addRange(savedSelection.cloneRange()); // ✅ Use cloneRange()
+                        console.log('✅ Restored selection for button click');
+                    } catch (error) {
+                        console.error('❌ Failed to restore selection:', error);
+                    }
+                }
+
+                // ✅ Apply formatting (this will work on the restored selection)
                 handleTextFormatting(command);
+
+                // Toggle button state
                 $(this).toggleClass('active');
+
+                // ✅ Save new selection after formatting
+                setTimeout(() => {
+                    const selection = window.getSelection();
+                    if (selection.rangeCount > 0) {
+                        savedSelection = selection.getRangeAt(0).cloneRange();
+                        console.log('✅ Saved new selection after formatting');
+                    }
+                }, 10);
             } else {
                 document.execCommand(command, false, null);
                 $(this).toggleClass('active');
@@ -678,18 +704,48 @@ const TemplateDesigner = (() => {
             const selectedFont = $(this).val();
 
             const selection = window.getSelection();
-            if (selection.rangeCount > 0 && selectedElement) {
+
+            // ✅ FIX 1: Check if there's a valid selection with text
+            if (selection.rangeCount > 0 && !selection.isCollapsed && selectedElement) {
+                // User has selected text - apply font to selection only
+                const range = selection.getRangeAt(0);
+
+                // Wrap selection in a span with the font family
+                const span = document.createElement('span');
+                span.style.fontFamily = selectedFont;
+
+                try {
+                    const selectedContent = range.extractContents();
+                    span.appendChild(selectedContent);
+                    range.insertNode(span);
+
+                    // Restore selection
+                    const newRange = document.createRange();
+                    newRange.selectNodeContents(span);
+                    selection.removeAllRanges();
+                    selection.addRange(newRange);
+
+                    console.log('✅ Font family applied to selection:', selectedFont);
+                } catch (e) {
+                    console.error('Error applying font to selection:', e);
+                }
+            } else if (selectedElement) {
+                // No selection - apply to entire editable element
                 const $element = $(selectedElement);
-                const $editableElement = $(selection.anchorNode).closest('[contenteditable="true"]');
+                const $editableElement = $(document.activeElement).closest('[contenteditable="true"]');
 
                 if ($editableElement.length && $element.find($editableElement).length) {
+                    // Apply to focused editable element
                     $editableElement.css('font-family', selectedFont);
                 } else {
+                    // Apply to all editable elements in selected element
                     $element.find('[contenteditable="true"]').css('font-family', selectedFont);
                 }
 
-                setTimeout(() => saveState(), 100);
+                console.log('✅ Font family applied to element:', selectedFont);
             }
+
+            setTimeout(() => saveState(), 100);
         });
 
         $('#fontSize').on('change', function () {
@@ -740,6 +796,7 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
+        // ✅ ENHANCED: click/focus handler (around line 610)
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
             if ($(e.target).is('a')) {
                 return;
@@ -754,19 +811,46 @@ const TemplateDesigner = (() => {
                 } else {
                     updateTextStyleDropdown(this);
                 }
+
+                // ✅ NEW: Save selection whenever element is focused
+                const selection = window.getSelection();
+                if (selection.rangeCount > 0) {
+                    savedSelection = selection.getRangeAt(0).cloneRange();
+                }
             }
         });
 
+        // ✅ NEW: Prevent toolbar buttons from stealing focus (add around line 450)
+        $('.text-formatting-toolbar').on('mousedown', '[data-command]', function (e) {
+            // Prevent default mousedown behavior which would steal focus
+            e.preventDefault();
+        });
+
+        // ✅ ENHANCED: mouseup handler (around line 620)
+        // ✅ CRITICAL FIX: mouseup handler (line ~640)
+        // Line ~640 - REMOVE the setTimeout wrapper
         $(document).on('mouseup', '[contenteditable="true"]', function (e) {
             if ($(e.target).is('a')) {
                 return;
             }
 
-            updateTextStyleDropdown(this);
+            // ✅ SAVE IMMEDIATELY - NO DELAY
+            const selection = window.getSelection();
 
+            if (selection.rangeCount > 0) {
+                savedSelection = selection.getRangeAt(0).cloneRange();
+                updateTextStyleDropdown(this);
+
+                console.log('📍 Selection saved IMMEDIATELY on mouseup');
+            }
+        });
+
+        // ✅ ALSO save selection when toolbar area is entered
+        $(document).on('mouseenter', '.text-formatting-toolbar', function () {
             const selection = window.getSelection();
             if (selection.rangeCount > 0 && !selection.isCollapsed) {
                 savedSelection = selection.getRangeAt(0).cloneRange();
+                console.log('📍 Selection saved on toolbar hover');
             }
         });
 
@@ -3063,6 +3147,7 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ CORRECTED: Simply add a new blank page after the current page
+    // ✅ CORRECTED: Add page break with menu
     const addPageBreak = (container) => {
         // Get the page where the page break was added
         const $currentPage = $(container);
@@ -3081,14 +3166,49 @@ const TemplateDesigner = (() => {
             const newPageNum = oldPageNum + 1;
             $(this).data('page', newPageNum);
             $(this).attr('id', `page-${newPageNum}`);
+
+            // ✅ UPDATE: Also update menu data attributes
+            $(this).find('.page-menu-btn').attr('data-page-id', `page-${newPageNum}`).data('page-id', `page-${newPageNum}`);
+            $(this).find('.page-dropdown-menu').attr('data-page-id', `page-${newPageNum}`).data('page-id', `page-${newPageNum}`);
+            $(this).find('.page-delete-option').attr('data-page-id', `page-${newPageNum}`).data('page-id', `page-${newPageNum}`);
         });
 
         // Create a completely new blank page immediately after current page
         const newPageNumber = currentPageNumber + 1;
         const newPageId = `page-${newPageNumber}`;
 
+        // ✅ FIX: Include the page menu in the new page
         const newPage = `
-        <div class="page-container" id="${newPageId}" data-page="${newPageNumber}">
+        <div class="page-container" id="${newPageId}" data-page="${newPageNumber}" 
+             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+            <!-- Three-dot menu for page deletion -->
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${newPageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${newPageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${newPageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
         </div>
     `;
 
@@ -3099,12 +3219,15 @@ const TemplateDesigner = (() => {
         pageEl.addEventListener('dragover', handleDragOver);
         pageEl.addEventListener('drop', handleDrop);
 
+        // ✅ CRITICAL: Reinitialize event handlers for the new menu
+        reinitializePageMenuHandlers();
+
         // Update the "Add Page" button position (it should be at the end)
         $('#addPageBtn').appendTo('#documentCanvas');
 
         setTimeout(() => saveState(), 100);
 
-        console.log('✅ New blank page added:', newPageId);
+        console.log('✅ New blank page with menu added:', newPageId);
     };
 
     //const saveTemplate = async () => {
@@ -3292,7 +3415,17 @@ const TemplateDesigner = (() => {
     const updateTextStyleDropdown = (element) => {
         if (!element) return;
 
-        const tagName = element.tagName.toLowerCase();
+        const selection = window.getSelection();
+        let targetElement = element;
+
+        // ✅ FIX 4: If text is selected, get the parent element of selection
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
+            targetElement = container.nodeType === 3 ? container.parentElement : container;
+        }
+
+        const tagName = targetElement.tagName.toLowerCase();
 
         const tagToStyle = {
             'h1': 'heading1',
@@ -3305,11 +3438,11 @@ const TemplateDesigner = (() => {
         };
 
         const style = tagToStyle[tagName] || 'normal';
-
         $('#textStyle').val(style);
 
-        const $el = $(element);
+        const $el = $(targetElement);
 
+        // Update font family dropdown
         const fontFamily = $el.css('font-family');
         if (fontFamily) {
             const cleanFont = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
@@ -3332,6 +3465,7 @@ const TemplateDesigner = (() => {
             $('#fontFamily').val('Open Sans');
         }
 
+        // Update font size
         const fontSize = $el.css('font-size');
         if (fontSize) {
             const sizeInPx = Math.round(parseFloat(fontSize)) + 'px';
@@ -3343,6 +3477,7 @@ const TemplateDesigner = (() => {
             }
         }
 
+        // Update line spacing
         const lineHeight = $el.css('line-height');
         if (lineHeight && $('#lineSpacing').length) {
             let lineHeightValue = lineHeight;
@@ -3361,6 +3496,7 @@ const TemplateDesigner = (() => {
             }
         }
 
+        // Update text color
         const color = $el.css('color');
         if (color && $('#textColor').length) {
             const hexColor = rgbToHex(color);
@@ -3368,6 +3504,7 @@ const TemplateDesigner = (() => {
             $('#textColorIndicator').css('background-color', hexColor);
         }
 
+        // Update text alignment
         const textAlign = $el.css('text-align') || 'left';
         $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
 
@@ -3383,103 +3520,93 @@ const TemplateDesigner = (() => {
             $(`.text-formatting-toolbar [data-command="${alignCommand}"]`).addClass('active');
         }
 
-        updateFormattingButtons(element);
+        // Update formatting buttons
+        updateFormattingButtons(targetElement);
     };
-
 
     // ✅ COMPLETED: Update formatting buttons - ADD THIS COMPLETION
     const updateFormattingButtons = (element) => {
+        if (!element) return;
+
         const $el = $(element);
+        const selection = window.getSelection();
 
-        const fontWeight = $el.css('font-weight');
-        const isBold = parseInt(fontWeight) >= 600 || fontWeight === 'bold';
+        // ✅ FIX 3: Check both element styles AND selected text styles
+        let isBold = false;
+        let isItalic = false;
+        let isUnderline = false;
+        let isStrikethrough = false;
+
+        // Check if text is selected
+        if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // Check styles of selected text by creating a temporary element
+            const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
+            const parentElement = container.nodeType === 3 ? container.parentElement : container;
+
+            // Check computed styles of the parent element
+            const computedStyle = window.getComputedStyle(parentElement);
+
+            isBold = parseInt(computedStyle.fontWeight) >= 600 || computedStyle.fontWeight === 'bold';
+            isItalic = computedStyle.fontStyle === 'italic';
+            isUnderline = computedStyle.textDecoration.includes('underline') ||
+                computedStyle.textDecorationLine.includes('underline');
+            isStrikethrough = computedStyle.textDecoration.includes('line-through') ||
+                computedStyle.textDecorationLine.includes('line-through');
+        } else {
+            // No selection - check element styles
+            const fontWeight = $el.css('font-weight');
+            isBold = parseInt(fontWeight) >= 600 || fontWeight === 'bold';
+
+            const fontStyle = $el.css('font-style');
+            isItalic = fontStyle === 'italic';
+
+            const textDecoration = $el.css('text-decoration');
+            isUnderline = textDecoration.includes('underline');
+            isStrikethrough = textDecoration.includes('line-through');
+        }
+
+        // Update button states
         $('[data-command="bold"]').toggleClass('active', isBold);
-
-        const fontStyle = $el.css('font-style');
-        const isItalic = fontStyle === 'italic';
         $('[data-command="italic"]').toggleClass('active', isItalic);
-
-        const textDecoration = $el.css('text-decoration');
-        const isUnderline = textDecoration.includes('underline');
         $('[data-command="underline"]').toggleClass('active', isUnderline);
-
-        const isStrikethrough = textDecoration.includes('line-through');
         $('[data-command="strikeThrough"]').toggleClass('active', isStrikethrough);
+
+        console.log('✅ Formatting buttons updated:', { isBold, isItalic, isUnderline, isStrikethrough });
     };
 
     // ✅ Handle text formatting for bold, italic, underline, strikethrough - ADD THIS NEW FUNCTION
+    // ✅ FIXED: Handle text formatting - only apply to selected text (around line 2750)
     const handleTextFormatting = (command) => {
         if (!selectedElement) return;
 
         const selection = window.getSelection();
 
+        // ✅ CRITICAL FIX: ONLY apply formatting if text is actually selected
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // User has selected text - use document.execCommand
+            console.log(`✅ Applying ${command} to selected text`);
+
+            // Use execCommand for selected text (this is the standard way)
             document.execCommand(command, false, null);
 
+            // ✅ IMPORTANT: Update toolbar button state after applying
             setTimeout(() => {
                 const element = $(selection.anchorNode).closest('[contenteditable="true"]')[0];
                 if (element) {
                     updateFormattingButtons(element);
                 }
             }, 10);
+
+            // Save state
+            setTimeout(() => saveState(), 100);
         } else {
-            const focusedElement = document.activeElement;
+            // ✅ NEW: No selection - do NOTHING (don't apply to entire element)
+            console.warn('⚠️ No text selected. Please select text to apply formatting.');
 
-            if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
-                const $el = $(focusedElement);
-
-                switch (command) {
-                    case 'bold':
-                        const currentWeight = $el.css('font-weight');
-                        const isBold = parseInt(currentWeight) >= 600 || currentWeight === 'bold';
-                        $el.css('font-weight', isBold ? 'normal' : 'bold');
-                        break;
-
-                    case 'italic':
-                        const currentStyle = $el.css('font-style');
-                        $el.css('font-style', currentStyle === 'italic' ? 'normal' : 'italic');
-                        break;
-
-                    case 'underline':
-                        const currentDecoration = $el.css('text-decoration-line') || $el.css('text-decoration');
-                        const hasUnderline = currentDecoration.includes('underline');
-
-                        if (hasUnderline) {
-                            if (currentDecoration.includes('line-through')) {
-                                $el.css('text-decoration', 'line-through');
-                            } else {
-                                $el.css('text-decoration', 'none');
-                            }
-                        } else {
-                            if (currentDecoration.includes('line-through')) {
-                                $el.css('text-decoration', 'underline line-through');
-                            } else {
-                                $el.css('text-decoration', 'underline');
-                            }
-                        }
-                        break;
-
-                    case 'strikeThrough':
-                        const currentDeco = $el.css('text-decoration-line') || $el.css('text-decoration');
-                        const hasStrike = currentDeco.includes('line-through');
-
-                        if (hasStrike) {
-                            if (currentDeco.includes('underline')) {
-                                $el.css('text-decoration', 'underline');
-                            } else {
-                                $el.css('text-decoration', 'none');
-                            }
-                        } else {
-                            if (currentDeco.includes('underline')) {
-                                $el.css('text-decoration', 'underline line-through');
-                            } else {
-                                $el.css('text-decoration', 'line-through');
-                            }
-                        }
-                        break;
-                }
-
-                updateFormattingButtons(focusedElement);
+            // ✅ OPTIONAL: Show a brief warning to user
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Please select text first');
             }
         }
     };
