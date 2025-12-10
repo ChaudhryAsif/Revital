@@ -705,53 +705,147 @@ const TemplateDesigner = (() => {
             setTimeout(() => saveState(), 100);
         });
 
+        // Replace the font family change handler (around line 520-565)
         $('#fontFamily').on('change', function () {
             const selectedFont = $(this).val();
 
-            const selection = window.getSelection();
+            if (!selectedElement) {
+                console.warn('⚠️ No element selected');
+                return;
+            }
 
-            // ✅ FIX 1: Check if there's a valid selection with text
-            if (selection.rangeCount > 0 && !selection.isCollapsed && selectedElement) {
+            const selection = window.getSelection();
+            const $element = $(selectedElement);
+
+            // ✅ NEW: Ensure the font is loaded in the document
+            ensureFontLoaded(selectedFont);
+
+            // ✅ FIX 1: Handle text selection case
+            if (selection.rangeCount > 0 && !selection.isCollapsed) {
                 // User has selected text - apply font to selection only
                 const range = selection.getRangeAt(0);
 
-                // Wrap selection in a span with the font family
-                const span = document.createElement('span');
-                span.style.fontFamily = selectedFont;
-
                 try {
+                    // Save the selection first
+                    savedSelection = range.cloneRange();
+
+                    // Create a span wrapper with the font
+                    const span = document.createElement('span');
+                    span.style.fontFamily = `"${selectedFont}", sans-serif`; // ✅ Use quotes and fallback
+
+                    // Extract and wrap the selected content
                     const selectedContent = range.extractContents();
                     span.appendChild(selectedContent);
                     range.insertNode(span);
 
-                    // Restore selection
+                    // Restore selection to the new span
                     const newRange = document.createRange();
                     newRange.selectNodeContents(span);
                     selection.removeAllRanges();
                     selection.addRange(newRange);
 
+                    // Save new selection
+                    savedSelection = newRange.cloneRange();
+
                     console.log('✅ Font family applied to selection:', selectedFont);
                 } catch (e) {
-                    console.error('Error applying font to selection:', e);
+                    console.error('❌ Error applying font to selection:', e);
                 }
-            } else if (selectedElement) {
-                // No selection - apply to entire editable element
-                const $element = $(selectedElement);
-                const $editableElement = $(document.activeElement).closest('[contenteditable="true"]');
+            } else {
+                // ✅ FIX 2: No selection - apply to active or all editable elements
+                const focusedElement = document.activeElement;
 
-                if ($editableElement.length && $element.find($editableElement).length) {
-                    // Apply to focused editable element
-                    $editableElement.css('font-family', selectedFont);
+                if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
+                    // Apply to the currently focused editable element
+                    applyFontToElement(focusedElement, selectedFont);
+
+                    console.log('✅ Font family applied to focused element:', selectedFont);
                 } else {
-                    // Apply to all editable elements in selected element
-                    $element.find('[contenteditable="true"]').css('font-family', selectedFont);
-                }
+                    // Apply to all editable elements in the selected element
+                    $element.find('[contenteditable="true"]').each(function () {
+                        applyFontToElement(this, selectedFont);
+                    });
 
-                console.log('✅ Font family applied to element:', selectedFont);
+                    console.log('✅ Font family applied to all editable elements:', selectedFont);
+                }
             }
 
+            // ✅ CRITICAL: Update the dropdown to reflect current value
+            $('#fontFamily').val(selectedFont);
+
+            // ✅ CRITICAL: Save state after applying
             setTimeout(() => saveState(), 100);
         });
+
+        // ✅ NEW: Helper function to apply font with proper formatting
+        function applyFontToElement(element, fontName) {
+            const $el = $(element);
+
+            // ✅ Apply font with quotes and fallback
+            const fontFamily = `"${fontName}", sans-serif`;
+
+            // Apply using multiple methods for maximum compatibility
+            $el.css('font-family', fontFamily);
+            element.style.fontFamily = fontFamily;
+            element.style.setProperty('font-family', fontFamily, 'important');
+
+            console.log(`✅ Applied font to ${element.tagName}:`, fontFamily);
+        }
+
+        // ✅ NEW: Ensure font is loaded in the document
+        function ensureFontLoaded(fontName) {
+            // Check if font link already exists
+            const existingLink = document.querySelector(`link[data-font="${fontName}"]`);
+
+            if (existingLink) {
+                console.log('✅ Font already loaded:', fontName);
+                return;
+            }
+
+            // ✅ Map of fonts to Google Fonts URLs
+            const googleFonts = {
+                'Roboto': 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
+                'Lato': 'https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap',
+                'Montserrat': 'https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap',
+                'Oswald': 'https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap',
+                'Source Sans Pro': 'https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@300;400;600;700&display=swap',
+                'Raleway': 'https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700&display=swap',
+                'PT Sans': 'https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap',
+                'Merriweather': 'https://fonts.googleapis.com/css2?family=Merriweather:wght@300;400;700;900&display=swap',
+                'Ubuntu': 'https://fonts.googleapis.com/css2?family=Ubuntu:wght@300;400;500;700&display=swap',
+                'Playfair Display': 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&display=swap',
+                'Nunito': 'https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&display=swap',
+                'Poppins': 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap',
+                'Lora': 'https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&display=swap'
+            };
+
+            // Check if this font needs to be loaded from Google Fonts
+            const fontUrl = googleFonts[fontName];
+
+            if (fontUrl) {
+                // Create link element to load font
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = fontUrl;
+                link.setAttribute('data-font', fontName);
+
+                document.head.appendChild(link);
+
+                console.log('✅ Loading font from Google Fonts:', fontName);
+
+                // Wait for font to load before applying
+                link.onload = () => {
+                    console.log('✅ Font loaded successfully:', fontName);
+                };
+
+                link.onerror = () => {
+                    console.error('❌ Failed to load font:', fontName);
+                };
+            } else {
+                // System font - no need to load
+                console.log('✅ Using system font:', fontName);
+            }
+        }
 
         $('#fontSize').on('change', function () {
             const selection = window.getSelection();
@@ -3423,7 +3517,7 @@ const TemplateDesigner = (() => {
         const selection = window.getSelection();
         let targetElement = element;
 
-        // ✅ FIX 4: If text is selected, get the parent element of selection
+        // If text is selected, get the parent element of selection
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
             const range = selection.getRangeAt(0);
             const container = range.commonAncestorContainer;
@@ -3447,52 +3541,81 @@ const TemplateDesigner = (() => {
 
         const $el = $(targetElement);
 
-        // Update font family dropdown
-        const fontFamily = $el.css('font-family');
+        // ✅ IMPROVED: Better font family detection with proper cleanup
+        const fontFamily = window.getComputedStyle(targetElement).fontFamily || $el.css('font-family');
+
         if (fontFamily) {
-            const cleanFont = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+            // ✅ Clean the font family string more aggressively
+            let cleanFont = fontFamily
+                .split(',')[0]              // Get first font in stack
+                .replace(/['"]/g, '')       // Remove quotes
+                .replace(/\\/g, '')         // Remove backslashes
+                .trim();                     // Remove whitespace
+
+            console.log('🔍 Raw font family:', fontFamily);
+            console.log('🔍 Cleaned font:', cleanFont);
 
             let fontMatched = false;
+
+            // ✅ Try exact match first (case-insensitive)
             $('#fontFamily option').each(function () {
-                const optionValue = $(this).val();
+                const optionValue = $(this).val().trim();
+                const optionText = $(this).text().trim();
+
                 if (optionValue.toLowerCase() === cleanFont.toLowerCase() ||
-                    optionValue.replace(/['"]/g, '').toLowerCase() === cleanFont.toLowerCase()) {
-                    $('#fontFamily').val(optionValue);
+                    optionText.toLowerCase() === cleanFont.toLowerCase()) {
+                    $('#fontFamily').val($(this).val());
                     fontMatched = true;
-                    return false;
+                    console.log('✅ Font matched:', $(this).val());
+                    return false; // Break loop
                 }
             });
 
+            // ✅ If no exact match, try partial match (for fonts with spaces)
+            if (!fontMatched) {
+                $('#fontFamily option').each(function () {
+                    const optionValue = $(this).val().trim().toLowerCase();
+                    const cleanFontLower = cleanFont.toLowerCase();
+
+                    if (optionValue.includes(cleanFontLower) || cleanFontLower.includes(optionValue)) {
+                        $('#fontFamily').val($(this).val());
+                        fontMatched = true;
+                        console.log('✅ Font partially matched:', $(this).val());
+                        return false; // Break loop
+                    }
+                });
+            }
+
+            // If still no match, default to Open Sans
             if (!fontMatched) {
                 $('#fontFamily').val('Open Sans');
+                console.log('⚠️ Font not found, defaulting to Open Sans. Detected:', cleanFont);
             }
         } else {
             $('#fontFamily').val('Open Sans');
         }
 
         // Update font size
-        const fontSize = $el.css('font-size');
+        const fontSize = window.getComputedStyle(targetElement).fontSize || $el.css('font-size');
         if (fontSize) {
             const sizeInPx = Math.round(parseFloat(fontSize)) + 'px';
             const sizeExists = $(`#fontSize option[value="${sizeInPx}"]`).length > 0;
             if (sizeExists) {
                 $('#fontSize').val(sizeInPx);
             } else {
-                $('#fontSize').val('32px');
+                $('#fontSize').val('14px');
             }
         }
 
         // Update line spacing
-        const lineHeight = $el.css('line-height');
+        const lineHeight = window.getComputedStyle(targetElement).lineHeight || $el.css('line-height');
         if (lineHeight && $('#lineSpacing').length) {
             let lineHeightValue = lineHeight;
 
-            if (lineHeight !== 'normal') {
-                if (lineHeight.includes('px')) {
-                    const fontSize = parseFloat($el.css('font-size'));
-                    const lineHeightPx = parseFloat(lineHeight);
-                    lineHeightValue = (lineHeightPx / fontSize).toFixed(1);
-                }
+            if (lineHeight !== 'normal' && lineHeight.includes('px')) {
+                const fontSizeValue = parseFloat(window.getComputedStyle(targetElement).fontSize);
+                const lineHeightPx = parseFloat(lineHeight);
+                lineHeightValue = (lineHeightPx / fontSizeValue).toFixed(1);
             }
 
             const lineSpacingExists = $(`#lineSpacing option[value="${lineHeightValue}"]`).length > 0;
@@ -3502,7 +3625,7 @@ const TemplateDesigner = (() => {
         }
 
         // Update text color
-        const color = $el.css('color');
+        const color = window.getComputedStyle(targetElement).color || $el.css('color');
         if (color && $('#textColor').length) {
             const hexColor = rgbToHex(color);
             $('#textColor').val(hexColor);
@@ -3510,7 +3633,7 @@ const TemplateDesigner = (() => {
         }
 
         // Update text alignment
-        const textAlign = $el.css('text-align') || 'left';
+        const textAlign = window.getComputedStyle(targetElement).textAlign || $el.css('text-align') || 'left';
         $('.text-formatting-toolbar [data-command^="justify"]').removeClass('active');
 
         const alignmentMap = {
