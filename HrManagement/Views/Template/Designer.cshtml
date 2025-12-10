@@ -1141,13 +1141,35 @@
 <body>
     <div class="designer-container">
         <!-- Header -->
-        <div class="designer-header">
+        <!-- Header -->
+        <div class="designer-header" style="position: relative;">
             <div class="header-left">
                 @* <a href="@Url.Action("Index", "Template")" class="back-btn">
-                    <i class="fas fa-chevron-left"></i> Back
-                </a> *@
-                <span class="header-title">New Template</span>
+            <i class="fas fa-chevron-left"></i> Back
+        </a> *@
             </div>
+
+            <!-- ✅ NEW: Centered Editable Template Name -->
+            <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);">
+                <input type="text"
+                       id="templateName"
+                       placeholder="Enter template name"
+                       value="New Template"
+                       style="padding: 6px 16px;
+                   border: 1px solid transparent;
+                   border-radius: 6px;
+                   font-size: 16px;
+                   font-weight: 600;
+                   color: #111827;
+                   text-align: center;
+                   min-width: 300px;
+                   background: transparent;
+                   outline: none;
+                   transition: all 0.2s;"
+                       onfocus="this.style.borderColor='#3b82f6'; this.style.background='#fff'; this.style.boxShadow='0 0 0 3px rgba(59, 130, 246, 0.1)';"
+                       onblur="this.style.borderColor='transparent'; this.style.background='transparent'; this.style.boxShadow='none';">
+            </div>
+
             <div class="header-right">
                 <button class="btn btn-link" id="btnPublish">Publish</button>
                 <button class="btn btn-outline" id="btnUseTemplate">Use Template</button>
@@ -1226,9 +1248,9 @@
                     <button class="toolbar-btn" data-command="underline" title="Underline">
                         <i class="fas fa-underline"></i>
                     </button>
-                    <button class="toolbar-btn" data-command="strikethrough" title="Strikethrough">
+                  @*   <button class="toolbar-btn" data-command="strikethrough" title="Strikethrough">
                         <i class="fas fa-strikethrough"></i>
-                    </button>
+                    </button> *@
                     <!-- Link Button -->
                     <button class="toolbar-btn" id="btnAddLink" title="Add Link">
                         <i class="fas fa-link"></i>

@@ -301,7 +301,7 @@ namespace HrManagement.Controllers
 
         // Add these new API endpoints to your existing TemplateController class
 
-        [HttpDelete]
+        [HttpPost]
         [Route("api/template/delete/{id}")]
         public async Task<IActionResult> DeleteTemplate(int id)
         {

@@ -133,7 +133,7 @@
                                 <thead>
                                     <tr class="fw-bold text-muted">
                                         <th class="min-w-200px">Template Name</th>
-                                        <th class="min-w-150px">Description</th>
+                                        @* <th class="min-w-150px">Description</th> *@
                                         <th class="min-w-100px text-center">Status</th>
                                         <th class="min-w-100px text-center">Pages</th>
                                         <th class="min-w-120px">Created Date</th>
@@ -162,11 +162,11 @@
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>
+                                           @*  <td>
                                                 <span class="text-muted fw-semibold d-block">
                                                     @(string.IsNullOrEmpty(template.Description) ? "-" : template.Description)
                                                 </span>
-                                            </td>
+                                            </td> *@
                                             <td class="text-center">
                                                 @if (template.IsPublished)
                                                 {

@@ -70,6 +70,7 @@ const TemplateDesigner = (() => {
     // ✅ Capture current state of all pages and elements
     const captureState = () => {
         const state = {
+            templateName: $('#templateName').val() || 'New Template',
             pages: [],
             elementCounter: elementCounter,
             selectedElementId: selectedElement ? $(selectedElement).attr('id') : null
@@ -106,8 +107,12 @@ const TemplateDesigner = (() => {
     // ✅ FIXED: Restore state with proper HTML normalization
     const restoreState = (state) => {
         if (!state) return;
-
         isRestoring = true;
+
+        // ✅ ADD: Restore template name
+        if (state.templateName) {
+            $('#templateName').val(state.templateName);
+        }
 
         $('.page-container').not(':first').remove();
         $('.page-container:first').empty().attr('id', 'page-1').data('page', 1);
@@ -6846,10 +6851,16 @@ const TemplateDesigner = (() => {
         try {
             // Show loading indicator
             //showSpinner();
+            // ✅ Get template name from input
+            const templateName = $('#templateName').val().trim();
+
+            if (!templateName) {
+                templateName = "New Template"; // Fallback name
+            }
 
             const templateData = {
-                id: templateId || null, // Get from URL parameter or use null for new template
-                name: $('#templateName').val() || 'New Template',
+                id: templateId || null,
+                name: templateName, // ✅ Use input value
                 description: $('#templateDescription').val() || '',
                 pages: []
             };
@@ -6966,6 +6977,9 @@ const TemplateDesigner = (() => {
 
             if (response.ok && result.StatusCode === 200) {
                 const template = result.Template;
+
+                // ✅ Set template name
+                $('#templateName').val(template.Name || 'New Template');
 
                 // Set template ID
                 templateId = template.Id;

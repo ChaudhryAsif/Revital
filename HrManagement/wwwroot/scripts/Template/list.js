@@ -127,7 +127,7 @@
 
             const token = localStorage.getItem('jwtToken');
             const response = await fetch(`/api/template/delete/${deleteTemplateId}`, {
-                method: 'DELETE',
+                method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`
                 }

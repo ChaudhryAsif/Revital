@@ -374,14 +374,14 @@
       "Forms": [],
       "FormLink": {},
       "DashboardLinks": {
-        "template-designer": {
-          "IconFa": "fa fa-file-text",
-          "addClass": "template-designer",
-          "Text": "Template Designer",
-          "Link": "Template/Designer",
-          "Target": "_blank",
-          "AllowedRoles": "1" // ✅ Only Role 1 (Admin)
-        },
+        //"template-designer": {
+        //  "IconFa": "fa fa-file-text",
+        //  "addClass": "template-designer",
+        //  "Text": "Template Designer",
+        //  "Link": "Template/Designer",
+        //  "Target": "_blank",
+        //  "AllowedRoles": "1" // ✅ Only Role 1 (Admin)
+        //},
         "template-page": {
           "IconFa": "fa fa-file-text",
           "addClass": "template-page",
