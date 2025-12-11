@@ -2,6 +2,7 @@
 let recipientsList = [];
 let recipientCounter = 0;
 let employeesList = [];
+let signingOrderEnabled = true; // ✅ NEW: Track signing order state
 
 // Initialize recipients module
 const initRecipients = async () => {
@@ -79,6 +80,13 @@ function initRecipientEventListeners() {
     // Add recipient button
     $(document).on('click', '#btnAddRecipient', function () {
         showAddRecipientModal();
+    });
+
+    // ✅ NEW: Listen to signing order checkbox changes
+    $(document).on('change', '#setSigningOrder', function () {
+        signingOrderEnabled = $(this).is(':checked');
+        console.log('📋 Signing order enabled:', signingOrderEnabled);
+        renderRecipientsList(); // Re-render to show/hide order badges
     });
 
     // ❌ REMOVED: Move/remove recipient event listeners
@@ -382,8 +390,16 @@ function renderRecipientsList() {
             .toUpperCase()
             .substring(0, 2);
 
+        // ✅ Conditionally render order badge based on signingOrderEnabled
+        const orderBadgeHtml = signingOrderEnabled
+            ? `<div class="recipient-order-badge">${recipient.SigningOrder}</div>`
+            : '';
+
+        // ✅ Conditionally show/hide move buttons based on signingOrderEnabled
+        const moveButtonsStyle = signingOrderEnabled ? '' : 'display: none;';
+
         recipientItem.innerHTML = `
-            <div class="recipient-order-badge">${recipient.SigningOrder}</div>
+            ${orderBadgeHtml}
             <div class="recipient-avatar">${initials}</div>
             <div class="recipient-info">
                 <p class="recipient-name">${recipient.Name}</p>
@@ -393,14 +409,16 @@ function renderRecipientsList() {
                 <button class="recipient-action-btn btn-move-up" 
                         data-index="${index}" 
                         type="button"
-                        ${index === 0 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}
+                        style="${moveButtonsStyle}"
+                        ${index === 0 ? 'disabled style="opacity: 0.3; cursor: not-allowed; ' + moveButtonsStyle + '"' : ''}
                         title="Move up">
                     <i class="fas fa-chevron-up" style="pointer-events: none;"></i>
                 </button>
                 <button class="recipient-action-btn btn-move-down" 
                         data-index="${index}" 
                         type="button"
-                        ${index === recipientsList.length - 1 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}
+                        style="${moveButtonsStyle}"
+                        ${index === recipientsList.length - 1 ? 'disabled style="opacity: 0.3; cursor: not-allowed; ' + moveButtonsStyle + '"' : ''}
                         title="Move down">
                     <i class="fas fa-chevron-down" style="pointer-events: none;"></i>
                 </button>
@@ -420,22 +438,25 @@ function renderRecipientsList() {
         const moveDownBtn = recipientItem.querySelector('.btn-move-down');
         const removeBtn = recipientItem.querySelector('.btn-remove-recipient');
 
-        if (moveUpBtn && !moveUpBtn.disabled) {
-            moveUpBtn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('⬆️ DIRECT: Move up clicked for index:', index);
-                moveRecipientUp(index);
-            });
-        }
+        // Only attach move handlers if signing order is enabled
+        if (signingOrderEnabled) {
+            if (moveUpBtn && !moveUpBtn.disabled) {
+                moveUpBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log('⬆️ DIRECT: Move up clicked for index:', index);
+                    moveRecipientUp(index);
+                });
+            }
 
-        if (moveDownBtn && !moveDownBtn.disabled) {
-            moveDownBtn.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('⬇️ DIRECT: Move down clicked for index:', index);
-                moveRecipientDown(index);
-            });
+            if (moveDownBtn && !moveDownBtn.disabled) {
+                moveDownBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log('⬇️ DIRECT: Move down clicked for index:', index);
+                    moveRecipientDown(index);
+                });
+            }
         }
 
         if (removeBtn) {
