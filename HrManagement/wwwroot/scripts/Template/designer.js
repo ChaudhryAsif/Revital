@@ -159,13 +159,29 @@ const TemplateDesigner = (() => {
                 }
 
                 // Reattach click handlers for text and table elements
+                // Inside restoreState, around line 200
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    $restoredElement.off('click.restored').on('click.restored', function (e) {
-                        if (!$(e.target).closest('.element-toolbar-btn').length) {
-                            e.stopPropagation();
-                            selectElement(this);
-                        }
-                    });
+                    const $content = $restoredElement.find('.element-content');
+
+                    // ✅ NEW: Make the container editable if it's a text element
+                    if (elementData.type === 'text') {
+                        $content.attr('contenteditable', 'true');
+                        $content[0].contentEditable = 'true';
+
+                        // Remove contenteditable from children
+                        $content.find('[contenteditable="true"]').each(function () {
+                            $(this).removeAttr('contenteditable');
+                            this.contentEditable = 'inherit';
+                        });
+                    }
+
+                    // For tables, keep td contenteditable
+                    if (elementData.type === 'table') {
+                        $content.find('td').each(function () {
+                            this.contentEditable = 'true';
+                            $(this).attr('contenteditable', 'true');
+                        });
+                    }
                 }
 
                 // Handle image elements
@@ -896,12 +912,14 @@ const TemplateDesigner = (() => {
         });
 
         // ✅ ENHANCED: click/focus handler (around line 610)
+        // ✅ UPDATED: Handle clicks on the entire content area
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
             if ($(e.target).is('a')) {
                 return;
             }
 
-            e.stopPropagation();
+            // Don't stop propagation - allow natural text selection
+            // e.stopPropagation(); // ✅ REMOVED THIS
 
             const $docElement = $(this).closest('.doc-element');
             if ($docElement.length) {
@@ -911,7 +929,7 @@ const TemplateDesigner = (() => {
                     updateTextStyleDropdown(this);
                 }
 
-                // ✅ NEW: Save selection whenever element is focused
+                // Save selection
                 const selection = window.getSelection();
                 if (selection.rangeCount > 0) {
                     savedSelection = selection.getRangeAt(0).cloneRange();
@@ -2775,27 +2793,28 @@ const TemplateDesigner = (() => {
         switch (type) {
             case 'text':
                 elementHTML = `
-                <div class="doc-element" id="${elementId}" data-type="text">
-                    <div class="element-toolbar">
-                        <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
-                            <i class="far fa-copy"></i>
-                        </button>
-                        <button class="element-toolbar-btn" data-action="move" title="Move">
-                            <i class="fas fa-arrows-alt"></i>
-                        </button>
-                        <button class="element-toolbar-btn" data-action="delete" title="Delete">
-                            <i class="far fa-trash-alt"></i>
-                        </button>
-                    </div>
-                    <div class="element-drag-handle">
-                        <i class="fas fa-grip-vertical"></i>
-                    </div>
-                    <div class="element-content" style="padding: 10px; border: none; background: transparent;">
-                        <h2 contenteditable="true" style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
-                        <p contenteditable="true" style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
-                    </div>
-                </div>
-            `;
+    <div class="doc-element" id="${elementId}" data-type="text">
+        <div class="element-toolbar">
+            <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                <i class="far fa-copy"></i>
+            </button>
+            <button class="element-toolbar-btn" data-action="move" title="Move">
+                <i class="fas fa-arrows-alt"></i>
+            </button>
+            <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                <i class="far fa-trash-alt"></i>
+            </button>
+        </div>
+        <div class="element-drag-handle">
+            <i class="fas fa-grip-vertical"></i>
+        </div>
+        <!-- ✅ CHANGED: Make the container editable instead of individual elements -->
+        <div class="element-content" contenteditable="true" style="padding: 10px; border: none; background: transparent; outline: none;">
+            <h2 style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
+            <p style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
+        </div>
+    </div>
+`;
                 break;
 
             case 'image':
@@ -5122,115 +5141,24 @@ const TemplateDesigner = (() => {
             });
 
             // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
-            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
             $(document).on('keydown', '[contenteditable="true"]', function (e) {
-                // Only handle Enter key
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-
-                    const selection = window.getSelection();
-                    if (!selection.rangeCount) return;
-
-                    const range = selection.getRangeAt(0);
-                    const currentElement = $(this);
-
-                    // ✅ REMOVED: The empty check that was preventing multiple lines
-                    // You can now press Enter as many times as you want
-
-                    // Create a proper paragraph element
-                    const newPara = document.createElement('p');
-                    newPara.setAttribute('contenteditable', 'true');
-                    newPara.setAttribute('tabindex', '0');
-
-                    // Copy ALL styles from current element
-                    const currentStyles = {
-                        fontFamily: currentElement.css('font-family') || 'Open Sans',
-                        fontSize: currentElement.css('font-size') || '14px',
-                        color: currentElement.css('color') || '#6b7280',
-                        fontWeight: currentElement.css('font-weight') || 'normal',
-                        fontStyle: currentElement.css('font-style') || 'normal',
-                        textDecoration: currentElement.css('text-decoration') || 'none',
-                        textAlign: currentElement.css('text-align') || 'left',
-                        lineHeight: currentElement.css('line-height') || '1.6',
-                        marginBottom: '10px'
-                    };
-
-                    // Apply all styles
-                    Object.keys(currentStyles).forEach(key => {
-                        newPara.style[key] = currentStyles[key];
-                    });
-
-                    // Add a non-breaking space as initial content
-                    newPara.innerHTML = '&nbsp;';
-
-                    // Get content after cursor
-                    const afterCursor = range.cloneRange();
-                    afterCursor.selectNodeContents(this);
-                    afterCursor.setStart(range.endContainer, range.endOffset);
-                    const afterContent = afterCursor.extractContents();
-
-                    // If there's content after cursor, put it in the new paragraph
-                    if (afterContent.textContent.trim().length > 0) {
-                        newPara.innerHTML = '';
-                        newPara.appendChild(afterContent);
-                    }
-
-                    // Insert the new paragraph after the current element
-                    $(this).after(newPara);
-
-                    // Place cursor at the start of new paragraph
-                    const newRange = document.createRange();
-                    newRange.setStart(newPara, 0);
-                    newRange.collapse(true);
-                    selection.removeAllRanges();
-                    selection.addRange(newRange);
-
-                    // Focus the new paragraph
-                    newPara.focus();
-
-                    // Force contenteditable
-                    newPara.contentEditable = 'true';
-
-                    console.log('✅ Created new paragraph - unlimited lines allowed');
-
-                    // Save state after a short delay
+                // Allow Enter to create new lines naturally
+                if (e.key === 'Enter') {
+                    // Let the browser handle it naturally
                     setTimeout(() => saveState(), 100);
-
-                    return false;
+                    return true;
                 }
 
                 if (e.key === 'Backspace') {
-                    const $current = $(this);
-                    const text = $current.text().trim();
+                    const text = $(this).text().trim();
                     const selection = window.getSelection();
 
-                    // If element is empty and cursor is at start
-                    if ((!text || text === '\u00A0') && selection.rangeCount > 0) {
+                    // If completely empty and backspace pressed, prevent default
+                    if (!text && selection.rangeCount > 0) {
                         const range = selection.getRangeAt(0);
-
-                        if (range.startOffset === 0) {
-                            const $prev = $current.prev('[contenteditable="true"]');
-
-                            if ($prev.length) {
-                                e.preventDefault();
-
-                                // Remove current empty element
-                                $current.remove();
-
-                                // Place cursor at end of previous element
-                                const prevElement = $prev[0];
-                                const newRange = document.createRange();
-                                newRange.selectNodeContents(prevElement);
-                                newRange.collapse(false);
-                                selection.removeAllRanges();
-                                selection.addRange(newRange);
-
-                                prevElement.focus();
-
-                                setTimeout(() => saveState(), 100);
-
-                                return false;
-                            }
+                        if (range.startOffset === 0 && range.endOffset === 0) {
+                            e.preventDefault();
+                            return false;
                         }
                     }
                 }
@@ -5253,153 +5181,40 @@ const TemplateDesigner = (() => {
 
                 if (!pastedData) return;
 
-                console.log('📋 Pasting content at cursor position');
+                console.log('📋 Pasting content');
 
-                // ✅ CRITICAL: Save cursor position FIRST
                 const selection = window.getSelection();
                 if (!selection.rangeCount) return;
 
                 const range = selection.getRangeAt(0);
-                const cursorContainer = range.startContainer;
-                const cursorOffset = range.startOffset;
 
-                console.log('📍 Cursor position saved:', {
-                    container: cursorContainer,
-                    offset: cursorOffset
-                });
-
-                // Create a temporary div to parse the pasted HTML
+                // Create a temporary div to clean HTML
                 const $temp = $('<div>').html(pastedData);
 
-                // Remove ALL background colors from pasted content
+                // Remove background colors
                 $temp.find('*').each(function () {
                     $(this).css('background-color', '');
                     $(this).css('background', '');
-
-                    const style = $(this).attr('style');
-                    if (style) {
-                        const cleanedStyle = style
-                            .replace(/background-color\s*:\s*[^;]+;?/gi, '')
-                            .replace(/background\s*:\s*[^;]+;?/gi, '')
-                            .trim();
-
-                        if (cleanedStyle) {
-                            $(this).attr('style', cleanedStyle);
-                        } else {
-                            $(this).removeAttr('style');
-                        }
-                    }
                 });
 
-                // ✅ CHANGED: Only remove TRULY empty elements (no text AND no nested content)
-                $temp.find('h1, h2, h3, h4, h5, h6, p, div, span').each(function () {
-                    const $el = $(this);
-                    const text = $el.text().trim();
-                    const html = $el.html().trim();
-                    const hasChildren = $el.children().length > 0;
-
-                    // ✅ NEW: Only remove if TRULY empty (no text AND no children)
-                    if (!text && !hasChildren && (!html || html === '<br>' || html === '&nbsp;')) {
-                        $el.remove();
-                        return;
-                    }
-
-                    // Force contenteditable on text elements
-                    if ($el.is('h1, h2, h3, h4, h5, h6, p')) {
-                        $el.attr('contenteditable', 'true');
-                        $el.attr('tabindex', '0');
-                    }
-
-                    // Copy default styles from current element
-                    const $current = $(e.target).closest('[contenteditable="true"]');
-                    if ($current.length) {
-                        if (!$el.css('font-family') || $el.css('font-family') === 'inherit') {
-                            $el.css('font-family', $current.css('font-family') || 'Open Sans');
-                        }
-
-                        if (!$el.css('color') || $el.css('color') === 'inherit') {
-                            $el.css('color', $current.css('color') || '#111827');
-                        }
-                    }
-
-                    // Ensure no background color remains
-                    $el.css('background-color', '');
-                    $el.css('background', '');
-                });
-
-                // Get the cleaned HTML
+                // Get cleaned HTML
                 let cleanedHtml = $temp.html();
 
-                // If no HTML tags, wrap in a paragraph
-                if (!cleanedHtml.match(/<(h[1-6]|p|div)/i)) {
-                    cleanedHtml = `<p contenteditable="true" tabindex="0" style="font-family: 'Open Sans'; color: #111827; margin-bottom: 10px;">${cleanedHtml}</p>`;
-                }
+                // Insert at cursor position
+                range.deleteContents();
+                const fragment = document.createRange().createContextualFragment(cleanedHtml);
+                range.insertNode(fragment);
 
-                // ✅ CRITICAL: Use the saved cursor position to insert content
+                // ✅ FIX: Create newRange properly AFTER inserting
                 const newRange = document.createRange();
+                newRange.setStartAfter(fragment.lastChild || range.startContainer);
+                newRange.collapse(true);
 
-                try {
-                    // Restore the exact cursor position
-                    newRange.setStart(cursorContainer, cursorOffset);
-                    newRange.setEnd(cursorContainer, cursorOffset);
+                // Move cursor to end of pasted content
+                selection.removeAllRanges();
+                selection.addRange(newRange);
 
-                    // Delete any selected content at cursor position
-                    newRange.deleteContents();
-
-                    // Create a fragment from the cleaned HTML
-                    const fragment = document.createRange().createContextualFragment(cleanedHtml);
-
-                    // Insert at cursor position
-                    newRange.insertNode(fragment);
-
-                    // Move cursor to the end of pasted content
-                    newRange.collapse(false);
-                    selection.removeAllRanges();
-                    selection.addRange(newRange);
-
-                    console.log('✅ Content pasted at cursor position successfully');
-
-                } catch (error) {
-                    console.error('❌ Error pasting at cursor:', error);
-
-                    // Fallback: Insert at the end if cursor position fails
-                    const selection2 = window.getSelection();
-                    if (selection2.rangeCount > 0) {
-                        const range2 = selection2.getRangeAt(0);
-                        range2.deleteContents();
-                        const fragment = document.createRange().createContextualFragment(cleanedHtml);
-                        range2.insertNode(fragment);
-                        range2.collapse(false);
-                        selection2.removeAllRanges();
-                        selection2.addRange(range2);
-                    }
-                }
-
-                // Final cleanup
-                setTimeout(() => {
-                    const $container = $(e.target).closest('.element-content');
-                    $container.find('*').each(function () {
-                        this.style.backgroundColor = '';
-                        this.style.background = '';
-
-                        if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
-                            this.contentEditable = 'true';
-                            $(this).attr('contenteditable', 'true');
-                            $(this).attr('tabindex', '0');
-                        }
-                    });
-
-                    console.log('✅ Pasted content cleaned');
-
-                    // Trigger pagination after paste
-                    const $element = $(e.target).closest('.doc-element');
-                    if ($element.length && $element.data('type') === 'text') {
-                        setTimeout(() => {
-                            handleTextPagination($element);
-                            setTimeout(() => saveState(), 100);
-                        }, 100);
-                    }
-                }, 50);
+                setTimeout(() => saveState(), 100);
             });
         };
 
