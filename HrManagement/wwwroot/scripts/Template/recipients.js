@@ -1,0 +1,522 @@
+﻿// Recipients Management
+let recipientsList = [];
+let recipientCounter = 0;
+let employeesList = [];
+
+// Initialize recipients module
+const initRecipients = async () => {
+    console.log('📧 Initializing Recipients module...');
+
+    // Load employees for dropdown
+    await loadEmployees();
+
+    // Initialize event listeners
+    initRecipientEventListeners();
+
+    // Load recipients if editing existing template
+    const urlParams = new URLSearchParams(window.location.search);
+    const templateId = urlParams.get('id');
+    if (templateId) {
+        await loadRecipients(parseInt(templateId));
+    }
+};
+
+// Load employees from API
+async function loadEmployees() {
+    try {
+        const response = await fetch('/api/template/employees');
+        const data = await response.json();
+
+        if (data.StatusCode === 200) {
+            employeesList = data.Employees || [];
+            console.log('✅ Employees loaded:', employeesList.length);
+        }
+    } catch (error) {
+        console.error('❌ Error loading employees:', error);
+    }
+}
+
+// Load recipients when template is loaded
+async function loadRecipients(templateId) {
+    try {
+        const response = await fetch(`/api/template/${templateId}/recipients`);
+        const data = await response.json();
+
+        if (data.StatusCode === 200) {
+            recipientsList = data.Recipients || [];
+            renderRecipientsList();
+            updateSignatureDropdowns(); // Update all signature "To be signed by" dropdowns
+        }
+    } catch (error) {
+        console.error('Error loading recipients:', error);
+    }
+}
+
+// Initialize event listeners
+function initRecipientEventListeners() {
+    // Tab switching
+    $(document).on('click', '.sidebar-tab-btn', function () {
+        $('.sidebar-tab-btn').removeClass('active').css({
+            'border-bottom-color': 'transparent',
+            'color': '#6b7280'
+        });
+
+        $(this).addClass('active').css({
+            'border-bottom-color': '#3b82f6',
+            'color': '#3b82f6'
+        });
+
+        const tab = $(this).data('tab');
+        $('.tab-content').hide();
+
+        if (tab === 'elements') {
+            $('#elementsTab').show();
+        } else if (tab === 'recipients') {
+            $('#recipientsTab').show();
+        }
+    });
+
+    // Add recipient button
+    $(document).on('click', '#btnAddRecipient', function () {
+        showAddRecipientModal();
+    });
+
+    // Remove recipient
+    $(document).on('click', '.btn-remove-recipient', function () {
+        const index = $(this).data('index');
+        removeRecipient(index);
+    });
+
+    // Move recipient up
+    $(document).on('click', '.btn-move-up', function () {
+        const index = $(this).data('index');
+        moveRecipientUp(index);
+    });
+
+    // Move recipient down
+    $(document).on('click', '.btn-move-down', function () {
+        const index = $(this).data('index');
+        moveRecipientDown(index);
+    });
+}
+
+// Show add recipient modal
+// Show add recipient modal
+function showAddRecipientModal() {
+    let employeeOptions = '<option value="">-- Select Employee --</option>';
+    employeesList.forEach(emp => {
+        employeeOptions += `<option value="${emp.Id}" data-name="${emp.Name}" data-email="${emp.Email}">${emp.Name} (${emp.Email})</option>`;
+    });
+
+    const modalHtml = `
+        <div id="addRecipientModal" class="modal" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 10000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+            <div class="modal-content" style="max-width: 500px; width: 90%; background: white; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); animation: modalSlideIn 0.3s ease-out;">
+                <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 24px 24px 16px 24px; border-bottom: 1px solid #e5e7eb;">
+                    <div>
+                        <h3 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 600; color: #111827;">Add Recipient</h3>
+                        <p style="margin: 0; font-size: 13px; color: #6b7280;">Select an employee to add as a recipient</p>
+                    </div>
+                    <button class="btn-close-recipient-modal" style="background: #f3f4f6; border: none; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; color: #6b7280; display: flex; align-items: center; justify-content: center; transition: all 0.2s;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body" style="padding: 24px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 14px;">
+                        <i class="fas fa-user" style="margin-right: 6px; color: #6b7280;"></i>
+                        Select Employee
+                    </label>
+                    <select id="recipientSelect" class="form-select" style="width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; margin-bottom: 20px; font-size: 14px; cursor: pointer; transition: all 0.2s; background: white;">
+                        ${employeeOptions}
+                    </select>
+                    
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button class="btn-cancel-recipient" style="padding: 10px 20px; background: white; border: 2px solid #e5e7eb; border-radius: 8px; color: #374151; font-weight: 500; cursor: pointer; transition: all 0.2s; font-size: 14px;">
+                            Cancel
+                        </button>
+                        <button class="btn-confirm-recipient" style="padding: 10px 24px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); border: none; border-radius: 8px; color: white; font-weight: 500; cursor: pointer; transition: all 0.2s; font-size: 14px; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);">
+                            <i class="fas fa-plus-circle" style="margin-right: 6px;"></i>
+                            Add Recipient
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <style>
+            @keyframes modalSlideIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(-20px) scale(0.95);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0) scale(1);
+                }
+            }
+            
+            .btn-close-recipient-modal:hover {
+                background: #e5e7eb !important;
+                color: #374151 !important;
+            }
+            
+            #recipientSelect:focus {
+                outline: none;
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            }
+            
+            .btn-cancel-recipient:hover {
+                background: #f9fafb !important;
+                border-color: #d1d5db !important;
+            }
+            
+            .btn-confirm-recipient:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 4px 6px rgba(59, 130, 246, 0.3);
+            }
+        </style>
+    `;
+
+    $('#addRecipientModal').remove();
+    $('body').append(modalHtml);
+
+    // ✅ FIX: Unbind previous handlers to prevent multiple calls
+    $(document).off('click', '.btn-close-recipient-modal, .btn-cancel-recipient');
+    $(document).off('click', '.btn-confirm-recipient');
+    $(document).off('click', '#addRecipientModal');
+
+    // Close handlers
+    $(document).on('click', '.btn-close-recipient-modal, .btn-cancel-recipient', function () {
+        $('#addRecipientModal').fadeOut(200, function () {
+            $(this).remove();
+        });
+    });
+
+    // Confirm add
+    $(document).on('click', '.btn-confirm-recipient', function () {
+        const $selected = $('#recipientSelect option:selected');
+        const employeeId = $selected.val();
+
+        console.log('🔍 Selected employee ID:', employeeId);
+        console.log('🔍 Selected option:', $selected);
+        console.log('🔍 Employee data:', {
+            id: employeeId,
+            name: $selected.data('name'),
+            email: $selected.data('email')
+        });
+
+        if (!employeeId) {
+            Swal.fire({
+                text: 'Please select an employee',
+                icon: 'warning',
+                confirmButtonText: 'Ok'
+            });
+            return;
+        }
+
+        // ✅ FIX: Extract data properly from data attributes
+        const employeeName = $selected.data('name');
+        const employeeEmail = $selected.data('email');
+
+        // ✅ Validate data before adding
+        if (!employeeName || !employeeEmail) {
+            console.error('❌ Missing employee data:', { employeeName, employeeEmail });
+            Swal.fire({
+                text: 'Invalid employee data. Please try again.',
+                icon: 'error',
+                confirmButtonText: 'Ok'
+            });
+            return;
+        }
+
+        const employee = {
+            Id: 0,
+            Name: employeeName,
+            Email: employeeEmail,
+            SigningOrder: recipientsList.length + 1,
+            Status: 'Pending'
+        };
+
+        console.log('✅ Attempting to add recipient:', employee);
+
+        addRecipient(employee);
+
+        $('#addRecipientModal').fadeOut(200, function () {
+            $(this).remove();
+        });
+    });
+
+    // Close on backdrop click
+    $(document).on('click', '#addRecipientModal', function (e) {
+        if ($(e.target).is('#addRecipientModal')) {
+            $(this).fadeOut(200, function () {
+                $(this).remove();
+            });
+        }
+    });
+}
+
+// Add recipient to list
+// Add recipient to list
+function addRecipient(employee) {
+    // ✅ FIX: Normalize email comparison (case-insensitive and trim whitespace)
+    const normalizedEmail = (employee.Email || '').toLowerCase().trim();
+
+    // Check if email is empty
+    if (!normalizedEmail) {
+        Swal.fire({
+            text: "Invalid recipient email address.",
+            icon: "error",
+            confirmButtonText: "Ok"
+        });
+        return;
+    }
+
+    // ✅ FIX: Case-insensitive duplicate check
+    const exists = recipientsList.find(r =>
+        (r.Email || '').toLowerCase().trim() === normalizedEmail
+    );
+
+    if (exists) {
+        Swal.fire({
+            text: "This recipient is already added.",
+            icon: "warning",
+            confirmButtonText: "Ok"
+        });
+        return;
+    }
+
+    // ✅ Add recipient with proper data
+    recipientsList.push({
+        Id: 0,
+        Name: employee.Name || 'Unknown',
+        Email: employee.Email,
+        SigningOrder: recipientsList.length + 1,
+        Status: 'Pending'
+    });
+
+    console.log('✅ Recipient added:', employee.Name, employee.Email);
+    console.log('📋 Current recipients list:', recipientsList);
+
+    renderRecipientsList();
+    updateSignatureDropdowns();
+}
+
+// Remove recipient from list
+function removeRecipient(index) {
+    recipientsList.splice(index, 1);
+
+    // Reorder remaining recipients
+    recipientsList.forEach((recipient, idx) => {
+        recipient.SigningOrder = idx + 1;
+    });
+
+    renderRecipientsList();
+    updateSignatureDropdowns();
+}
+
+// Move recipient up in order
+function moveRecipientUp(index) {
+    if (index === 0) return;
+
+    const temp = recipientsList[index];
+    recipientsList[index] = recipientsList[index - 1];
+    recipientsList[index - 1] = temp;
+
+    // Update signing orders
+    recipientsList.forEach((recipient, idx) => {
+        recipient.SigningOrder = idx + 1;
+    });
+
+    renderRecipientsList();
+}
+
+// Move recipient down in order
+function moveRecipientDown(index) {
+    if (index === recipientsList.length - 1) return;
+
+    const temp = recipientsList[index];
+    recipientsList[index] = recipientsList[index + 1];
+    recipientsList[index + 1] = temp;
+
+    // Update signing orders
+    recipientsList.forEach((recipient, idx) => {
+        recipient.SigningOrder = idx + 1;
+    });
+
+    renderRecipientsList();
+}
+
+// Render recipients list in UI
+function renderRecipientsList() {
+    const container = document.getElementById('recipientsList');
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    // Update recipient count
+    const countBadge = document.getElementById('recipientCount');
+    if (countBadge) {
+        const count = recipientsList.length;
+        countBadge.textContent = `${count} recipient${count !== 1 ? 's' : ''}`;
+    }
+
+    if (recipientsList.length === 0) {
+        container.innerHTML = `
+            <div class="empty-recipients-state" style="text-align: center; padding: 40px 20px; border: 2px dashed #e5e7eb; border-radius: 8px; background: #fafbfc;">
+                <i class="fas fa-users" style="font-size: 40px; color: #d1d5db; margin-bottom: 12px;"></i>
+                <p style="margin: 0 0 8px 0; color: #6b7280; font-size: 14px; font-weight: 500;">No recipients added yet</p>
+                <p style="margin: 0; color: #9ca3af; font-size: 12px;">Click "Add Recipient" below to get started</p>
+            </div>
+        `;
+        return;
+    }
+
+    recipientsList.forEach((recipient, index) => {
+        const recipientItem = document.createElement('div');
+        recipientItem.className = 'recipient-item';
+
+        // Get initials for avatar
+        const initials = recipient.Name.split(' ')
+            .map(n => n[0])
+            .join('')
+            .toUpperCase()
+            .substring(0, 2);
+
+        recipientItem.innerHTML = `
+            <div class="recipient-order-badge">${recipient.SigningOrder}</div>
+            <div class="recipient-avatar">${initials}</div>
+            <div class="recipient-info">
+                <p class="recipient-name">${recipient.Name}</p>
+                <p class="recipient-email">${recipient.Email}</p>
+            </div>
+            <div class="recipient-actions">
+                <button class="recipient-action-btn btn-move-up" 
+                        data-index="${index}" 
+                        ${index === 0 ? 'disabled' : ''}
+                        title="Move up">
+                    <i class="fas fa-chevron-up"></i>
+                </button>
+                <button class="recipient-action-btn btn-move-down" 
+                        data-index="${index}" 
+                        ${index === recipientsList.length - 1 ? 'disabled' : ''}
+                        title="Move down">
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <button class="recipient-action-btn btn-delete btn-remove-recipient" 
+                        data-index="${index}"
+                        title="Remove recipient">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </div>
+        `;
+
+        container.appendChild(recipientItem);
+    });
+}
+
+// ✅ NEW: Update all signature dropdowns with current recipients
+function updateSignatureDropdowns() {
+    // Get all signature elements
+    $('.doc-element[data-type="signature"]').each(function () {
+        const $element = $(this);
+        const currentSigner = $element.data('signer') || '';
+
+        // Build options HTML
+        let options = '<option value="">-- Select Recipient --</option>';
+        recipientsList.forEach(recipient => {
+            const selected = currentSigner === recipient.Email ? 'selected' : '';
+            options += `<option value="${recipient.Email}" ${selected}>${recipient.Name}</option>`;
+        });
+
+        // Update the dropdown (if properties panel is open for this element)
+        if ($element.hasClass('selected')) {
+            $('#signatureSigner').html(options).val(currentSigner);
+        }
+    });
+
+    console.log('✅ Signature dropdowns updated with recipients');
+}
+
+// Save recipients to database
+async function saveRecipients(templateId) {
+    if (recipientsList.length === 0) {
+        Swal.fire({
+            text: "Please add at least one recipient.",
+            icon: "warning",
+            confirmButtonText: "Ok"
+        });
+        return false;
+    }
+
+    try {
+        const response = await fetch('/api/template/recipients/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                TemplateId: templateId,
+                Recipients: recipientsList
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.StatusCode === 200) {
+            console.log('✅ Recipients saved successfully');
+            return true;
+        } else {
+            throw new Error(data.Message || 'Failed to save recipients');
+        }
+    } catch (error) {
+        console.error('Error saving recipients:', error);
+        Swal.fire({
+            text: "Error saving recipients. Please try again.",
+            icon: "error",
+            confirmButtonText: "Ok"
+        });
+        return false;
+    }
+}
+
+// Start signature workflow
+async function startSignatureWorkflow(templateId) {
+    try {
+        const response = await fetch(`/api/template/${templateId}/start-workflow`, {
+            method: 'POST'
+        });
+
+        const data = await response.json();
+
+        if (data.StatusCode === 200) {
+            Swal.fire({
+                text: data.Message,
+                icon: "success",
+                confirmButtonText: "Ok"
+            });
+        } else {
+            throw new Error(data.Message || 'Failed to start workflow');
+        }
+    } catch (error) {
+        console.error('Error starting workflow:', error);
+        Swal.fire({
+            text: "Error starting signature workflow. Please try again.",
+            icon: "error",
+            confirmButtonText: "Ok"
+        });
+    }
+}
+
+// ✅ Export for use in designer.js
+window.RecipientsModule = {
+    init: initRecipients,
+    save: saveRecipients,
+    startWorkflow: startSignatureWorkflow,
+    getRecipients: () => recipientsList
+};
+
+// Initialize when document is ready
+$(document).ready(() => {
+    initRecipients();
+});

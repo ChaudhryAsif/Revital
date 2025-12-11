@@ -1136,6 +1136,146 @@
             overflow-x: hidden;
             padding: 20px;
         }
+
+        /* ------------------------------------------- recipients style -------------------------------------- */
+
+        .btn-add-recipient:hover {
+            background: #f0f9ff !important;
+            border-color: #3b82f6 !important;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.1);
+        }
+
+        .recipient-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: white;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+            .recipient-item:hover {
+                border-color: #93c5fd;
+                box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);
+            }
+
+        .recipient-order-badge {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+        }
+
+        .recipient-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 16px;
+            color: #1e40af;
+            flex-shrink: 0;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .recipient-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .recipient-name {
+            font-weight: 600;
+            font-size: 14px;
+            color: #1f2937;
+            margin: 0 0 4px 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .recipient-email {
+            font-size: 12px;
+            color: #6b7280;
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .recipient-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .recipient-action-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+            .recipient-action-btn:hover:not(:disabled) {
+                background: #f3f4f6;
+                border-color: #d1d5db;
+                color: #374151;
+                transform: translateY(-1px);
+            }
+
+            .recipient-action-btn:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+
+            .recipient-action-btn.btn-delete {
+                color: #dc2626;
+                border-color: #fee2e2;
+                background: #fef2f2;
+            }
+
+                .recipient-action-btn.btn-delete:hover {
+                    background: #dc2626;
+                    border-color: #dc2626;
+                    color: white;
+                }
+
+        /* Empty state animation */
+        .empty-recipients-state {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        /* Recipient item entrance animation */
+        .recipient-item {
+            animation: slideIn 0.3s ease-out;
+        }
+
+
     </style>
 </head>
 <body>
@@ -1316,79 +1456,143 @@
             <!-- Left Sidebar -->
             <div class="left-sidebar" id="leftSidebar">
                 <div class="sidebar-header">
-                    <h3 class="sidebar-title">Add an Element</h3>
-                    <button class="close-btn" id="closeSidebar">
+                    <!-- Tab Navigation -->
+                    <div style="display: flex; gap: 8px; width: 100%; border-bottom: 2px solid #e5e7eb; margin-bottom: -1px;">
+                        <button class="sidebar-tab-btn active" data-tab="elements"
+                                style="flex: 1; padding: 10px 16px; background: transparent; border: none;
+                           border-bottom: 3px solid #3b82f6; color: #3b82f6; font-weight: 600;
+                           cursor: pointer; font-size: 14px; transition: all 0.2s;">
+                            <i class="fas fa-th" style="margin-right: 6px;"></i> Elements
+                        </button>
+                        <button class="sidebar-tab-btn" data-tab="recipients"
+                                style="flex: 1; padding: 10px 16px; background: transparent; border: none;
+                           border-bottom: 3px solid transparent; color: #6b7280; font-weight: 600;
+                           cursor: pointer; font-size: 14px; transition: all 0.2s;">
+                            <i class="fas fa-users" style="margin-right: 6px;"></i> Recipients
+                        </button>
+                    </div>
+                    <button class="close-btn" id="closeSidebar" style="position: absolute; top: 16px; right: 16px;">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
+
                 <div class="sidebar-content">
-                    <!-- Blocks Section -->
-                    <div class="element-section">
-                        <div class="section-label">BLOCKS</div>
-                        <div class="element-grid">
-                            <div class="element-item" data-type="text" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-font"></i>
-                                <span>Text</span>
+                    <!-- Elements Tab Content (EXISTING - Preserved) -->
+                    <div class="tab-content" id="elementsTab">
+                        <!-- Blocks Section -->
+                        <div class="element-section">
+                            <div class="section-label">BLOCKS</div>
+                            <div class="element-grid">
+                                <div class="element-item" data-type="text" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-font"></i>
+                                    <span>Text</span>
+                                </div>
+                                <div class="element-item" data-type="image" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="far fa-image"></i>
+                                    <span>Image</span>
+                                </div>
+                                <div class="element-item" data-type="video" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-video"></i>
+                                    <span>Video</span>
+                                </div>
+                                <div class="element-item" data-type="table" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-table"></i>
+                                    <span>Table</span>
+                                </div>
+                                <div class="element-item" data-type="product-list" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-list-alt"></i>
+                                    <span>Product list</span>
+                                </div>
+                                <div class="element-item" data-type="page-break" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-minus"></i>
+                                    <span>Page break</span>
+                                </div>
                             </div>
-                            <div class="element-item" data-type="image" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="far fa-image"></i>
-                                <span>Image</span>
-                            </div>
-                            <div class="element-item" data-type="video" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-video"></i>
-                                <span>Video</span>
-                            </div>
-                            <div class="element-item" data-type="table" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-table"></i>
-                                <span>Table</span>
-                            </div>
-                            <div class="element-item" data-type="product-list" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-list-alt"></i>
-                                <span>Product list</span>
-                            </div>
-                            <div class="element-item" data-type="page-break" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-minus"></i>
-                                <span>Page break</span>
+                        </div>
+
+                        <!-- Fillable Fields Section -->
+                        <div class="element-section">
+                            <div class="section-label">FILLABLE FIELDS</div>
+                            <div class="element-grid">
+                                <div class="element-item fillable" data-type="signature" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-signature"></i>
+                                    <span>Signature</span>
+                                </div>
+                                <div class="element-item fillable" data-type="text-field" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-text-width"></i>
+                                    <span>Text Field</span>
+                                </div>
+                                <div class="element-item fillable" data-type="date" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="far fa-calendar-alt"></i>
+                                    <span>Date</span>
+                                </div>
+                                <div class="element-item fillable" data-type="initials" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="fas fa-user-edit"></i>
+                                    <span>Initials</span>
+                                </div>
+                                <div class="element-item fillable" data-type="checkbox" draggable="true">
+                                    <span class="drag-handle">⋮⋮⋮⋮</span>
+                                    <i class="far fa-check-square"></i>
+                                    <span>Checkbox</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Fillable Fields Section -->
-                    <div class="element-section">
-                        <div class="section-label">FILLABLE FIELDS</div>
-                        <div class="element-grid">
-                            <div class="element-item fillable" data-type="signature" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-signature"></i>
-                                <span>Signature</span>
-                            </div>
-                            <div class="element-item fillable" data-type="text-field" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-text-width"></i>
-                                <span>Text Field</span>
-                            </div>
-                            <div class="element-item fillable" data-type="date" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="far fa-calendar-alt"></i>
-                                <span>Date</span>
-                            </div>
-                            <div class="element-item fillable" data-type="initials" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="fas fa-user-edit"></i>
-                                <span>Initials</span>
-                            </div>
-                            <div class="element-item fillable" data-type="checkbox" draggable="true">
-                                <span class="drag-handle">⋮⋮⋮⋮</span>
-                                <i class="far fa-check-square"></i>
-                                <span>Checkbox</span>
+                    <!-- ✅ NEW: Recipients Tab Content -->
+                    <!-- ✅ IMPROVED: Recipients Tab Content -->
+                    <div class="tab-content" id="recipientsTab" style="display: none;">
+                        <!-- Set signing order toggle -->
+                        <div style="background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e9ecef;">
+                            <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer; margin: 0;">
+                                <input type="checkbox" id="setSigningOrder" checked
+                                       style="width: 20px; height: 20px; cursor: pointer; accent-color: #3b82f6; margin-top: 2px; flex-shrink: 0;">
+                                <div>
+                                    <span style="font-weight: 600; color: #1f2937; font-size: 14px; display: block; margin-bottom: 4px;">Set signing order</span>
+                                    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.5;">
+                                        Emails are sent sequentially: Next recipient can sign only after the previous one completes their action.
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Recipients header -->
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+                            <h4 style="margin: 0; font-size: 13px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">
+                                RECIPIENTS LIST
+                            </h4>
+                            <span id="recipientCount" style="font-size: 12px; color: #9ca3af; font-weight: 500;">0 recipients</span>
+                        </div>
+
+                        <!-- Recipients list container -->
+                        <div id="recipientsList" style="margin-bottom: 16px; min-height: 120px;">
+                            <!-- Recipients will be rendered here dynamically -->
+                            <div class="empty-recipients-state" style="text-align: center; padding: 40px 20px; border: 2px dashed #e5e7eb; border-radius: 8px; background: #fafbfc;">
+                                <i class="fas fa-users" style="font-size: 40px; color: #d1d5db; margin-bottom: 12px;"></i>
+                                <p style="margin: 0 0 8px 0; color: #6b7280; font-size: 14px; font-weight: 500;">No recipients added yet</p>
+                                <p style="margin: 0; color: #9ca3af; font-size: 12px;">Click "Add Recipient" below to get started</p>
                             </div>
                         </div>
+
+                        <!-- Add recipient button -->
+                        <button id="btnAddRecipient" class="btn btn-add-recipient"
+                                style="width: 100%; padding: 12px 16px; display: flex; align-items: center;
+                   justify-content: center; gap: 8px; border: 2px solid #e5e7eb;
+                   background: white; color: #3b82f6; font-weight: 500; font-size: 14px;
+                   border-radius: 6px; cursor: pointer; transition: all 0.2s;">
+                            <i class="fas fa-plus-circle" style="font-size: 16px;"></i>
+                            <span>Add Recipient</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -2118,5 +2322,47 @@
 
     <script src="@Url.Content("/lib/jquery/jquery.min.js")"></script>
     <script src="@Url.Content("/scripts/Template/designer.js")"></script>
+    <!-- ✅ Include Recipients Script -->
+    <script src="@Url.Content("/scripts/Template/recipients.js")"></script>
+
+    <script>
+        // ✅ Tab Switching Functionality (Non-intrusive)
+        $(document).ready(function() {
+            // Tab switching
+            $('.sidebar-tab-btn').on('click', function() {
+                const tab = $(this).data('tab');
+
+                // Update tab button styles
+                $('.sidebar-tab-btn').removeClass('active').css({
+                    'border-bottom-color': 'transparent',
+                    'color': '#6b7280'
+                });
+
+                $(this).addClass('active').css({
+                    'border-bottom-color': '#3b82f6',
+                    'color': '#3b82f6'
+                });
+
+                // Show/hide tab content
+                $('.tab-content').hide();
+
+                if (tab === 'elements') {
+                    $('#elementsTab').fadeIn(300);
+                } else if (tab === 'recipients') {
+                    $('#recipientsTab').fadeIn(300);
+
+                    // ✅ Initialize recipients module if not already initialized
+                    if (typeof window.RecipientsModule !== 'undefined' &&
+                        typeof window.RecipientsModule.init === 'function') {
+                        window.RecipientsModule.init();
+                    }
+                }
+            });
+
+            // ✅ Ensure Elements tab is shown by default
+            $('#elementsTab').show();
+            $('#recipientsTab').hide();
+        });
+    </script>
 </body>
 </html>
