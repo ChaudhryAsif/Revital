@@ -81,23 +81,8 @@ function initRecipientEventListeners() {
         showAddRecipientModal();
     });
 
-    // Remove recipient
-    $(document).on('click', '.btn-remove-recipient', function () {
-        const index = $(this).data('index');
-        removeRecipient(index);
-    });
-
-    // Move recipient up
-    $(document).on('click', '.btn-move-up', function () {
-        const index = $(this).data('index');
-        moveRecipientUp(index);
-    });
-
-    // Move recipient down
-    $(document).on('click', '.btn-move-down', function () {
-        const index = $(this).data('index');
-        moveRecipientDown(index);
-    });
+    // ❌ REMOVED: Move/remove recipient event listeners
+    // These are now handled directly in renderRecipientsList()
 }
 
 // Show add recipient modal
@@ -316,6 +301,7 @@ function removeRecipient(index) {
 }
 
 // Move recipient up in order
+// Move recipient up in order
 function moveRecipientUp(index) {
     if (index === 0) return;
 
@@ -329,6 +315,10 @@ function moveRecipientUp(index) {
     });
 
     renderRecipientsList();
+    updateSignatureDropdowns();
+
+    console.log('✅ Moved recipient up:', temp.Name);
+    console.log('📋 Updated order:', recipientsList.map(r => r.Name));
 }
 
 // Move recipient down in order
@@ -345,12 +335,20 @@ function moveRecipientDown(index) {
     });
 
     renderRecipientsList();
+    updateSignatureDropdowns();
+
+    console.log('✅ Moved recipient down:', temp.Name);
+    console.log('📋 Updated order:', recipientsList.map(r => r.Name));
 }
 
 // Render recipients list in UI
+// Render recipients list in UI
 function renderRecipientsList() {
     const container = document.getElementById('recipientsList');
-    if (!container) return;
+    if (!container) {
+        console.error('❌ recipientsList container not found!');
+        return;
+    }
 
     container.innerHTML = '';
 
@@ -375,6 +373,7 @@ function renderRecipientsList() {
     recipientsList.forEach((recipient, index) => {
         const recipientItem = document.createElement('div');
         recipientItem.className = 'recipient-item';
+        recipientItem.setAttribute('data-recipient-index', index);
 
         // Get initials for avatar
         const initials = recipient.Name.split(' ')
@@ -393,26 +392,63 @@ function renderRecipientsList() {
             <div class="recipient-actions">
                 <button class="recipient-action-btn btn-move-up" 
                         data-index="${index}" 
-                        ${index === 0 ? 'disabled' : ''}
+                        type="button"
+                        ${index === 0 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}
                         title="Move up">
-                    <i class="fas fa-chevron-up"></i>
+                    <i class="fas fa-chevron-up" style="pointer-events: none;"></i>
                 </button>
                 <button class="recipient-action-btn btn-move-down" 
                         data-index="${index}" 
-                        ${index === recipientsList.length - 1 ? 'disabled' : ''}
+                        type="button"
+                        ${index === recipientsList.length - 1 ? 'disabled style="opacity: 0.3; cursor: not-allowed;"' : ''}
                         title="Move down">
-                    <i class="fas fa-chevron-down"></i>
+                    <i class="fas fa-chevron-down" style="pointer-events: none;"></i>
                 </button>
                 <button class="recipient-action-btn btn-delete btn-remove-recipient" 
                         data-index="${index}"
+                        type="button"
                         title="Remove recipient">
-                    <i class="fas fa-trash-alt"></i>
+                    <i class="fas fa-trash-alt" style="pointer-events: none;"></i>
                 </button>
             </div>
         `;
 
         container.appendChild(recipientItem);
+
+        // ✅ DIRECT EVENT BINDING - Attach handlers directly to the buttons
+        const moveUpBtn = recipientItem.querySelector('.btn-move-up');
+        const moveDownBtn = recipientItem.querySelector('.btn-move-down');
+        const removeBtn = recipientItem.querySelector('.btn-remove-recipient');
+
+        if (moveUpBtn && !moveUpBtn.disabled) {
+            moveUpBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('⬆️ DIRECT: Move up clicked for index:', index);
+                moveRecipientUp(index);
+            });
+        }
+
+        if (moveDownBtn && !moveDownBtn.disabled) {
+            moveDownBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('⬇️ DIRECT: Move down clicked for index:', index);
+                moveRecipientDown(index);
+            });
+        }
+
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('🗑️ DIRECT: Remove clicked for index:', index);
+                removeRecipient(index);
+            });
+        }
     });
+
+    console.log('✅ Recipients list rendered:', recipientsList.length, 'recipients');
 }
 
 // ✅ NEW: Update all signature dropdowns with current recipients
