@@ -453,25 +453,36 @@ function renderRecipientsList() {
 
 // ✅ NEW: Update all signature dropdowns with current recipients
 function updateSignatureDropdowns() {
-    // Get all signature elements
+    console.log('🔄 Updating signature dropdowns with recipients:', recipientsList);
+
+    // ✅ Build options HTML from recipientsList
+    let options = '<option value="">-- Select Recipient --</option>';
+
+    recipientsList.forEach(recipient => {
+        options += `<option value="${recipient.Email}">${recipient.Name}</option>`;
+    });
+
+    // ✅ Update the properties panel dropdown
+    $('#signatureSigner').html(options);
+
+    // ✅ Also update data attributes of all signature elements on the canvas
     $('.doc-element[data-type="signature"]').each(function () {
         const $element = $(this);
         const currentSigner = $element.data('signer') || '';
 
-        // Build options HTML
-        let options = '<option value="">-- Select Recipient --</option>';
-        recipientsList.forEach(recipient => {
-            const selected = currentSigner === recipient.Email ? 'selected' : '';
-            options += `<option value="${recipient.Email}" ${selected}>${recipient.Name}</option>`;
-        });
+        // If this signature element already has a signer assigned, keep it selected
+        if (currentSigner) {
+            // Check if the current signer still exists in recipients list
+            const signerExists = recipientsList.find(r => r.Email === currentSigner);
 
-        // Update the dropdown (if properties panel is open for this element)
-        if ($element.hasClass('selected')) {
-            $('#signatureSigner').html(options).val(currentSigner);
+            if (!signerExists) {
+                // Signer was removed, clear the assignment
+                $element.data('signer', '');
+            }
         }
     });
 
-    console.log('✅ Signature dropdowns updated with recipients');
+    console.log('✅ Signature dropdowns updated with', recipientsList.length, 'recipients');
 }
 
 // Save recipients to database
