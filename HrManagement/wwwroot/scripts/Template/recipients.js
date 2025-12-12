@@ -1,12 +1,12 @@
-﻿// Recipients Management
-let recipientsList = [];
+﻿let recipientsList = [];
 let recipientCounter = 0;
 let employeesList = [];
-let signingOrderEnabled = true; // ✅ NEW: Track signing order state
+let signingOrderEnabled = true;
+
+//// un-comment to update signature updateSignatureDropdowns();
 
 // Initialize recipients module
 const initRecipients = async () => {
-    console.log('📧 Initializing Recipients module...');
 
     // Load employees for dropdown
     await loadEmployees();
@@ -30,10 +30,9 @@ async function loadEmployees() {
 
         if (data.StatusCode === 200) {
             employeesList = data.Employees || [];
-            console.log('✅ Employees loaded:', employeesList.length);
         }
     } catch (error) {
-        console.error('❌ Error loading employees:', error);
+        console.error('Error loading employees:', error);
     }
 }
 
@@ -46,7 +45,9 @@ async function loadRecipients(templateId) {
         if (data.StatusCode === 200) {
             recipientsList = data.Recipients || [];
             renderRecipientsList();
-            updateSignatureDropdowns(); // Update all signature "To be signed by" dropdowns
+
+            // Update all signature "To be signed by" dropdowns
+            //updateSignatureDropdowns();
         }
     } catch (error) {
         console.error('Error loading recipients:', error);
@@ -82,19 +83,16 @@ function initRecipientEventListeners() {
         showAddRecipientModal();
     });
 
-    // ✅ NEW: Listen to signing order checkbox changes
+    // NEW: Listen to signing order checkbox changes
     $(document).on('change', '#setSigningOrder', function () {
         signingOrderEnabled = $(this).is(':checked');
-        console.log('📋 Signing order enabled:', signingOrderEnabled);
-        renderRecipientsList(); // Re-render to show/hide order badges
-    });
 
-    // ❌ REMOVED: Move/remove recipient event listeners
-    // These are now handled directly in renderRecipientsList()
+        // Re-render to show/hide order badges
+        renderRecipientsList();
+    });
 }
 
-// Show add recipient modal
-// Show add recipient modal
+// show recipient modal to select employee's
 function showAddRecipientModal() {
     let employeeOptions = '<option value="">-- Select Employee --</option>';
     employeesList.forEach(emp => {
@@ -173,7 +171,7 @@ function showAddRecipientModal() {
     $('#addRecipientModal').remove();
     $('body').append(modalHtml);
 
-    // ✅ FIX: Unbind previous handlers to prevent multiple calls
+    // Unbind previous handlers to prevent multiple calls
     $(document).off('click', '.btn-close-recipient-modal, .btn-cancel-recipient');
     $(document).off('click', '.btn-confirm-recipient');
     $(document).off('click', '#addRecipientModal');
@@ -190,14 +188,6 @@ function showAddRecipientModal() {
         const $selected = $('#recipientSelect option:selected');
         const employeeId = $selected.val();
 
-        console.log('🔍 Selected employee ID:', employeeId);
-        console.log('🔍 Selected option:', $selected);
-        console.log('🔍 Employee data:', {
-            id: employeeId,
-            name: $selected.data('name'),
-            email: $selected.data('email')
-        });
-
         if (!employeeId) {
             Swal.fire({
                 text: 'Please select an employee',
@@ -207,13 +197,12 @@ function showAddRecipientModal() {
             return;
         }
 
-        // ✅ FIX: Extract data properly from data attributes
+        // Extract data properly from data attributes
         const employeeName = $selected.data('name');
         const employeeEmail = $selected.data('email');
 
-        // ✅ Validate data before adding
+        // Validate data before adding
         if (!employeeName || !employeeEmail) {
-            console.error('❌ Missing employee data:', { employeeName, employeeEmail });
             Swal.fire({
                 text: 'Invalid employee data. Please try again.',
                 icon: 'error',
@@ -229,8 +218,6 @@ function showAddRecipientModal() {
             SigningOrder: recipientsList.length + 1,
             Status: 'Pending'
         };
-
-        console.log('✅ Attempting to add recipient:', employee);
 
         addRecipient(employee);
 
@@ -250,9 +237,7 @@ function showAddRecipientModal() {
 }
 
 // Add recipient to list
-// Add recipient to list
 function addRecipient(employee) {
-    // ✅ FIX: Normalize email comparison (case-insensitive and trim whitespace)
     const normalizedEmail = (employee.Email || '').toLowerCase().trim();
 
     // Check if email is empty
@@ -265,7 +250,7 @@ function addRecipient(employee) {
         return;
     }
 
-    // ✅ FIX: Case-insensitive duplicate check
+    // Case-insensitive duplicate check
     const exists = recipientsList.find(r =>
         (r.Email || '').toLowerCase().trim() === normalizedEmail
     );
@@ -279,7 +264,7 @@ function addRecipient(employee) {
         return;
     }
 
-    // ✅ Add recipient with proper data
+    // Add recipient with proper data
     recipientsList.push({
         Id: 0,
         Name: employee.Name || 'Unknown',
@@ -288,11 +273,8 @@ function addRecipient(employee) {
         Status: 'Pending'
     });
 
-    console.log('✅ Recipient added:', employee.Name, employee.Email);
-    console.log('📋 Current recipients list:', recipientsList);
-
     renderRecipientsList();
-    updateSignatureDropdowns();
+    //updateSignatureDropdowns();
 }
 
 // Remove recipient from list
@@ -305,10 +287,9 @@ function removeRecipient(index) {
     });
 
     renderRecipientsList();
-    updateSignatureDropdowns();
+    //updateSignatureDropdowns();
 }
 
-// Move recipient up in order
 // Move recipient up in order
 function moveRecipientUp(index) {
     if (index === 0) return;
@@ -323,10 +304,7 @@ function moveRecipientUp(index) {
     });
 
     renderRecipientsList();
-    updateSignatureDropdowns();
-
-    console.log('✅ Moved recipient up:', temp.Name);
-    console.log('📋 Updated order:', recipientsList.map(r => r.Name));
+   // updateSignatureDropdowns();
 }
 
 // Move recipient down in order
@@ -343,18 +321,14 @@ function moveRecipientDown(index) {
     });
 
     renderRecipientsList();
-    updateSignatureDropdowns();
-
-    console.log('✅ Moved recipient down:', temp.Name);
-    console.log('📋 Updated order:', recipientsList.map(r => r.Name));
+    //updateSignatureDropdowns();
 }
 
-// Render recipients list in UI
 // Render recipients list in UI
 function renderRecipientsList() {
     const container = document.getElementById('recipientsList');
     if (!container) {
-        console.error('❌ recipientsList container not found!');
+        console.error('RecipientsList container not found!');
         return;
     }
 
@@ -390,12 +364,12 @@ function renderRecipientsList() {
             .toUpperCase()
             .substring(0, 2);
 
-        // ✅ Conditionally render order badge based on signingOrderEnabled
+        // Conditionally render order badge based on signingOrderEnabled
         const orderBadgeHtml = signingOrderEnabled
             ? `<div class="recipient-order-badge">${recipient.SigningOrder}</div>`
             : '';
 
-        // ✅ Conditionally show/hide move buttons based on signingOrderEnabled
+        // Conditionally show/hide move buttons based on signingOrderEnabled
         const moveButtonsStyle = signingOrderEnabled ? '' : 'display: none;';
 
         recipientItem.innerHTML = `
@@ -433,7 +407,7 @@ function renderRecipientsList() {
 
         container.appendChild(recipientItem);
 
-        // ✅ DIRECT EVENT BINDING - Attach handlers directly to the buttons
+        // DIRECT EVENT BINDING - Attach handlers directly to the buttons
         const moveUpBtn = recipientItem.querySelector('.btn-move-up');
         const moveDownBtn = recipientItem.querySelector('.btn-move-down');
         const removeBtn = recipientItem.querySelector('.btn-remove-recipient');
@@ -453,7 +427,7 @@ function renderRecipientsList() {
                 moveDownBtn.addEventListener('click', function (e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    console.log('⬇️ DIRECT: Move down clicked for index:', index);
+                    console.log('⬇ DIRECT: Move down clicked for index:', index);
                     moveRecipientDown(index);
                 });
             }
@@ -463,47 +437,46 @@ function renderRecipientsList() {
             removeBtn.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
-                console.log('🗑️ DIRECT: Remove clicked for index:', index);
                 removeRecipient(index);
             });
         }
     });
-
-    console.log('✅ Recipients list rendered:', recipientsList.length, 'recipients');
 }
 
-// ✅ NEW: Update all signature dropdowns with current recipients
+// Update all signature dropdowns with current recipients
 function updateSignatureDropdowns() {
     console.log('🔄 Updating signature dropdowns with recipients:', recipientsList);
 
-    // ✅ Build options HTML from recipientsList
+    // Build options HTML from recipientsList
     let options = '<option value="">-- Select Recipient --</option>';
 
     recipientsList.forEach(recipient => {
-        options += `<option value="${recipient.Email}">${recipient.Name}</option>`;
+        options += `<option value="${recipient.Email}" data-name="${recipient.Name}">${recipient.Name}</option>`;
     });
 
-    // ✅ Update the properties panel dropdown
+    // Update the properties panel dropdown
     $('#signatureSigner').html(options);
 
-    // ✅ Also update data attributes of all signature elements on the canvas
+    // Also update all signature elements on the canvas
     $('.doc-element[data-type="signature"]').each(function () {
         const $element = $(this);
         const currentSigner = $element.data('signer') || '';
 
-        // If this signature element already has a signer assigned, keep it selected
+        // If this signature element already has a signer assigned, update the label with recipient name
         if (currentSigner) {
-            // Check if the current signer still exists in recipients list
-            const signerExists = recipientsList.find(r => r.Email === currentSigner);
+            // Find the recipient by email
+            const recipient = recipientsList.find(r => r.Email === currentSigner);
 
-            if (!signerExists) {
+            if (recipient) {
+                // Show actual recipient name
+                $element.find('.signature-label').text(recipient.Name);
+            } else {
                 // Signer was removed, clear the assignment
                 $element.data('signer', '');
+                $element.find('.signature-label').text('Contact');
             }
         }
     });
-
-    console.log('✅ Signature dropdowns updated with', recipientsList.length, 'recipients');
 }
 
 // Save recipients to database
@@ -576,7 +549,7 @@ async function startSignatureWorkflow(templateId) {
     }
 }
 
-// ✅ Export for use in designer.js
+// Export for use in designer.js
 window.RecipientsModule = {
     init: initRecipients,
     save: saveRecipients,
