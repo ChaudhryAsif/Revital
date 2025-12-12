@@ -6972,18 +6972,16 @@ const TemplateDesigner = (() => {
 
     const saveTemplate = async () => {
         try {
-            // Show loading indicator
-            //showSpinner();
-            // ✅ Get template name from input
+            // 1. Save the template first
             const templateName = $('#templateName').val().trim();
 
             if (!templateName) {
-                templateName = "New Template"; // Fallback name
+                templateName = "New Template";
             }
 
             const templateData = {
                 id: templateId || null,
-                name: templateName, // ✅ Use input value
+                name: templateName,
                 description: $('#templateDescription').val() || '',
                 pages: []
             };
@@ -7002,7 +7000,6 @@ const TemplateDesigner = (() => {
                         content: $element.find('.element-content')[0]?.outerHTML || '',
                         styles: $element.attr('style') || '',
                         properties: {
-                            // Capture element-specific properties
                             position: {
                                 left: $element.css('left'),
                                 top: $element.css('top')
@@ -7014,7 +7011,6 @@ const TemplateDesigner = (() => {
                         }
                     };
 
-                    // Add type-specific properties
                     if ($element.data('type') === 'signature') {
                         elementData.properties.signer = $element.data('signer');
                         elementData.properties.showName = $element.data('show-name');
@@ -7047,22 +7043,33 @@ const TemplateDesigner = (() => {
 
             const result = await response.json();
 
-            //hideSpinner();
-
             if (response.ok && result.StatusCode === 200) {
-                // Update template ID for future saves
                 templateId = result.TemplateId;
 
-                Swal.fire({
-                    text: result.Message || 'Template saved successfully!',
-                    icon: 'success',
-                    confirmButtonText: 'Ok',
-                    customClass: {
-                        confirmButton: 'btn btn-primary'
-                    }
-                });
+                // ✅ 2. NOW SAVE RECIPIENTS AFTER TEMPLATE IS SAVED
+                const recipientsResult = await window.RecipientsModule.save(templateId);
 
-                // Update URL with template ID (optional)
+                if (recipientsResult) {
+                    Swal.fire({
+                        text: 'Template and recipients saved successfully!',
+                        icon: 'success',
+                        confirmButtonText: 'Ok',
+                        customClass: {
+                            confirmButton: 'btn btn-primary'
+                        }
+                    });
+                } else {
+                    // Template saved but recipients failed
+                    Swal.fire({
+                        text: 'Template saved, but there was an issue saving recipients. Please try again.',
+                        icon: 'warning',
+                        confirmButtonText: 'Ok',
+                        customClass: {
+                            confirmButton: 'btn btn-primary'
+                        }
+                    });
+                }
+
                 if (templateId && !window.location.href.includes('id=')) {
                     const newUrl = `${window.location.pathname}?id=${templateId}`;
                     window.history.pushState({ path: newUrl }, '', newUrl);
@@ -7071,11 +7078,10 @@ const TemplateDesigner = (() => {
                 throw new Error(result.Message || 'Failed to save template');
             }
         } catch (error) {
-            //hideSpinner();
             console.error('Save error:', error);
 
             Swal.fire({
-                text: error.message || 'An error occurred while saving the template',
+                text: error.message || 'An error occurred while saving',
                 icon: 'error',
                 confirmButtonText: 'Ok',
                 customClass: {
