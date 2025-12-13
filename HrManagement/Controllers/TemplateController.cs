@@ -195,7 +195,7 @@ namespace HrManagement.Controllers
             }
         }
 
-        // API endpoint to load template
+        // Update the LoadTemplate method (around line 150) to include IsTemplateEnabled
         [HttpGet]
         [Route("api/template/load/{id}")]
         public async Task<IActionResult> LoadTemplate(int id)
@@ -211,9 +211,10 @@ namespace HrManagement.Controllers
 
                     if (template == null)
                     {
-                        return NotFound(new { 
-                            StatusCode = 404, 
-                            Message = "Template not found" 
+                        return NotFound(new
+                        {
+                            StatusCode = 404,
+                            Message = "Template not found"
                         });
                     }
 
@@ -234,7 +235,8 @@ namespace HrManagement.Controllers
                             template.Description,
                             Pages = pages,
                             template.HtmlContent,
-                            template.IsPublished
+                            template.IsPublished,
+                            template.IsTemplateEnabled // ✅ NEW: Include IsTemplateEnabled flag
                         }
                     });
                 }
@@ -781,6 +783,68 @@ namespace HrManagement.Controllers
                 {
                     StatusCode = 500,
                     Message = "An error occurred while retrieving employees",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        // Add this new API endpoint after the existing methods (around line 400)
+
+        /// <summary>
+        /// Enable template - Set IsTemplateEnabled flag when "Use Template" is clicked
+        /// </summary>
+        [HttpPost]
+        [Route("api/template/{id}/enable")]
+        public async Task<IActionResult> EnableTemplate(int id)
+        {
+            try
+            {
+                var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    var query = @"
+                UPDATE Templates 
+                SET 
+                    IsTemplateEnabled = 1,
+                    ModifiedById = @ModifiedById,
+                    ModifiedBy = @ModifiedBy,
+                    ModifiedDate = @ModifiedDate
+                WHERE Id = @Id AND IsActive = 1";
+
+                    var rowsAffected = await connection.ExecuteAsync(query, new
+                    {
+                        Id = id,
+                        ModifiedById = loggedinUserId,
+                        ModifiedBy = loggedinUserId,
+                        ModifiedDate = DateTime.Now
+                    });
+
+                    if (rowsAffected == 0)
+                    {
+                        return NotFound(new
+                        {
+                            StatusCode = 404,
+                            Message = "Template not found"
+                        });
+                    }
+
+                    return Ok(new
+                    {
+                        StatusCode = 200,
+                        Message = "Template enabled successfully",
+                        IsTemplateEnabled = true
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while enabling the template",
                     Error = ex.Message
                 });
             }

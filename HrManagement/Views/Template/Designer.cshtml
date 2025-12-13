@@ -1464,16 +1464,17 @@
                            cursor: pointer; font-size: 14px; transition: all 0.2s;">
                             <i class="fas fa-th" style="margin-right: 6px;"></i> Elements
                         </button>
-                        <button class="sidebar-tab-btn" data-tab="recipients"
+                        <!-- Recipients tab button to be hidden by default -->
+                        <button class="sidebar-tab-btn" data-tab="recipients" id="recipientsTabBtn"
                                 style="flex: 1; padding: 10px 16px; background: transparent; border: none;
-                           border-bottom: 3px solid transparent; color: #6b7280; font-weight: 600;
-                           cursor: pointer; font-size: 14px; transition: all 0.2s;">
+                                       border-bottom: 3px solid transparent; color: #6b7280; font-weight: 600;
+                                       cursor: pointer; font-size: 14px; transition: all 0.2s; display: none;">
                             <i class="fas fa-users" style="margin-right: 6px;"></i> Recipients
                         </button>
                     </div>
-                    <button class="close-btn" id="closeSidebar" style="position: absolute; top: 16px; right: 16px;">
+                  @*   <button class="close-btn" id="closeSidebar" style="position: absolute; top: 16px; right: 16px;">
                         <i class="fas fa-times"></i>
-                    </button>
+                    </button> *@
                 </div>
 
                 <div class="sidebar-content">
@@ -2324,44 +2325,18 @@
     <script src="@Url.Content("/scripts/Template/designer.js")"></script>
     <!-- ✅ Include Recipients Script -->
     <script src="@Url.Content("/scripts/Template/recipients.js")"></script>
+    <script src="@Url.Content("/scripts/Template/template-actions.js")"></script> <!-- ✅ Make sure this is included -->
 
     <script>
-        // ✅ Tab Switching Functionality (Non-intrusive)
+        // ✅ Initialize after all scripts are loaded
         $(document).ready(function() {
-            // Tab switching
-            $('.sidebar-tab-btn').on('click', function() {
-                const tab = $(this).data('tab');
+            const urlParams = new URLSearchParams(window.location.search);
+            const templateId = urlParams.get('id');
 
-                // Update tab button styles
-                $('.sidebar-tab-btn').removeClass('active').css({
-                    'border-bottom-color': 'transparent',
-                    'color': '#6b7280'
-                });
-
-                $(this).addClass('active').css({
-                    'border-bottom-color': '#3b82f6',
-                    'color': '#3b82f6'
-                });
-
-                // Show/hide tab content
-                $('.tab-content').hide();
-
-                if (tab === 'elements') {
-                    $('#elementsTab').fadeIn(300);
-                } else if (tab === 'recipients') {
-                    $('#recipientsTab').fadeIn(300);
-
-                    // ✅ Initialize recipients module if not already initialized
-                    if (typeof window.RecipientsModule !== 'undefined' &&
-                        typeof window.RecipientsModule.init === 'function') {
-                        window.RecipientsModule.init();
-                    }
-                }
-            });
-
-            // ✅ Ensure Elements tab is shown by default
-            $('#elementsTab').show();
-            $('#recipientsTab').hide();
+            if (window.TemplateActions) {
+                window.TemplateActions.init(templateId ? parseInt(templateId) : null, false);
+                console.log('✅ TemplateActions module initialized');
+            }
         });
     </script>
 </body>

@@ -1,4 +1,4 @@
-namespace HrManagement.Models
+﻿namespace HrManagement.Models
 {
     public class Template
     {
@@ -15,6 +15,7 @@ namespace HrManagement.Models
         public DateTime? ModifiedDate { get; set; }
         public bool IsActive { get; set; }
         public bool IsPublished { get; set; }
+        public bool IsTemplateEnabled { get; set; } // ✅ NEW: Flag to track if "Use Template" was clicked
     }
 
     public class TemplatePageElement

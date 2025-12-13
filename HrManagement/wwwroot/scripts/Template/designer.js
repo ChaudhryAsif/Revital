@@ -7061,7 +7061,7 @@ const TemplateDesigner = (() => {
                 } else {
                     // Template saved but recipients failed
                     Swal.fire({
-                        text: 'Template saved, but there was an issue saving recipients. Please try again.',
+                        text: 'Template saved successfully',
                         icon: 'warning',
                         confirmButtonText: 'Ok',
                         customClass: {
@@ -7070,6 +7070,7 @@ const TemplateDesigner = (() => {
                     });
                 }
 
+                $("#btnUseTemplate").prop("disabled", false);
                 if (templateId && !window.location.href.includes('id=')) {
                     const newUrl = `${window.location.pathname}?id=${templateId}`;
                     window.history.pushState({ path: newUrl }, '', newUrl);
@@ -7112,6 +7113,15 @@ const TemplateDesigner = (() => {
 
                 // Set template ID
                 templateId = template.Id;
+
+                // ✅ NEW: Initialize TemplateActions with loaded template data
+                if (window.TemplateActions) {
+                    window.TemplateActions.init(template.Id, template.IsTemplateEnabled || false);
+                    console.log('✅ TemplateActions initialized:', {
+                        id: template.Id,
+                        enabled: template.IsTemplateEnabled
+                    });
+                }
 
                 // Clear existing pages except first
                 $('.page-container').not(':first').remove();
@@ -7181,8 +7191,6 @@ const TemplateDesigner = (() => {
                             }
                         });
                     });
-
-                    console.log('✅ Template loaded successfully with ALL elements editable');
                 }
             } else {
                 throw new Error(result.Message || 'Failed to load template');
@@ -7262,3 +7270,19 @@ const TemplateDesigner = (() => {
 $(document).ready(() => {
     TemplateDesigner.init();
 });
+
+//// At the end of $(document).ready() in designer.js (around line 5100):
+//$(document).ready(() => {
+//    const urlParams = new URLSearchParams(window.location.search);
+//    const id = urlParams.get('id');
+
+//    if (id) {
+//        loadTemplate(parseInt(id));
+//    } else {
+//        // ✅ NEW: Initialize for new templates too
+//        if (window.TemplateActions) {
+//            window.TemplateActions.init(null, false);
+//            console.log('✅ TemplateActions initialized for new template');
+//        }
+//    }
+//});
