@@ -6111,6 +6111,53 @@ const TemplateDesigner = (() => {
             });
         };
 
+        // ✅ Create Signature Element (Updated)
+        function createSignatureElement() {
+            const signatureId = 'signature-' + Date.now();
+
+            return `
+        <div class="doc-element" data-type="signature" data-id="${signatureId}" 
+             style="position: relative; padding: 20px; min-height: 120px; border: 2px dashed #3b82f6; 
+                    border-radius: 8px; background: #f0f9ff; margin-bottom: 20px; cursor: pointer;">
+            
+            <!-- Signature Label (shows signer name) -->
+            <div class="signature-label" style="position: absolute; top: 8px; left: 12px; font-size: 11px; 
+                 font-weight: 600; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.5px;">
+                Contact
+            </div>
+            
+            <!-- Status Badge -->
+            <div class="signature-status-badge" style="position: absolute; top: 8px; right: 12px; 
+                 background: #3b82f6; color: white; padding: 2px 8px; border-radius: 10px; 
+                 font-size: 10px; font-weight: 600;">
+                Required
+            </div>
+            
+            <!-- Signature Display Area -->
+            <div class="signature-display" style="min-height: 80px; display: flex; align-items: center; 
+                 justify-content: center; margin-top: 20px;">
+                <!-- Placeholder Icon -->
+                <div class="signature-placeholder" style="text-align: center;">
+                    <i class="fas fa-signature" style="font-size: 32px; color: #3b82f6; margin-bottom: 8px;"></i>
+                    <p style="margin: 0; color: #3b82f6; font-size: 14px; font-weight: 500;">Click to Sign</p>
+                </div>
+            </div>
+            
+            <!-- Delete button -->
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+            
+            <!-- Drag handle -->
+            <div class="element-drag-handle">
+                <i class="fas fa-grip-vertical"></i>
+            </div>
+        </div>
+    `;
+        }
+
         // ✅ End dragging
         function handleDragEnd(e) {
             if (!isDragging || !draggedElement) return;
