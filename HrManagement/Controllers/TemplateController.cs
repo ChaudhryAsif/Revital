@@ -427,15 +427,16 @@ namespace HrManagement.Controllers
                     connection.Open();
 
                     var query = @"
-                SELECT 
-                    Id,
-                    RecipientName AS Name,
-                    RecipientEmail AS Email,
-                    SigningOrder,
-                    Status
-                FROM TemplateRecipients
-                WHERE TemplateId = @TemplateId AND IsActive = 1
-                ORDER BY SigningOrder";
+    SELECT 
+        Id,
+        RecipientName AS Name,
+        RecipientEmail AS Email,
+        SigningOrder,
+        Status,
+        IsPrimary
+    FROM TemplateRecipients
+    WHERE TemplateId = @TemplateId AND IsActive = 1
+    ORDER BY SigningOrder";
 
                     var recipients = await connection.QueryAsync<RecipientViewModel>(query, new { TemplateId = templateId });
 
@@ -495,12 +496,12 @@ namespace HrManagement.Controllers
 
                             // Insert new recipients
                             var insertQuery = @"
-                        INSERT INTO TemplateRecipients 
-                        (TemplateId, RecipientName, RecipientEmail, SigningOrder, Status, 
-                         CreatedById, CreatedBy, CreatedDate, IsActive)
-                        VALUES 
-                        (@TemplateId, @Name, @Email, @SigningOrder, 'Pending',
-                         @CreatedById, @CreatedBy, @CreatedDate, 1)";
+    INSERT INTO TemplateRecipients 
+    (TemplateId, RecipientName, RecipientEmail, SigningOrder, Status, IsPrimary,
+     CreatedById, CreatedBy, CreatedDate, IsActive)
+    VALUES 
+    (@TemplateId, @Name, @Email, @SigningOrder, 'Pending', @IsPrimary,
+     @CreatedById, @CreatedBy, @CreatedDate, 1)";
 
                             foreach (var recipient in request.Recipients)
                             {
@@ -510,6 +511,7 @@ namespace HrManagement.Controllers
                                     Name = recipient.Name,
                                     Email = recipient.Email,
                                     SigningOrder = recipient.SigningOrder,
+                                    IsPrimary = recipient.IsPrimary,  // ✅ NEW: Save IsPrimary flag
                                     CreatedById = loggedinUserId,
                                     CreatedBy = fullName,
                                     CreatedDate = DateTime.Now

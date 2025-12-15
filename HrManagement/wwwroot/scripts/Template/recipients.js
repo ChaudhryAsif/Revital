@@ -2,6 +2,7 @@
 let recipientCounter = 0;
 let employeesList = [];
 let signingOrderEnabled = true;
+let primaryRecipientEmail = null; // ✅ NEW: Track the first added recipient's email
 
 //// un-comment to update signature updateSignatureDropdowns();
 
@@ -36,7 +37,6 @@ async function loadEmployees() {
     }
 }
 
-// Load recipients when template is loaded
 async function loadRecipients(templateId) {
     try {
         const response = await fetch(`/api/template/${templateId}/recipients`);
@@ -44,10 +44,18 @@ async function loadRecipients(templateId) {
 
         if (data.StatusCode === 200) {
             recipientsList = data.Recipients || [];
+
+            // ✅ NEW: Set primary recipient email from loaded data
+            if (recipientsList.length > 0) {
+                // Check if any recipient has IsPrimary flag, otherwise use first one
+                const primaryRecipient = recipientsList.find(r => r.IsPrimary);
+                primaryRecipientEmail = primaryRecipient ? primaryRecipient.Email : recipientsList[0].Email;
+            }
+
             renderRecipientsList();
 
             // Update all signature "To be signed by" dropdowns
-            //updateSignatureDropdowns();
+            updateSignatureDropdowns();
         }
     } catch (error) {
         console.error('Error loading recipients:', error);
@@ -273,13 +281,26 @@ function addRecipient(employee) {
         Status: 'Pending'
     });
 
+    // ✅ NEW: Set first recipient as primary
+    if (recipientsList.length === 1) {
+        primaryRecipientEmail = employee.Email;
+    }
+
     renderRecipientsList();
-    //updateSignatureDropdowns();
+    updateSignatureDropdowns();
 }
 
 // Remove recipient from list
 function removeRecipient(index) {
+    const removedRecipient = recipientsList[index];
     recipientsList.splice(index, 1);
+
+    // ✅ NEW: If primary recipient is removed, set new first recipient as primary
+    if (removedRecipient.Email === primaryRecipientEmail && recipientsList.length > 0) {
+        primaryRecipientEmail = recipientsList[0].Email;
+    } else if (recipientsList.length === 0) {
+        primaryRecipientEmail = null;
+    }
 
     // Reorder remaining recipients
     recipientsList.forEach((recipient, idx) => {
@@ -287,7 +308,7 @@ function removeRecipient(index) {
     });
 
     renderRecipientsList();
-    //updateSignatureDropdowns();
+    updateSignatureDropdowns();
 }
 
 // Move recipient up in order
@@ -304,7 +325,7 @@ function moveRecipientUp(index) {
     });
 
     renderRecipientsList();
-   // updateSignatureDropdowns();
+    updateSignatureDropdowns();
 }
 
 // Move recipient down in order
@@ -321,7 +342,7 @@ function moveRecipientDown(index) {
     });
 
     renderRecipientsList();
-    //updateSignatureDropdowns();
+    updateSignatureDropdowns();
 }
 
 // Render recipients list in UI
@@ -372,12 +393,27 @@ function renderRecipientsList() {
         // Conditionally show/hide move buttons based on signingOrderEnabled
         const moveButtonsStyle = signingOrderEnabled ? '' : 'display: none;';
 
+        // ✅ NEW: Check if this is the first recipient (Primary)
+        // ✅ NEW: Check if this is the primary recipient (by email, not by index)
+        const isPrimaryRecipient = (recipient.Email === primaryRecipientEmail);
+        const badgesHtml = isPrimaryRecipient ? `
+            <div style="display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap;">
+                <span style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500;">Primary</span>
+                <span style="padding: 2px 8px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; font-size: 11px; color: #92400e; font-weight: 500;">Signer</span>
+            </div>
+        ` : `
+            <div style="display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap;">
+                <span style="padding: 2px 8px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; font-size: 11px; color: #92400e; font-weight: 500;">Signer</span>
+            </div>
+        `;
+
         recipientItem.innerHTML = `
             ${orderBadgeHtml}
             <div class="recipient-avatar">${initials}</div>
             <div class="recipient-info">
                 <p class="recipient-name">${recipient.Name}</p>
                 <p class="recipient-email">${recipient.Email}</p>
+                ${badgesHtml}
             </div>
             <div class="recipient-actions">
                 <button class="recipient-action-btn btn-move-up" 
@@ -443,6 +479,30 @@ function renderRecipientsList() {
     });
 }
 
+// Add search functionality
+document.getElementById('recipientSearch')?.addEventListener('input', function (e) {
+    const searchTerm = e.target.value.toLowerCase().trim();
+    const recipientItems = document.querySelectorAll('.recipient-item'); // Adjust selector as needed
+
+    let visibleCount = 0;
+
+    recipientItems.forEach(item => {
+        const name = item.querySelector('.recipient-name')?.textContent.toLowerCase() || '';
+        const email = item.querySelector('.recipient-email')?.textContent.toLowerCase() || '';
+
+        if (name.includes(searchTerm) || email.includes(searchTerm)) {
+            item.style.display = '';
+            visibleCount++;
+        } else {
+            item.style.display = 'none';
+        }
+    });
+
+    // Update recipient count
+    document.getElementById('recipientCount').textContent =
+        `${visibleCount} recipient${visibleCount !== 1 ? 's' : ''}`;
+});
+
 // Update all signature dropdowns with current recipients
 function updateSignatureDropdowns() {
     console.log('🔄 Updating signature dropdowns with recipients:', recipientsList);
@@ -490,6 +550,12 @@ async function saveRecipients(templateId) {
         return false;
     }
 
+    // ✅ NEW: Set IsPrimary flag for each recipient before saving
+    const recipientsToSave = recipientsList.map(recipient => ({
+        ...recipient,
+        IsPrimary: (recipient.Email === primaryRecipientEmail)
+    }));
+
     try {
         const response = await fetch('/api/template/recipients/save', {
             method: 'POST',
@@ -498,7 +564,7 @@ async function saveRecipients(templateId) {
             },
             body: JSON.stringify({
                 TemplateId: templateId,
-                Recipients: recipientsList
+                Recipients: recipientsToSave
             })
         });
 

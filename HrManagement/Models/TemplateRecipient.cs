@@ -38,6 +38,7 @@ namespace HrManagement.Models
         public string Email { get; set; }
         public int SigningOrder { get; set; }
         public string Status { get; set; }
+        public bool IsPrimary { get; set; }  // ? NEW: Add IsPrimary flag
     }
 
     public class AddRecipientsRequest
