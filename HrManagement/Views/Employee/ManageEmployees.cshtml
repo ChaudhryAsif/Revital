@@ -495,12 +495,54 @@
         var DropDownsData = {};
         @if (ViewBag.DropDownData != null)
         {
-            <text>
-                      DropDownsData = @(Html.Raw(Json.Serialize(ViewBag.DropDownData)))
+                <text>
+                          DropDownsData = @(Html.Raw(Json.Serialize(ViewBag.DropDownData)))
 
-                   
-            </text>
+
+                </text>
         }
-   
+
+    </script>
+
+    <script>
+        // Fix duplicate datepicker issue for termination date only
+        $(document).on('show.bs.modal', '#modal-terminate-details', function () {
+            setTimeout(function() {
+                var terminationDateInput = document.getElementById('termination-date');
+
+                // Destroy any existing datepicker instances (both types)
+                if (terminationDateInput) {
+                    // Destroy Flatpickr if it exists
+                    if (terminationDateInput._flatpickr) {
+                        terminationDateInput._flatpickr.destroy();
+                    }
+
+                    // Destroy jQuery UI datepicker if it exists
+                    if ($j(terminationDateInput).hasClass('hasDatepicker')) {
+                        $j(terminationDateInput).datepicker('destroy');
+                    }
+
+                    // Now initialize only Flatpickr (the one you want to keep)
+                    // Remove the date-picker class temporarily to prevent auto-initialization
+                    $j(terminationDateInput).removeClass('date-picker');
+
+                    // Initialize Flatpickr manually
+                    flatpickr(terminationDateInput, {
+                        dateFormat: "d/m/Y",
+                        allowInput: true
+                        //minDate: "today"
+                    });
+                }
+            }, 100);
+        });
+
+        // Clean up when modal closes
+        $(document).on('hidden.bs.modal', '#modal-terminate-details', function () {
+            var terminationDateInput = document.getElementById('termination-date');
+            if (terminationDateInput && terminationDateInput._flatpickr) {
+                // Add back the date-picker class for consistency
+                $j(terminationDateInput).addClass('date-picker');
+            }
+        });
     </script>
 }
