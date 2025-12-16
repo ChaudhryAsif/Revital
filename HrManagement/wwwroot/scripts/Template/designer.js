@@ -5061,9 +5061,15 @@ const TemplateDesigner = (() => {
             $(document).on('change', '#signatureSigner', function () {
                 if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
 
-                const signer = $(this).val();
-                $(selectedElement).data('signer', signer);
-                updateSignerLabel(signer);
+                const signerEmail = $(this).val();
+                $(selectedElement).data('signer', signerEmail);
+
+                // ✅ Get the recipient name from the selected option
+                const selectedOption = $(this).find('option:selected');
+                const recipientName = selectedOption.data('name') || selectedOption.text();
+
+                // ✅ Update label with actual recipient name
+                $(selectedElement).find('.signature-label').text(recipientName);
 
                 setTimeout(() => saveState(), 100);
             });
@@ -6760,17 +6766,50 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ NEW: Update signer label in the element
-    const updateSignerLabel = (signer) => {
+    const updateSignerLabel = (signerEmail) => {
         if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
 
-        const signerLabels = {
-            'contact': 'Contact',
-            'sender': 'Sender',
-            'custom': 'Custom User'
-        };
+        // Get the CURRENT label text first
+        const $element = $(selectedElement);
+        const currentLabel = $element.find('.signature-label').text();
 
-        const label = signerLabels[signer] || 'Contact';
-        $(selectedElement).find('.signature-label').text(label);
+        // If label already has a recipient name (not generic "Contact"), keep it
+        const genericLabels = ['Contact', 'Sender', 'Primary', 'Signer', 'Custom User'];
+        if (currentLabel && !genericLabels.includes(currentLabel.trim())) {
+            // Already has a specific recipient name - PRESERVE IT
+            return;
+        }
+
+        // Try to find recipient by email from RecipientsModule
+        if (window.RecipientsModule && window.RecipientsModule.getRecipients) {
+            const recipients = window.RecipientsModule.getRecipients();
+            const recipient = recipients.find(r => r.Email === signerEmail);
+
+            if (recipient) {
+                $element.find('.signature-label').text(recipient.Name);
+                console.log('Updated label with recipient name:', recipient.Name);
+                return;
+            }
+        }
+
+        // Fallback: Get from dropdown option
+        const selectedOption = $('#signatureSigner').find(`option[value="${signerEmail}"]`);
+        if (selectedOption.length) {
+            const recipientName = selectedOption.data('name') || selectedOption.text();
+
+            // Only update if we got a valid name
+            if (recipientName && recipientName !== '-- Select Recipient --') {
+                $element.find('.signature-label').text(recipientName);
+                console.log('Updated label from dropdown:', recipientName);
+                return;
+            }
+        }
+
+        // LAST RESORT: Only set to "Contact" if we have NO other information
+        console.log('⚠️ No recipient found, keeping current or defaulting to Contact');
+        if (!currentLabel || currentLabel.trim() === '') {
+            $element.find('.signature-label').text('Contact');
+        }
     };
 
     // ✅ NEW: Get embed URL for video platform
