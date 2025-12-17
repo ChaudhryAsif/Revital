@@ -102,7 +102,7 @@ function initRecipientEventListeners() {
 
 // show recipient modal to select employee's
 function showAddRecipientModal() {
-    let employeeOptions = '<option value="">-- Select Employee --</option>';
+    let employeeOptions = '';
     employeesList.forEach(emp => {
         employeeOptions += `<option value="${emp.Id}" data-name="${emp.Name}" data-email="${emp.Email}">${emp.Name} (${emp.Email})</option>`;
     });
@@ -124,7 +124,20 @@ function showAddRecipientModal() {
                         <i class="fas fa-user" style="margin-right: 6px; color: #6b7280;"></i>
                         Select Employee
                     </label>
-                    <select id="recipientSelect" class="form-select" style="width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; margin-bottom: 20px; font-size: 14px; cursor: pointer; transition: all 0.2s; background: white;">
+                    
+                    <!-- Search Input -->
+                    <div style="position: relative; margin-bottom: 12px;">
+                        <input type="text" 
+                               id="employeeSearchInput" 
+                               placeholder="Search by name or email..." 
+                               style="width: 100%; padding: 10px 16px 10px 38px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px; transition: all 0.2s;">
+                        <i class="fas fa-search" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 14px;"></i>
+                    </div>
+                    
+                    <select id="recipientSelect" 
+                            size="8" 
+                            class="form-select" 
+                            style="width: 100%; padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; margin-bottom: 20px; font-size: 14px; cursor: pointer; transition: all 0.2s; background: white; height: 240px; overflow-y: auto;">
                         ${employeeOptions}
                     </select>
                     
@@ -158,10 +171,27 @@ function showAddRecipientModal() {
                 color: #374151 !important;
             }
             
+            #employeeSearchInput:focus {
+                outline: none;
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            }
+            
             #recipientSelect:focus {
                 outline: none;
                 border-color: #3b82f6;
                 box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            }
+            
+            #recipientSelect option {
+                padding: 8px 12px;
+                cursor: pointer;
+                border-radius: 4px;
+                margin: 2px 0;
+            }
+            
+            #recipientSelect option:hover {
+                background: #f3f4f6;
             }
             
             .btn-cancel-recipient:hover {
@@ -178,6 +208,34 @@ function showAddRecipientModal() {
 
     $('#addRecipientModal').remove();
     $('body').append(modalHtml);
+
+    // Initialize search functionality
+    $('#employeeSearchInput').on('input', function () {
+        const searchTerm = $(this).val().toLowerCase().trim();
+        const $select = $('#recipientSelect');
+
+        $select.find('option').each(function () {
+            const $option = $(this);
+            const text = $option.text().toLowerCase();
+
+            if (searchTerm === '' || text.includes(searchTerm)) {
+                $option.show();
+            } else {
+                $option.hide();
+            }
+        });
+
+        // Auto-select first visible option (excluding placeholder)
+        const $firstVisible = $select.find('option:visible:not([value=""])').first();
+        if ($firstVisible.length > 0) {
+            $firstVisible.prop('selected', true);
+        }
+    });
+
+    // Allow double-click to select
+    $('#recipientSelect').on('dblclick', function () {
+        $('.btn-confirm-recipient').click();
+    });
 
     // Unbind previous handlers to prevent multiple calls
     $(document).off('click', '.btn-close-recipient-modal, .btn-cancel-recipient');
@@ -242,6 +300,11 @@ function showAddRecipientModal() {
             });
         }
     });
+
+    // Focus search input on modal open
+    setTimeout(() => {
+        $('#employeeSearchInput').focus();
+    }, 100);
 }
 
 // Add recipient to list
