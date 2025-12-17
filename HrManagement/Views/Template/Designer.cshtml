@@ -2088,29 +2088,51 @@
                         </h3>
 
                         <!-- To be signed by -->
-                        <div style="margin-bottom: 20px;">
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">
-                                To be signed by <span style="color: #ef4444;">*</span>
+                        <!-- Signature Signer Dropdown -->
+         @*                <div class="form-group" style="margin-bottom: 15px;">
+                            <label for="signatureSigner" style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 14px;">
+                                <i class="fas fa-user" style="margin-right: 6px; color: #6b7280;"></i>
+                                To be signed by
+                                <span style="color: #ef4444;">*</span>
                             </label>
-                            <select id="signatureSigner"
-                                    style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; cursor: pointer; background: white;">
-                                <option value="contact">Contact</option>
-                                <option value="sender">Sender</option>
-                                <option value="custom">Custom User</option>
-                            </select>
 
-                            <!-- Visual indicator badges (matching your screenshots) -->
-                            <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
-                                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 16px; font-size: 12px; color: #991b1b;">
-                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>
-                                    Contact
-                                </span>
-                                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 12px; font-size: 11px; color: #6b7280; font-weight: 500;">
-                                    Primary
-                                </span>
-                                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 12px; font-size: 11px; color: #92400e; font-weight: 500;">
-                                    Signer
-                                </span>
+                            <div style="display: flex; align-items: center; flex-wrap: wrap;">
+                                <select id="signatureSigner" class="form-select" style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; cursor: pointer;">
+                                    <option value="">-- Select Recipient --</option>
+                                </select>
+
+                                <!-- ✅ UPDATED: Dynamic status badges container -->
+                                <div class="signature-status-badges" style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                    <!-- Badges will be inserted here dynamically -->
+                                    <span class="status-badge status-contact" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500; margin-left: 8px;">
+                                        Contact
+                                    </span>
+                                </div>
+                            </div>
+                        </div> *@
+
+                        <!-- Find the Signature Signer Dropdown section (around line 450) and replace it with this: -->
+
+                        <div class="form-group" style="margin-bottom: 15px;">
+                            <label for="signatureSigner" style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 14px;">
+                                <i class="fas fa-user" style="margin-right: 6px; color: #6b7280;"></i>
+                                To be signed by
+                                <span style="color: #ef4444;">*</span>
+                            </label>
+
+                            <!-- ✅ UPDATED: Changed flex-direction to column to stack dropdown and badges vertically -->
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <select id="signatureSigner" class="form-select" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; cursor: pointer;">
+                                    <option value="">-- Select Recipient --</option>
+                                </select>
+
+                                <!-- ✅ UPDATED: Status badges container - now below the dropdown -->
+                                <div class="signature-status-badges" style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                    <!-- Badges will be inserted here dynamically -->
+                                    <span class="status-badge status-contact" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500;">
+                                        Contact
+                                    </span>
+                                </div>
                             </div>
                         </div>
 

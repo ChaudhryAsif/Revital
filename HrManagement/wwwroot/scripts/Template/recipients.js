@@ -620,7 +620,8 @@ window.RecipientsModule = {
     init: initRecipients,
     save: saveRecipients,
     startWorkflow: startSignatureWorkflow,
-    getRecipients: () => recipientsList
+    getRecipients: () => recipientsList,
+    getPrimaryEmail: () => primaryRecipientEmail  // ✅ NEW: Expose primary email
 };
 
 // Initialize when document is ready

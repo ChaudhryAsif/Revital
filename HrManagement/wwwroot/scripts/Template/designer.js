@@ -5057,19 +5057,23 @@ const TemplateDesigner = (() => {
                 $(this).css('background', 'transparent');
             });
 
-            // ✅ Signature signer dropdown change
+
+            // ✅ UPDATED: Signature signer dropdown change with status badges
             $(document).on('change', '#signatureSigner', function () {
                 if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
 
                 const signerEmail = $(this).val();
                 $(selectedElement).data('signer', signerEmail);
 
-                // ✅ Get the recipient name from the selected option
+                // Get the recipient name from the selected option
                 const selectedOption = $(this).find('option:selected');
                 const recipientName = selectedOption.data('name') || selectedOption.text();
 
-                // ✅ Update label with actual recipient name
+                // Update label with actual recipient name
                 $(selectedElement).find('.signature-label').text(recipientName);
+
+                // ✅ NEW: Update status badges dynamically
+                updateSignatureStatusBadges(signerEmail);
 
                 setTimeout(() => saveState(), 100);
             });
@@ -6746,14 +6750,15 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ NEW: Load signature properties
+    // ✅ UPDATED: Load signature properties with dynamic status badges
     const loadSignatureProperties = (element) => {
         const $element = $(element);
-        const signer = $element.data('signer') || 'contact';
+        const signerEmail = $element.data('signer') || '';
         const showName = $element.data('show-name') !== false;
         const placeholder = $element.find('.signature-placeholder').text() || 'Signature';
 
         // Update dropdown
-        $('#signatureSigner').val(signer);
+        $('#signatureSigner').val(signerEmail);
 
         // Update placeholder
         $('#signaturePlaceholder').val(placeholder);
@@ -6761,8 +6766,60 @@ const TemplateDesigner = (() => {
         // Update checkbox
         $('#signatureShowName').prop('checked', showName);
 
-        // Update signer label preview
-        updateSignerLabel(signer);
+        // ✅ NEW: Update status badges dynamically
+        updateSignatureStatusBadges(signerEmail);
+    };
+
+    // ✅ NEW: Function to update status badges based on selected recipient
+    const updateSignatureStatusBadges = (signerEmail) => {
+        // Get recipients from RecipientsModule
+        const recipients = window.RecipientsModule?.getRecipients() || [];
+
+        // Find the selected recipient by email
+        const selectedRecipient = recipients.find(r => r.Email === signerEmail);
+
+        // Get the container for status badges
+        const $badgesContainer = $('.signature-status-badges');
+
+        // Clear existing badges
+        $badgesContainer.empty();
+
+        if (!selectedRecipient) {
+            // No recipient selected - show default "Contact" badge
+            $badgesContainer.html(`
+            <span class="status-badge status-contact" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500; margin-left: 8px;">
+                Contact
+            </span>
+        `);
+            return;
+        }
+
+        // ✅ Check if this recipient is primary
+        const isPrimary = selectedRecipient.IsPrimary === true ||
+            selectedRecipient.Email === window.RecipientsModule.getPrimaryEmail?.();
+
+        // Build badges HTML
+        let badgesHtml = '';
+
+        if (isPrimary) {
+            badgesHtml += `
+            <span class="status-badge status-primary" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500; margin-left: 8px;">
+                Primary
+            </span>
+        `;
+        }
+
+        // All recipients are signers
+        badgesHtml += `
+        <span class="status-badge status-signer" style="padding: 2px 8px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; font-size: 11px; color: #92400e; font-weight: 500; margin-left: 8px;">
+            Signer
+        </span>
+    `;
+
+        // Apply badges
+        $badgesContainer.html(badgesHtml);
+
+        console.log('✅ Status badges updated:', { signerEmail, isPrimary });
     };
 
     // ✅ NEW: Update signer label in the element
