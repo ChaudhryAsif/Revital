@@ -1,0 +1,381 @@
+﻿@{
+    ViewData["Title"] = "Sign Document";
+    Layout = null;
+    var template = ViewBag.Template as HrManagement.Models.Template;
+    var currentRecipient = ViewBag.CurrentRecipient as HrManagement.Models.TemplateRecipient;
+    var allRecipients = ViewBag.AllRecipients as IEnumerable<HrManagement.Models.TemplateRecipient>;
+    var workflow = ViewBag.Workflow as HrManagement.Models.TemplateSignatureWorkflow;
+    
+    // Parse JSON to get pages
+    var pages = string.IsNullOrEmpty(template?.JsonData) 
+        ? new List<dynamic>() 
+        : System.Text.Json.JsonSerializer.Deserialize<List<dynamic>>(template.JsonData);
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@template?.Name - Sign Document</title>
+    
+    <link href="@Url.Content("/assets/plugins/global/plugins.bundle.css")" rel="stylesheet" />
+    <link href="@Url.Content("/assets/css/style.bundle.css")" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a202c;
+            color: #fff;
+        }
+
+        /* Top Header - Dark Theme */
+        .sign-header {
+            background: #2d3748;
+            padding: 16px 24px;
+            border-bottom: 1px solid #4a5568;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .header-left p {
+            font-size: 13px;
+            color: #a0aec0;
+        }
+
+        /* Progress Bar */
+        .progress-bar-container {
+            background: #2d3748;
+            padding: 20px 24px;
+            border-bottom: 1px solid #4a5568;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .progress-text {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #4a5568;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+
+        /* Document Container */
+        .document-container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .document-page {
+            background: #fff;
+            padding: 60px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            position: relative;
+        }
+
+        /* Signature Field Styles */
+        .signature-field {
+            border: 2px dashed #3b82f6;
+            background: #f0f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .signature-field:hover {
+            background: #dbeafe;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        }
+
+        .signature-field.signed {
+            border-color: #10b981;
+            background: #f0fdf4;
+            cursor: default;
+        }
+
+        .signature-field.disabled {
+            border-color: #d1d5db;
+            background: #f9fafb;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .signature-badge {
+            position: absolute;
+            top: -12px;
+            left: 12px;
+            background: #fbbf24;
+            color: #000;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .signature-field.signed .signature-badge {
+            background: #10b981;
+            color: #fff;
+        }
+
+        /* Finish Button */
+        .finish-button {
+            position: fixed;
+            top: 20px;
+            right: 24px;
+            padding: 12px 24px;
+            background: #3b82f6;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(59, 130, 246, 0.3);
+        }
+
+        .finish-button:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .finish-button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="sign-header">
+        <div class="header-left">
+            <h2>@template?.Name</h2>
+            <p>By @template?.CreatedBy</p>
+        </div>
+        <div class="header-right">
+            <button id="btnFinish" class="finish-button" disabled>
+                <i class="fas fa-check-circle"></i> Finish
+            </button>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-bar-container">
+        <div class="progress-info">
+            <span class="progress-text">
+                <span id="filledCount">0</span>/@(allRecipients?.Count(r => r.RecipientEmail == currentRecipient?.RecipientEmail)) Filled
+            </span>
+            <span class="progress-text" id="progressPercent">0%</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+        </div>
+    </div>
+
+    <!-- Document Content -->
+    <div class="document-container">
+        @if (pages != null && pages.Any())
+        {
+            @foreach (var page in pages)
+            {
+                <div class="document-page" data-page="page.PageNumber">
+                    @Html.Raw(template.HtmlContent)
+                </div>
+            }
+        }
+    </div>
+
+    <!-- Hidden Data -->
+    <input type="hidden" id="templateId" value="@template?.Id" />
+    <input type="hidden" id="currentRecipientEmail" value="@currentRecipient?.RecipientEmail" />
+    <input type="hidden" id="currentRecipientId" value="@currentRecipient?.Id" />
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    
+    <script>
+        const templateId = parseInt($('#templateId').val());
+        const currentRecipientEmail = $('#currentRecipientEmail').val();
+        const currentRecipientId = parseInt($('#currentRecipientId').val());
+        
+        let totalFields = 0;
+        let filledFields = 0;
+
+        $(document).ready(function() {
+            initializeSigningView();
+        });
+
+        function initializeSigningView() {
+            // Find all signature fields for current recipient
+            $(`.signature-field[data-signer="${currentRecipientEmail}"]`).each(function() {
+                totalFields++;
+                $(this).removeClass('disabled');
+                
+                // Add badge
+                if (!$(this).find('.signature-badge').length) {
+                    $(this).prepend(`
+                        <div class="signature-badge">
+                            <i class="fas fa-pen"></i> Sign
+                        </div>
+                    `);
+                }
+                
+                // Click handler
+                $(this).on('click', function() {
+                    if (!$(this).hasClass('signed')) {
+                        openSignatureModal($(this));
+                    }
+                });
+            });
+
+            // Disable signature fields for other recipients
+            $(`.signature-field:not([data-signer="${currentRecipientEmail}"])`).each(function() {
+                $(this).addClass('disabled');
+            });
+
+            updateProgress();
+        }
+
+        function openSignatureModal($field) {
+            // Use your existing signature modal
+            // After signature is complete, call: onSignatureComplete($field, signatureDataUrl);
+        }
+
+        function onSignatureComplete($field, signatureDataUrl) {
+            const elementId = $field.data('element-id');
+            const width = $field.width();
+            const height = $field.height();
+            
+            // Save signature to database
+            $.ajax({
+                url: '/api/template/signature/save',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    TemplateId: templateId,
+                    ElementId: elementId,
+                    RecipientEmail: currentRecipientEmail,
+                    SignatureData: signatureDataUrl,
+                    Width: width,
+                    Height: height,
+                    PositionX: $field.offset().left,
+                    PositionY: $field.offset().top,
+                    PageNumber: $field.closest('.document-page').data('page')
+                }),
+                success: function(response) {
+                    if (response.StatusCode === 200) {
+                        // Update UI
+                        $field.addClass('signed');
+                        $field.html(`
+                            <div class="signature-badge">
+                                <i class="fas fa-check"></i> Signed
+                            </div>
+                            <img src="${signatureDataUrl}" style="max-width: 100%; height: auto;" />
+                        `);
+                        
+                        filledFields++;
+                        updateProgress();
+                    }
+                },
+                error: function(error) {
+                    Swal.fire('Error', 'Failed to save signature', 'error');
+                }
+            });
+        }
+
+        function updateProgress() {
+            const percent = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 0;
+            
+            $('#filledCount').text(filledFields);
+            $('#progressPercent').text(percent + '%');
+            $('#progressFill').css('width', percent + '%');
+            
+            // Enable finish button when all fields are filled
+            if (filledFields === totalFields && totalFields > 0) {
+                $('#btnFinish').prop('disabled', false);
+            }
+        }
+
+        $('#btnFinish').on('click', function() {
+            Swal.fire({
+                title: 'Complete Signature?',
+                text: 'Once completed, you cannot make changes.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Complete',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    completeSignature();
+                }
+            });
+        });
+
+        function completeSignature() {
+            $.ajax({
+                url: `/api/template/${templateId}/complete-signature/${currentRecipientId}`,
+                method: 'POST',
+                success: function(response) {
+                    if (response.StatusCode === 200) {
+                        Swal.fire({
+                            title: 'Success!',
+                            text: response.Message,
+                            icon: 'success',
+                            confirmButtonText: 'OK'
+                        }).then(() => {
+                            window.location.href = '/';
+                        });
+                    }
+                },
+                error: function(error) {
+                    Swal.fire('Error', 'Failed to complete signature', 'error');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

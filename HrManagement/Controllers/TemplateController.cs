@@ -4,6 +4,7 @@ using HrManagement.Models;
 using Dapper;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using HrManagement.Services;
 
 namespace HrManagement.Controllers
 {
@@ -11,10 +12,12 @@ namespace HrManagement.Controllers
     public class TemplateController : Controller
     {
         private readonly DataContext _context;
+        private readonly IEmailService _emailService;
 
-        public TemplateController(DataContext context)
+        public TemplateController(DataContext context, IEmailService emailService)
         {
             _context = context;
+            _emailService = emailService;
         }
 
         // GET: /Template/Index - List all templates
@@ -104,9 +107,10 @@ namespace HrManagement.Controllers
 
                 if (templateData == null || templateData.Pages == null || !templateData.Pages.Any())
                 {
-                    return BadRequest(new { 
-                        StatusCode = 400, 
-                        Message = "Invalid template data" 
+                    return BadRequest(new
+                    {
+                        StatusCode = 400,
+                        Message = "Invalid template data"
                     });
                 }
 
@@ -116,7 +120,7 @@ namespace HrManagement.Controllers
 
                     // Generate HTML content from pages
                     var htmlContent = GenerateHtmlFromPages(templateData.Pages);
-                    
+
                     // Serialize template data to JSON
                     var jsonData = JsonSerializer.Serialize(templateData.Pages);
 
@@ -277,9 +281,10 @@ namespace HrManagement.Controllers
 
                     if (rowsAffected == 0)
                     {
-                        return NotFound(new { 
-                            StatusCode = 404, 
-                            Message = "Template not found" 
+                        return NotFound(new
+                        {
+                            StatusCode = 404,
+                            Message = "Template not found"
                         });
                     }
 
@@ -415,7 +420,7 @@ namespace HrManagement.Controllers
 
         // Add these methods to your existing TemplateController class
 
-        // Get recipients for a template
+        // Update this method in TemplateController.cs around line 450
         [HttpGet]
         [Route("api/template/{templateId}/recipients")]
         public async Task<IActionResult> GetRecipients(int templateId)
@@ -427,16 +432,18 @@ namespace HrManagement.Controllers
                     connection.Open();
 
                     var query = @"
-    SELECT 
-        Id,
-        RecipientName AS Name,
-        RecipientEmail AS Email,
-        SigningOrder,
-        Status,
-        IsPrimary
-    FROM TemplateRecipients
-    WHERE TemplateId = @TemplateId AND IsActive = 1
-    ORDER BY SigningOrder";
+                SELECT 
+                    Id,
+                    RecipientName AS Name,
+                    RecipientEmail AS Email,
+                    SigningOrder,
+                    Status,
+                    IsPrimary,
+                    ViewedDate,
+                    SignedDate
+                FROM TemplateRecipients
+                WHERE TemplateId = @TemplateId AND IsActive = 1
+                ORDER BY SigningOrder";
 
                     var recipients = await connection.QueryAsync<RecipientViewModel>(query, new { TemplateId = templateId });
 
@@ -556,16 +563,20 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
+                    // Get template info
+                    var templateQuery = "SELECT Name FROM Templates WHERE Id = @TemplateId AND IsActive = 1";
+                    var templateName = await connection.QueryFirstOrDefaultAsync<string>(templateQuery, new { TemplateId = templateId });
+
                     // Get first recipient
                     var recipientQuery = @"
-                SELECT TOP 1 
-                    Id,
-                    RecipientName AS Name,
-                    RecipientEmail AS Email,
-                    SigningOrder
-                FROM TemplateRecipients
-                WHERE TemplateId = @TemplateId AND IsActive = 1
-                ORDER BY SigningOrder";
+                        SELECT TOP 1 
+                            Id,
+                            RecipientName AS Name,
+                            RecipientEmail AS Email,
+                            SigningOrder
+                        FROM TemplateRecipients
+                        WHERE TemplateId = @TemplateId AND IsActive = 1
+                        ORDER BY SigningOrder";
 
                     var firstRecipient = await connection.QueryFirstOrDefaultAsync<RecipientViewModel>(
                         recipientQuery, new { TemplateId = templateId });
@@ -581,8 +592,8 @@ namespace HrManagement.Controllers
 
                     // Check if workflow already exists
                     var workflowCheckQuery = @"
-                SELECT Id FROM TemplateSignatureWorkflow 
-                WHERE TemplateId = @TemplateId AND IsActive = 1";
+                        SELECT Id FROM TemplateSignatureWorkflow 
+                        WHERE TemplateId = @TemplateId AND IsActive = 1";
 
                     var existingWorkflow = await connection.QueryFirstOrDefaultAsync<int?>(
                         workflowCheckQuery, new { TemplateId = templateId });
@@ -591,10 +602,10 @@ namespace HrManagement.Controllers
                     {
                         // Create new workflow
                         var createWorkflowQuery = @"
-                    INSERT INTO TemplateSignatureWorkflow 
-                    (TemplateId, CurrentRecipientOrder, WorkflowStatus, StartedDate, IsActive)
-                    VALUES 
-                    (@TemplateId, 1, 'In Progress', @StartedDate, 1)";
+                            INSERT INTO TemplateSignatureWorkflow 
+                            (TemplateId, CurrentRecipientOrder, WorkflowStatus, StartedDate, IsActive)
+                            VALUES 
+                            (@TemplateId, 1, 'In Progress', @StartedDate, 1)";
 
                         await connection.ExecuteAsync(createWorkflowQuery, new
                         {
@@ -606,12 +617,12 @@ namespace HrManagement.Controllers
                     {
                         // Update existing workflow
                         var updateWorkflowQuery = @"
-                    UPDATE TemplateSignatureWorkflow 
-                    SET CurrentRecipientOrder = 1,
-                        WorkflowStatus = 'In Progress',
-                        StartedDate = @StartedDate,
-                        ModifiedDate = @ModifiedDate
-                    WHERE TemplateId = @TemplateId AND IsActive = 1";
+                            UPDATE TemplateSignatureWorkflow 
+                            SET CurrentRecipientOrder = 1,
+                                WorkflowStatus = 'In Progress',
+                                StartedDate = @StartedDate,
+                                ModifiedDate = @ModifiedDate
+                            WHERE TemplateId = @TemplateId AND IsActive = 1";
 
                         await connection.ExecuteAsync(updateWorkflowQuery, new
                         {
@@ -621,15 +632,22 @@ namespace HrManagement.Controllers
                         });
                     }
 
-                    // TODO: Send email to first recipient
-                    // You can integrate with your Email helper here
-                    // await SendSignatureEmailToRecipient(templateId, firstRecipient);
+                    // ✅ SEND EMAIL TO FIRST RECIPIENT
+                    var emailSent = await _emailService.SendSignatureRequestEmailAsync(
+                        templateId,
+                        firstRecipient.Name,
+                        "ma232505@gmail.com",//firstRecipient.Email,
+                        templateName ?? "Untitled Document"
+                    );
 
                     return Ok(new
                     {
                         StatusCode = 200,
-                        Message = $"Signature workflow started. Email sent to {firstRecipient.Name}",
-                        CurrentRecipient = firstRecipient
+                        Message = emailSent
+                            ? $"Signature workflow started. Email sent to {firstRecipient.Name}"
+                            : $"Signature workflow started. Failed to send email to {firstRecipient.Name}",
+                        CurrentRecipient = firstRecipient,
+                        EmailSent = emailSent
                     });
                 }
             }
@@ -655,13 +673,17 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
+                    // Get template info
+                    var templateQuery = "SELECT Name FROM Templates WHERE Id = @TemplateId AND IsActive = 1";
+                    var templateName = await connection.QueryFirstOrDefaultAsync<string>(templateQuery, new { TemplateId = templateId });
+
                     // Mark current recipient as completed
                     var updateRecipientQuery = @"
-                UPDATE TemplateRecipients 
-                SET Status = 'Completed',
-                    SignedDate = @SignedDate,
-                    ModifiedDate = @ModifiedDate
-                WHERE Id = @RecipientId AND TemplateId = @TemplateId";
+                        UPDATE TemplateRecipients 
+                        SET Status = 'Completed',
+                            SignedDate = @SignedDate,
+                            ModifiedDate = @ModifiedDate
+                        WHERE Id = @RecipientId AND TemplateId = @TemplateId";
 
                     await connection.ExecuteAsync(updateRecipientQuery, new
                     {
@@ -673,16 +695,16 @@ namespace HrManagement.Controllers
 
                     // Get next recipient
                     var nextRecipientQuery = @"
-                SELECT TOP 1 
-                    Id,
-                    RecipientName AS Name,
-                    RecipientEmail AS Email,
-                    SigningOrder
-                FROM TemplateRecipients
-                WHERE TemplateId = @TemplateId 
-                    AND IsActive = 1 
-                    AND Status = 'Pending'
-                ORDER BY SigningOrder";
+                        SELECT TOP 1 
+                            Id,
+                            RecipientName AS Name,
+                            RecipientEmail AS Email,
+                            SigningOrder
+                        FROM TemplateRecipients
+                        WHERE TemplateId = @TemplateId 
+                            AND IsActive = 1 
+                            AND Status = 'Pending'
+                        ORDER BY SigningOrder";
 
                     var nextRecipient = await connection.QueryFirstOrDefaultAsync<RecipientViewModel>(
                         nextRecipientQuery, new { TemplateId = templateId });
@@ -691,10 +713,10 @@ namespace HrManagement.Controllers
                     {
                         // Update workflow to next recipient
                         var updateWorkflowQuery = @"
-                    UPDATE TemplateSignatureWorkflow 
-                    SET CurrentRecipientOrder = @CurrentRecipientOrder,
-                        ModifiedDate = @ModifiedDate
-                    WHERE TemplateId = @TemplateId AND IsActive = 1";
+                            UPDATE TemplateSignatureWorkflow 
+                            SET CurrentRecipientOrder = @CurrentRecipientOrder,
+                                ModifiedDate = @ModifiedDate
+                            WHERE TemplateId = @TemplateId AND IsActive = 1";
 
                         await connection.ExecuteAsync(updateWorkflowQuery, new
                         {
@@ -703,25 +725,33 @@ namespace HrManagement.Controllers
                             ModifiedDate = DateTime.Now
                         });
 
-                        // TODO: Send email to next recipient
-                        // await SendSignatureEmailToRecipient(templateId, nextRecipient);
+                        // ✅ SEND EMAIL TO NEXT RECIPIENT
+                        var emailSent = await _emailService.SendSignatureRequestEmailAsync(
+                            templateId,
+                            nextRecipient.Name,
+                            nextRecipient.Email,
+                            templateName ?? "Untitled Document"
+                        );
 
                         return Ok(new
                         {
                             StatusCode = 200,
-                            Message = $"Signature completed. Email sent to next recipient: {nextRecipient.Name}",
-                            NextRecipient = nextRecipient
+                            Message = emailSent
+                                ? $"Signature completed. Email sent to next recipient: {nextRecipient.Name}"
+                                : $"Signature completed. Failed to send email to next recipient: {nextRecipient.Name}",
+                            NextRecipient = nextRecipient,
+                            EmailSent = emailSent
                         });
                     }
                     else
                     {
                         // All recipients completed - mark workflow as completed
                         var completeWorkflowQuery = @"
-                    UPDATE TemplateSignatureWorkflow 
-                    SET WorkflowStatus = 'Completed',
-                        CompletedDate = @CompletedDate,
-                        ModifiedDate = @ModifiedDate
-                    WHERE TemplateId = @TemplateId AND IsActive = 1";
+                            UPDATE TemplateSignatureWorkflow 
+                            SET WorkflowStatus = 'Completed',
+                                CompletedDate = @CompletedDate,
+                                ModifiedDate = @ModifiedDate
+                            WHERE TemplateId = @TemplateId AND IsActive = 1";
 
                         await connection.ExecuteAsync(completeWorkflowQuery, new
                         {
@@ -852,10 +882,154 @@ namespace HrManagement.Controllers
             }
         }
 
+        // ADD THIS METHOD: View for recipient to sign document
+        [HttpGet]
+        [Route("Template/Sign/{templateId}/{recipientEmail}")]
+        public async Task<IActionResult> SignDocument(int templateId, string recipientEmail)
+        {
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Get template
+                    var template = await connection.QueryFirstOrDefaultAsync<Template>(
+                        "SELECT * FROM Templates WHERE Id = @Id AND IsActive = 1",
+                        new { Id = templateId });
+
+                    if (template == null)
+                    {
+                        return NotFound("Template not found");
+                    }
+
+                    // Get recipient
+                    var recipient = await connection.QueryFirstOrDefaultAsync<TemplateRecipient>(
+                        @"SELECT * FROM TemplateRecipients 
+                  WHERE TemplateId = @TemplateId AND RecipientEmail = @Email AND IsActive = 1",
+                        new { TemplateId = templateId, Email = recipientEmail });
+
+                    if (recipient == null)
+                    {
+                        return Unauthorized("You are not authorized to sign this document");
+                    }
+
+                    // Get workflow
+                    var workflow = await connection.QueryFirstOrDefaultAsync<TemplateSignatureWorkflow>(
+                        "SELECT * FROM TemplateSignatureWorkflow WHERE TemplateId = @TemplateId AND IsActive = 1",
+                        new { TemplateId = templateId });
+
+                    // Check if it's this recipient's turn
+                    if (workflow != null && workflow.CurrentRecipientOrder != recipient.SigningOrder)
+                    {
+                        return Content(
+                            "<html><body style='font-family: Arial; text-align: center; padding: 50px;'>" +
+                            "<h2 style='color: #f59e0b;'>⏳ Please wait for your turn</h2>" +
+                            "<p style='color: #6b7280; font-size: 16px;'>The document is currently with another recipient.</p>" +
+                            "<p style='margin-top: 20px;'><a href='/' style='color: #3b82f6; text-decoration: none;'>← Go to Home</a></p>" +
+                            "</body></html>",
+                            "text/html"
+                        );
+                    }
+
+                    // Mark as viewed
+                    if (recipient.ViewedDate == null)
+                    {
+                        await connection.ExecuteAsync(
+                            @"UPDATE TemplateRecipients 
+                      SET ViewedDate = @ViewedDate, Status = 'Viewed', ModifiedDate = @ModifiedDate
+                      WHERE Id = @Id",
+                            new { Id = recipient.Id, ViewedDate = DateTime.Now, ModifiedDate = DateTime.Now });
+                    }
+
+                    // Get all recipients for status display
+                    var allRecipients = await connection.QueryAsync<TemplateRecipient>(
+                        @"SELECT * FROM TemplateRecipients 
+                  WHERE TemplateId = @TemplateId AND IsActive = 1 
+                  ORDER BY SigningOrder",
+                        new { TemplateId = templateId });
+
+                    ViewBag.Template = template;
+                    ViewBag.CurrentRecipient = recipient;
+                    ViewBag.AllRecipients = allRecipients;
+                    ViewBag.Workflow = workflow;
+
+                    return View();
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error: {ex.Message}");
+            }
+        }
+
+        // ADD THIS METHOD: Save signature data
+        [HttpPost]
+        [Route("api/template/signature/save")]
+        public async Task<IActionResult> SaveSignature([FromBody] SaveSignatureRequest request)
+        {
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+                    using (var transaction = connection.BeginTransaction())
+                    {
+                        try
+                        {
+                            // Save signature field
+                            var insertQuery = @"
+                        INSERT INTO SignatureFields 
+                        (TemplateId, ElementId, RecipientEmail, SignatureData, Width, Height, PositionX, PositionY, PageNumber, SignedDate, IsActive, CreatedDate)
+                        VALUES 
+                        (@TemplateId, @ElementId, @RecipientEmail, @SignatureData, @Width, @Height, @PositionX, @PositionY, @PageNumber, @SignedDate, 1, @CreatedDate)";
+
+                            await connection.ExecuteAsync(insertQuery, new
+                            {
+                                TemplateId = request.TemplateId,
+                                ElementId = request.ElementId,
+                                RecipientEmail = request.RecipientEmail,
+                                SignatureData = request.SignatureData,
+                                Width = request.Width,
+                                Height = request.Height,
+                                PositionX = request.PositionX,
+                                PositionY = request.PositionY,
+                                PageNumber = request.PageNumber,
+                                SignedDate = DateTime.Now,
+                                CreatedDate = DateTime.Now
+                            }, transaction);
+
+                            transaction.Commit();
+
+                            return Ok(new
+                            {
+                                StatusCode = 200,
+                                Message = "Signature saved successfully"
+                            });
+                        }
+                        catch
+                        {
+                            transaction.Rollback();
+                            throw;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "Error saving signature",
+                    Error = ex.Message
+                });
+            }
+        }
+
         private string GenerateHtmlFromPages(List<TemplatePage> pages)
         {
             var htmlBuilder = new System.Text.StringBuilder();
-            
+
             htmlBuilder.AppendLine("<!DOCTYPE html>");
             htmlBuilder.AppendLine("<html lang='en'>");
             htmlBuilder.AppendLine("<head>");
@@ -869,16 +1043,16 @@ namespace HrManagement.Controllers
             htmlBuilder.AppendLine("</head>");
             htmlBuilder.AppendLine("<body>");
 
-// pages.OrderBy(p => p.PageNumber)
+            // pages.OrderBy(p => p.PageNumber)
             foreach (var page in pages)
             {
                 htmlBuilder.AppendLine($"<div class='page-container' data-page='{page.PageNumber}'>");
-                
+
                 foreach (var element in page.Elements)
                 {
                     htmlBuilder.AppendLine(element.Content);
                 }
-                
+
                 htmlBuilder.AppendLine("</div>");
             }
 
@@ -887,5 +1061,19 @@ namespace HrManagement.Controllers
 
             return htmlBuilder.ToString();
         }
+    }
+
+    // ADD THIS CLASS: Request model for saving signature
+    public class SaveSignatureRequest
+    {
+        public int TemplateId { get; set; }
+        public string ElementId { get; set; }
+        public string RecipientEmail { get; set; }
+        public string SignatureData { get; set; }
+        public int? Width { get; set; }
+        public int? Height { get; set; }
+        public int? PositionX { get; set; }
+        public int? PositionY { get; set; }
+        public int PageNumber { get; set; }
     }
 }

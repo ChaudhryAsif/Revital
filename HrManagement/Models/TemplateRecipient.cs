@@ -1,4 +1,4 @@
-namespace HrManagement.Models
+﻿namespace HrManagement.Models
 {
     public class TemplateRecipient
     {
@@ -8,6 +8,8 @@ namespace HrManagement.Models
         public string RecipientEmail { get; set; }
         public int SigningOrder { get; set; }
         public string Status { get; set; } = "Pending";
+        public bool IsPrimary { get; set; } = false; // ✅ Primary recipient flag
+        public DateTime? ViewedDate { get; set; } // ✅ ADD THIS LINE - When recipient viewed the template
         public DateTime? SignedDate { get; set; }
         public int? CreatedById { get; set; }
         public string CreatedBy { get; set; }
@@ -31,6 +33,23 @@ namespace HrManagement.Models
         public bool IsActive { get; set; } = true;
     }
 
+    public class SignatureField
+    {
+        public int Id { get; set; }
+        public int TemplateId { get; set; }
+        public string ElementId { get; set; }
+        public string RecipientEmail { get; set; }
+        public string SignatureData { get; set; }
+        public int? Width { get; set; }
+        public int? Height { get; set; }
+        public int? PositionX { get; set; }
+        public int? PositionY { get; set; }
+        public int PageNumber { get; set; } = 1;
+        public DateTime? SignedDate { get; set; }
+        public bool IsActive { get; set; } = true;
+        public DateTime CreatedDate { get; set; } = DateTime.Now;
+    }
+
     public class RecipientViewModel
     {
         public int Id { get; set; }
@@ -38,7 +57,9 @@ namespace HrManagement.Models
         public string Email { get; set; }
         public int SigningOrder { get; set; }
         public string Status { get; set; }
-        public bool IsPrimary { get; set; }  // ? NEW: Add IsPrimary flag
+        public bool IsPrimary { get; set; }
+        public DateTime? ViewedDate { get; set; } // ✅ ADD THIS LINE
+        public DateTime? SignedDate { get; set; }
     }
 
     public class AddRecipientsRequest

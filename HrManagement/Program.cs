@@ -6,6 +6,7 @@ using HrManagement.IRepository;
 using HrManagement.Middleware;
 using HrManagement.Repository;
 using HrManagement.Service;
+using HrManagement.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -79,7 +80,7 @@ builder.Services.AddScoped<ITrainingNotifactionRepository, TrainingNotifactionRe
 builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 builder.Services.AddSingleton<ChatHub>(); 
 builder.Services.AddHostedService<UserStatusUpdater>();
-
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // Add services to the container.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

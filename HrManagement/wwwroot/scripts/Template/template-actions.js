@@ -150,9 +150,8 @@ const TemplateActions = (() => {
     };
 
     /**
-     * Handle "Publish" button click
-     * This will start the workflow (to be implemented later)
-     */
+    * Handle "Publish" button click - Start the workflow
+    */
     const handlePublish = async () => {
         if (!templateId) {
             await Swal.fire({
@@ -171,47 +170,92 @@ const TemplateActions = (() => {
                 title: 'No Recipients',
                 text: 'Please add recipients first using "Use Template" button.',
                 icon: 'warning',
-                confirmButtonText: 'Ok',
-                showCancelButton: true,
-                cancelButtonText: 'Add Recipients',
-                customClass: {
-                    confirmButton: 'btn btn-primary',
-                    cancelButton: 'btn btn-secondary'
-                }
-            }).then((result) => {
-                if (!result.isConfirmed) {
-                    // User clicked "Add Recipients"
-                    handleUseTemplate();
-                }
+                confirmButtonText: 'Ok'
             });
             return;
         }
 
-        // ✅ TODO: Implement workflow start logic here
-        // For now, just show a placeholder message
-        await Swal.fire({
-            title: 'Coming Soon',
+        // ✅ NEW: Confirm publish
+        const result = await Swal.fire({
+            title: 'Publish Template?',
             html: `
-                <div style="text-align: left;">
-                    <p style="margin-bottom: 10px;">Publish and workflow functionality will be implemented here.</p>
-                    <div style="background: #fef3c7; padding: 12px; border-radius: 6px; border-left: 3px solid #f59e0b; margin-top: 10px;">
-                        <strong style="color: #92400e;">Recipients Ready:</strong>
-                        <div style="margin-top: 6px;">
-                            ${recipients.map((r, i) => `
-                                <div style="padding: 4px 0; color: #78350f;">
-                                    ${i + 1}. ${r.Name} (${r.Email})
-                                </div>
-                            `).join('')}
+            <div style="text-align: left; padding: 10px;">
+                <p style="margin-bottom: 12px; color: #6b7280;">
+                    This will start the signature workflow and send an email to the first recipient.
+                </p>
+                <div style="background: #f0f9ff; padding: 12px; border-radius: 6px; border-left: 3px solid #3b82f6;">
+                    <strong style="color: #1e40af;">Recipients:</strong>
+                    <div style="margin-top: 8px;">
+                        ${recipients.map((r, i) => `
+                            <div style="padding: 4px 0; color: #374151;">
+                                ${i + 1}. ${r.Name} (${r.Email})
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, Publish',
+            cancelButtonText: 'Cancel',
+            customClass: {
+                confirmButton: 'btn btn-primary',
+                cancelButton: 'btn btn-secondary'
+            }
+        });
+
+        if (!result.isConfirmed) {
+            return;
+        }
+
+        // ✅ NEW: Start workflow
+        try {
+            const response = await fetch(`/api/template/${templateId}/start-workflow`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.StatusCode === 200) {
+                await Swal.fire({
+                    title: 'Published!',
+                    html: `
+                    <div style="text-align: left; padding: 10px;">
+                        <p style="margin-bottom: 12px; color: #6b7280;">
+                            ${data.Message}
+                        </p>
+                        <div style="background: #f0fdf4; padding: 12px; border-radius: 6px; border-left: 3px solid #10b981;">
+                            <strong style="color: #065f46;">Next Step:</strong>
+                            <p style="margin: 8px 0 0 0; color: #374151; font-size: 14px;">
+                                An email has been sent to <strong>${data.CurrentRecipient.Name}</strong> to begin signing.
+                            </p>
                         </div>
                     </div>
-                    <p style="margin-top: 12px; font-size: 13px; color: #6b7280;">
-                        This will start the signature workflow and send emails to recipients.
-                    </p>
-                </div>
-            `,
-            icon: 'info',
-            confirmButtonText: 'Ok'
-        });
+                `,
+                    icon: 'success',
+                    confirmButtonText: 'View Templates',
+                    customClass: {
+                        confirmButton: 'btn btn-primary'
+                    }
+                }).then(() => {
+                    window.location.href = '/Template/Index';
+                });
+            } else {
+                throw new Error(data.Message || 'Failed to publish template');
+            }
+        } catch (error) {
+            console.error('Error publishing template:', error);
+            await Swal.fire({
+                title: 'Error',
+                text: 'Failed to publish template. Please try again.',
+                icon: 'error',
+                confirmButtonText: 'Ok'
+            });
+        }
     };
 
     /**
