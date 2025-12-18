@@ -91,13 +91,14 @@
             transition: width 0.3s ease;
         }
 
-        /* Document Container */
+        /* Document Container - A4 Size */
         .document-container {
             max-width: 900px;
             margin: 40px auto;
             padding: 0 20px;
         }
 
+        /* ✅ A4 Page Dimensions (210mm x 297mm at 96 DPI) */
         .document-page {
             background: #fff;
             padding: 60px;
@@ -105,10 +106,14 @@
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
             position: relative;
+            width: 794px; /* A4 width at 96 DPI */
+            min-height: 1123px; /* A4 height at 96 DPI */
+            max-height: 1123px;
         }
 
-        /* Signature Field Styles */
+        /* ✅ Signature Field Styles with Absolute Positioning */
         .signature-field {
+            position: absolute; /* ✅ Changed from relative to absolute */
             border: 2px dashed #3b82f6;
             background: #f0f9ff;
             padding: 20px;
@@ -116,7 +121,6 @@
             text-align: center;
             cursor: pointer;
             transition: all 0.3s;
-            position: relative;
         }
 
         .signature-field:hover {
@@ -221,7 +225,8 @@
         {
             @foreach (var page in pages)
             {
-                <div class="document-page" data-page="page.PageNumber">
+                <div class="document-page" data-page="page.GetProperty("PageNumber")">
+                    @* ✅ Render the HTML content *@
                     @Html.Raw(template.HtmlContent)
                 </div>
             }

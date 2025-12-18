@@ -636,7 +636,7 @@ namespace HrManagement.Controllers
                     var emailSent = await _emailService.SendSignatureRequestEmailAsync(
                         templateId,
                         firstRecipient.Name,
-                        "ma232505@gmail.com",//firstRecipient.Email,
+                        firstRecipient.Email,
                         templateName ?? "Untitled Document"
                     );
 
@@ -1038,18 +1038,22 @@ namespace HrManagement.Controllers
             htmlBuilder.AppendLine("<title>Template Document</title>");
             htmlBuilder.AppendLine("<style>");
             htmlBuilder.AppendLine("body { font-family: 'Open Sans', Arial, sans-serif; margin: 0; padding: 0; }");
-            htmlBuilder.AppendLine(".page-container { background: #fff; padding: 60px; margin: 20px auto; max-width: 900px; min-height: 1100px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }");
+            // ✅ CRITICAL FIXES:
+            // 1. Set width to A4 size (794px)
+            // 2. Add position: relative for absolute children
+            // 3. Set proper A4 height (1123px)
+            htmlBuilder.AppendLine(".page-container { background: #fff; padding: 60px; margin: 20px auto; width: 794px; min-height: 1123px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; }");
             htmlBuilder.AppendLine("</style>");
             htmlBuilder.AppendLine("</head>");
             htmlBuilder.AppendLine("<body>");
 
-            // pages.OrderBy(p => p.PageNumber)
             foreach (var page in pages)
             {
                 htmlBuilder.AppendLine($"<div class='page-container' data-page='{page.PageNumber}'>");
 
                 foreach (var element in page.Elements)
                 {
+                    // ✅ Element.Content already contains the full HTML with inline styles
                     htmlBuilder.AppendLine(element.Content);
                 }
 

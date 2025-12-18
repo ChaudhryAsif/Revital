@@ -7111,6 +7111,94 @@ const TemplateDesigner = (() => {
         return false;
     });
 
+    // Add this function before the saveTemplate function (around line 7110)
+
+    /**
+     * Collect all pages and their elements with proper serialization
+     */
+    const collectPages = () => {
+        const pages = [];
+
+        $('.page-container').each(function (index) {
+            const $page = $(this);
+            const pageNumber = $page.data('page') || (index + 1);
+
+            const pageData = {
+                PageNumber: pageNumber,
+                Elements: []
+            };
+
+            // Collect all elements in this page
+            $page.find('.doc-element').each(function () {
+                const $element = $(this);
+                const elementType = $element.data('type');
+
+                // Get element content
+                let content = '';
+                const $content = $element.find('.element-content');
+
+                if ($content.length) {
+                    content = $content[0].outerHTML;
+                }
+
+                // Get element styles (for positioned elements like signature, text-field, etc.)
+                const styles = $element.attr('style') || '';
+
+                // Collect element data
+                const elementData = {
+                    Id: $element.attr('id'),
+                    Type: elementType,
+                    Content: content,
+                    Styles: styles,
+                    // Collect data attributes for fillable fields
+                    Data: {}
+                };
+
+                // For signature elements
+                if (elementType === 'signature') {
+                    elementData.Data.signer = $element.data('signer') || '';
+                    elementData.Data.showName = $element.data('show-name') !== false;
+                    elementData.Data.signatureData = $element.data('signature-data') || '';
+                }
+
+                // For text-field elements
+                if (elementType === 'text-field') {
+                    elementData.Data.signer = $element.data('signer') || '';
+                    elementData.Data.required = $element.data('required') === true;
+                    elementData.Data.placeholder = $element.find('.textfield-placeholder').text() || '';
+                }
+
+                // For date elements
+                if (elementType === 'date') {
+                    elementData.Data.signer = $element.data('signer') || '';
+                    elementData.Data.required = $element.data('required') === true;
+                    elementData.Data.dateFormat = $element.data('date-format') || 'YYYY-MM-DD';
+                    elementData.Data.availableDates = $element.data('available-dates') || 'any';
+                }
+
+                // For initials elements
+                if (elementType === 'initials') {
+                    elementData.Data.signer = $element.data('signer') || '';
+                    elementData.Data.required = $element.data('required') === true;
+                }
+
+                // For checkbox elements
+                if (elementType === 'checkbox') {
+                    elementData.Data.signer = $element.data('signer') || '';
+                    elementData.Data.required = $element.data('required') === true;
+                    elementData.Data.preChecked = $element.data('pre-checked') === true;
+                }
+
+                pageData.Elements.push(elementData);
+            });
+
+            pages.push(pageData);
+        });
+
+        console.log('📄 Collected pages:', pages.length);
+        return pages;
+    };
+
     // Replace the existing saveTemplate function (around line 1450) with this updated version
 
     const saveTemplate = async () => {
