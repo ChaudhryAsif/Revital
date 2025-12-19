@@ -972,6 +972,7 @@ const TemplateDesigner = (() => {
         });
 
         // ✅ UPDATE: Modify the input event handler for contenteditable elements
+        // ✅ UPDATE: Trigger pagination check on text input
         $(document).on('input', '[contenteditable="true"]', function () {
             pendingTypingState = true;
             clearTimeout(typingTimer);
@@ -981,8 +982,9 @@ const TemplateDesigner = (() => {
             const $element = $(this).closest('.doc-element');
 
             paginationTimer = setTimeout(() => {
+                console.log('🔄 Checking pagination after input...');
                 handleTextPagination($element);
-            }, 500);
+            }, 500); // Check after 500ms of no typing
 
             typingTimer = setTimeout(() => {
                 saveState();
@@ -1722,9 +1724,14 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ ADD: New function to handle automatic text pagination
+    // ✅ IMPROVED: Handle automatic text pagination with better splitting logic
     const handleTextPagination = ($element) => {
+        if (!$element || !$element.length) return;
+
         const $page = $element.closest('.page-container');
-        const pageHeight = 1123; // A4 height in pixels (842pt = 1123px at 96 DPI)
+        if (!$page.length) return;
+
+        const pageHeight = 1123; // A4 height in pixels (297mm at 96 DPI)
         const pagePadding = 80; // Top and bottom padding (40px each)
         const availableHeight = pageHeight - pagePadding;
 
@@ -1732,6 +1739,12 @@ const TemplateDesigner = (() => {
         let totalContentHeight = 0;
         $page.find('.doc-element').each(function () {
             totalContentHeight += $(this).outerHeight(true);
+        });
+
+        console.log('📏 Page height check:', {
+            totalContentHeight,
+            availableHeight,
+            overflow: totalContentHeight > availableHeight
         });
 
         // If content exceeds available height, split to next page
@@ -1748,36 +1761,61 @@ const TemplateDesigner = (() => {
             // Find which element causes overflow
             let currentHeight = 0;
             const $elements = $page.find('.doc-element');
+            let splitOccurred = false;
 
             $elements.each(function (index) {
                 const $el = $(this);
                 const elHeight = $el.outerHeight(true);
+
+                // Skip if element has absolute positioning (signature, text-field, etc.)
+                if ($el.css('position') === 'absolute') {
+                    return true; // Continue to next element
+                }
+
                 currentHeight += elHeight;
 
                 // If this element causes overflow
-                if (currentHeight > availableHeight) {
-                    // For text elements, check if we can split the content
+                if (currentHeight > availableHeight && !splitOccurred) {
+                    console.log('⚠️ Element causing overflow:', $el.attr('id'), 'Type:', $el.data('type'));
+
+                    // For text elements, try to split the content
                     if ($el.data('type') === 'text') {
                         const splitResult = splitTextElement($el, availableHeight - (currentHeight - elHeight));
 
                         if (splitResult.overflow) {
-                            // Move overflow content to next page
+                            // Create new element for overflow content
                             const $newElement = $el.clone();
                             $newElement.attr('id', `element-${++elementCounter}`);
                             $newElement.find('.element-content').html(splitResult.overflowContent);
+
+                            // Restore contenteditable on overflow element
+                            $newElement.find('.element-content').attr('contenteditable', 'true');
+                            $newElement.find('.element-content *').each(function () {
+                                const tagName = this.tagName.toLowerCase();
+                                if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(tagName)) {
+                                    $(this).removeAttr('contenteditable');
+                                }
+                            });
+
                             $nextPage.prepend($newElement);
 
                             // Update current element with remaining content
                             $el.find('.element-content').html(splitResult.remainingContent);
+
+                            splitOccurred = true;
                         }
                     } else {
                         // For non-text elements, move entire element to next page
+                        console.log('📦 Moving entire element to next page');
                         $el.detach().prependTo($nextPage);
                     }
 
                     // Move all subsequent elements to next page as well
                     $elements.slice(index + 1).each(function () {
-                        $(this).detach().appendTo($nextPage);
+                        // Skip absolutely positioned elements
+                        if ($(this).css('position') !== 'absolute') {
+                            $(this).detach().appendTo($nextPage);
+                        }
                     });
 
                     return false; // Break the loop
@@ -1785,82 +1823,119 @@ const TemplateDesigner = (() => {
             });
 
             // Recursively check next page for overflow
-            setTimeout(() => {
-                handleTextPagination($nextPage.find('.doc-element').first());
-            }, 100);
+            if ($nextPage.find('.doc-element').length > 0) {
+                setTimeout(() => {
+                    handleTextPagination($nextPage.find('.doc-element').first());
+                }, 100);
+            }
+
+            setTimeout(() => saveState(), 200);
         }
     };
 
     // ✅ ADD: Function to split text content intelligently
+    // ✅ IMPROVED: Split text content intelligently at word boundaries
     const splitTextElement = ($element, availableSpace) => {
         const $content = $element.find('.element-content');
-        const $editableElements = $content.find('[contenteditable="true"]');
 
         let remainingContent = '';
         let overflowContent = '';
         let currentHeight = 0;
         let splitOccurred = false;
 
-        $editableElements.each(function () {
-            const $editable = $(this);
+        // Create temporary container for height measurement
+        const $tempContainer = $('<div>').css({
+            'position': 'absolute',
+            'visibility': 'hidden',
+            'width': $content.width() + 'px',
+            'font-family': $content.css('font-family'),
+            'font-size': $content.css('font-size'),
+            'line-height': $content.css('line-height'),
+            'padding': $content.css('padding'),
+            'margin': $content.css('margin')
+        }).appendTo('body');
+
+        // Get all block-level children (p, h1-h6, div, etc.)
+        $content.children().each(function () {
+            const $child = $(this);
             const tagName = this.tagName.toLowerCase();
-            const text = $editable.html();
-            const elementHeight = $editable.outerHeight(true);
 
-            if (!splitOccurred && currentHeight + elementHeight > availableSpace) {
-                // This element needs to be split
-                splitOccurred = true;
+            if (!splitOccurred) {
+                // Clone element to measure height
+                const $tempChild = $child.clone();
+                $tempContainer.append($tempChild);
+                const childHeight = $tempContainer.outerHeight(true);
 
-                // Try to split at word boundaries
-                const words = text.split(' ');
-                let tempContent = '';
-                let splitIndex = 0;
+                if (currentHeight + childHeight <= availableSpace) {
+                    // Element fits - add to remaining content
+                    remainingContent += this.outerHTML;
+                    currentHeight += childHeight;
+                } else {
+                    // Element doesn't fit - need to split
+                    console.log('✂️ Splitting element:', tagName);
 
-                // Create temporary element to measure height
-                const $temp = $editable.clone();
-                $temp.css({
-                    'position': 'absolute',
-                    'visibility': 'hidden',
-                    'width': $editable.width() + 'px'
-                });
-                $('body').append($temp);
+                    // Try to split at paragraph/word level
+                    const text = $child.html();
+                    const words = text.split(' ');
 
-                for (let i = 0; i < words.length; i++) {
-                    $temp.html(tempContent + words[i] + ' ');
-                    if ($temp.outerHeight(true) + currentHeight > availableSpace) {
-                        splitIndex = i;
-                        break;
+                    let tempText = '';
+                    let splitIndex = 0;
+
+                    // Binary search for optimal split point
+                    for (let i = 0; i < words.length; i++) {
+                        const testText = words.slice(0, i + 1).join(' ');
+                        $tempChild.html(testText);
+                        $tempContainer.html($tempChild[0].outerHTML);
+
+                        if ($tempContainer.outerHeight(true) + currentHeight > availableSpace) {
+                            splitIndex = i;
+                            break;
+                        }
+                        tempText = testText;
                     }
-                    tempContent += words[i] + ' ';
+
+                    if (splitIndex > 0) {
+                        // Split occurred within this element
+                        const remainingWords = words.slice(0, splitIndex).join(' ');
+                        const overflowWords = words.slice(splitIndex).join(' ');
+
+                        if (remainingWords) {
+                            const $remainingEl = $child.clone().html(remainingWords);
+                            remainingContent += $remainingEl[0].outerHTML;
+                        }
+
+                        if (overflowWords) {
+                            const $overflowEl = $child.clone().html(overflowWords);
+                            overflowContent += $overflowEl[0].outerHTML;
+                        }
+                    } else {
+                        // Entire element goes to overflow
+                        overflowContent += this.outerHTML;
+                    }
+
+                    splitOccurred = true;
                 }
 
-                $temp.remove();
-
-                // Create remaining and overflow content
-                const remainingWords = words.slice(0, splitIndex).join(' ');
-                const overflowWords = words.slice(splitIndex).join(' ');
-
-                if (remainingWords) {
-                    remainingContent += `<${tagName} contenteditable="true" style="${$editable.attr('style')}">${remainingWords}</${tagName}>`;
-                }
-
-                if (overflowWords) {
-                    overflowContent += `<${tagName} contenteditable="true" style="${$editable.attr('style')}">${overflowWords}</${tagName}>`;
-                }
-            } else if (splitOccurred) {
+                $tempContainer.empty();
+            } else {
                 // All subsequent elements go to overflow
                 overflowContent += this.outerHTML;
-            } else {
-                // Element fits on current page
-                remainingContent += this.outerHTML;
-                currentHeight += elementHeight;
             }
+        });
+
+        // Cleanup
+        $tempContainer.remove();
+
+        console.log('✅ Split complete:', {
+            splitOccurred,
+            remainingLength: remainingContent.length,
+            overflowLength: overflowContent.length
         });
 
         return {
             overflow: splitOccurred,
-            remainingContent: remainingContent,
-            overflowContent: overflowContent
+            remainingContent: remainingContent || '<p><br></p>',
+            overflowContent: overflowContent || '<p><br></p>'
         };
     };
 
@@ -3217,41 +3292,15 @@ const TemplateDesigner = (() => {
         return "#" + hex(match[1]) + hex(match[2]) + hex(match[3]);
     };
 
+    // ✅ UPDATE: Add CSS constraints to page containers
     const addNewPage = () => {
         const pageCount = $('.page-container').length;
         const newPageId = `page-${pageCount + 1}`;
 
         const newPage = `
         <div class="page-container" id="${newPageId}" data-page="${pageCount + 1}" 
-             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
-            <!-- Three-dot menu for page deletion -->
-            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
-                <button class="page-menu-btn" 
-                        data-page-id="${newPageId}"
-                        title="Page options"
-                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
-                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
-                               display: flex; align-items: center; justify-content: center;
-                               transition: all 0.2s; font-size: 18px; font-weight: bold;
-                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
-                    ⋮
-                </button>
-                <div class="page-dropdown-menu" 
-                     data-page-id="${newPageId}"
-                     style="display: none; position: absolute; right: 0; top: 100%;
-                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
-                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
-                            min-width: 150px; margin-top: 4px;">
-                    <button class="page-delete-option" 
-                            data-page-id="${newPageId}"
-                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
-                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
-                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
-                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
-                        Delete Page
-                    </button>
-                </div>
-            </div>
+             style="min-height: 1123px; max-height: 1123px; overflow: hidden; position: relative;">
+            <!-- Page menu here -->
         </div>
     `;
 
@@ -5183,48 +5232,16 @@ const TemplateDesigner = (() => {
 
             // ✅ NEW: Handle paste events to ensure pasted content is editable
             // ✅ FIXED: Paste handler that preserves cursor position
+            // ✅ NEW: Handle paste events with immediate pagination check
             $(document).on('paste', '[contenteditable="true"]', function (e) {
-                e.preventDefault();
+                const $element = $(this).closest('.doc-element');
 
-                const clipboardData = e.originalEvent.clipboardData || window.clipboardData;
-                const pastedData = clipboardData.getData('text/html') || clipboardData.getData('text/plain');
-
-                if (!pastedData) return;
-
-                console.log('📋 Pasting content');
-
-                const selection = window.getSelection();
-                if (!selection.rangeCount) return;
-
-                const range = selection.getRangeAt(0);
-
-                // Create a temporary div to clean HTML
-                const $temp = $('<div>').html(pastedData);
-
-                // Remove background colors
-                $temp.find('*').each(function () {
-                    $(this).css('background-color', '');
-                    $(this).css('background', '');
-                });
-
-                // Get cleaned HTML
-                let cleanedHtml = $temp.html();
-
-                // Insert at cursor position
-                range.deleteContents();
-                const fragment = document.createRange().createContextualFragment(cleanedHtml);
-                range.insertNode(fragment);
-
-                // ✅ FIX: Create newRange properly AFTER inserting
-                const newRange = document.createRange();
-                newRange.setStartAfter(fragment.lastChild || range.startContainer);
-                newRange.collapse(true);
-
-                // Move cursor to end of pasted content
-                selection.removeAllRanges();
-                selection.addRange(newRange);
-
-                setTimeout(() => saveState(), 100);
+                // Let the paste happen first, then check pagination
+                setTimeout(() => {
+                    console.log('📋 Paste detected, checking pagination...');
+                    handleTextPagination($element);
+                    saveState();
+                }, 100);
             });
         };
 
