@@ -839,20 +839,20 @@
             }
         }
 
-        $('#btnFinish').on('click', function() {
-            Swal.fire({
-                title: 'Complete Signature?',
-                text: 'Once completed, you cannot make changes.',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'Yes, Complete',
-                cancelButtonText: 'Cancel'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    completeSignature();
-                }
-            });
-        });
+        // $('#btnFinish').on('click', function() {
+        //     Swal.fire({
+        //         title: 'Complete Signature?',
+        //         text: 'Once completed, you cannot make changes.',
+        //         icon: 'question',
+        //         showCancelButton: true,
+        //         confirmButtonText: 'Yes, Complete',
+        //         cancelButtonText: 'Cancel'
+        //     }).then((result) => {
+        //         if (result.isConfirmed) {
+        //             completeSignature();
+        //         }
+        //     });
+        // });
 
         function completeSignature() {
             $.ajax({
