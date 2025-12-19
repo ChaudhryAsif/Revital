@@ -299,6 +299,207 @@
                 padding: 8px;
                 border: 1px solid #d1d5db;
             }
+
+
+        /* Signature Modal Styles */
+        .signature-tab-btn {
+            transition: all 0.2s;
+        }
+
+            .signature-tab-btn:hover {
+                color: #3b82f6 !important;
+            }
+
+            .signature-tab-btn.active {
+                color: #3b82f6 !important;
+                border-bottom-color: #3b82f6 !important;
+            }
+
+        .signature-color-btn {
+            transition: all 0.2s;
+        }
+
+            .signature-color-btn:hover {
+                transform: scale(1.1);
+            }
+
+            .signature-color-btn.active {
+                box-shadow: 0 0 0 2px #3b82f6 !important;
+            }
+
+            .signature-color-btn .fa-check {
+                display: none;
+            }
+
+            .signature-color-btn.active .fa-check {
+                display: block;
+            }
+
+        #signatureTypeInput {
+            transition: font-family 0.3s, color 0.3s;
+        }
+
+        /* Signed signature state */
+        .doc-element[data-type="signature"].is-signed {
+            border-color: #10b981 !important;
+            background: #f0fdf4;
+        }
+
+            .doc-element[data-type="signature"].is-signed .signature-label {
+                color: #10b981 !important;
+                font-weight: 600;
+            }
+
+        .doc-element[data-type="signature"]:not(.is-signed) {
+            border-color: #ef4444;
+            cursor: pointer;
+        }
+
+            .doc-element[data-type="signature"]:not(.is-signed):hover {
+                background: #fef2f2;
+            }
+
+        /* ✅ Enhanced Signature Element Styles */
+        .doc-element[data-type="signature"] {
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+            .doc-element[data-type="signature"]:not(.is-signed) {
+                border: 2px dashed #3b82f6;
+                background: #f0f9ff;
+                cursor: pointer;
+            }
+
+                .doc-element[data-type="signature"]:not(.is-signed):hover {
+                    background: #dbeafe;
+                    border-color: #2563eb;
+                    transform: translateY(-2px);
+                    box-shadow: 0 4px 6px rgba(59, 130, 246, 0.1);
+                }
+
+            .doc-element[data-type="signature"].is-signed {
+                border: 2px solid #10b981 !important;
+                background: #f0fdf4 !important;
+                cursor: default;
+            }
+
+                .doc-element[data-type="signature"].is-signed:hover {
+                    transform: none;
+                    box-shadow: 0 2px 4px rgba(16, 185, 129, 0.1);
+                }
+
+        .signature-display img {
+            transition: transform 0.2s;
+        }
+
+        .doc-element[data-type="signature"].is-signed .signature-display img:hover {
+            transform: scale(1.02);
+        }
+
+        /* Signature placeholder animation */
+        .signature-placeholder {
+            transition: opacity 0.3s;
+        }
+
+        .doc-element[data-type="signature"]:hover .signature-placeholder i {
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Status badge styles */
+        .signature-status-badge {
+            transition: all 0.3s;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .doc-element[data-type="signature"].is-signed .signature-status-badge {
+            background: #10b981 !important;
+            color: white;
+        }
+
+        /* ✅ Clean signed signature appearance */
+        .doc-element[data-type="signature"].is-signed {
+            border: 2px solid #10b981 !important;
+            background: white !important;
+            padding: 10px !important;
+            min-height: auto !important;
+            cursor: default;
+        }
+
+            .doc-element[data-type="signature"].is-signed:hover {
+                box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+            }
+
+            /* Hide labels when signed */
+            .doc-element[data-type="signature"].is-signed .signature-label,
+            .doc-element[data-type="signature"].is-signed .signature-status-badge {
+                display: none !important;
+            }
+
+        /* Signature footer badge styling */
+        .signature-footer-badge {
+            font-size: 10px !important;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* ✅ Signed signature with signer name at top */
+        .doc-element[data-type="signature"].is-signed {
+            border: 2px solid #10b981 !important;
+            background: white !important;
+            padding: 12px !important;
+            min-height: auto !important;
+        }
+
+            .doc-element[data-type="signature"].is-signed .signature-label {
+                display: block !important;
+                position: relative !important;
+                top: auto !important;
+                left: auto !important;
+                margin-bottom: 8px;
+                color: #374151 !important;
+                background: transparent !important;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 0 !important;
+            }
+
+            /* ✅ FORCE hide all unwanted elements when signed */
+            .doc-element[data-type="signature"].is-signed .signature-placeholder,
+            .doc-element[data-type="signature"].is-signed .signature-status-badge,
+            .doc-element[data-type="signature"].is-signed .element-toolbar {
+                display: none !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                height: 0 !important;
+                overflow: hidden !important;
+            }
+
+        /* Clean signed signature - only show signer name and signature */
+        .doc-element[data-type="signature"].is-signed {
+            border: 2px solid #10b981 !important;
+            background: white !important;
+            padding: 12px !important;
+        }
+
+            /* Signer name styling */
+            .doc-element[data-type="signature"].is-signed .signature-signer-name {
+                font-size: 12px;
+                font-weight: 600;
+                color: #374151;
+                margin-bottom: 8px;
+                padding: 0;
+            }
+
+            /* Signature image container */
+            .doc-element[data-type="signature"].is-signed .signature-display {
+                border: 1px solid #e5e7eb;
+                border-radius: 6px;
+                padding: 10px;
+                background: #fafafa;
+            }
     </style>
 </head>
 <body>
@@ -339,14 +540,106 @@
     <input type="hidden" id="currentRecipientEmail" value="@currentRecipient?.RecipientEmail" />
     <input type="hidden" id="currentRecipientId" value="@currentRecipient?.Id" />
 
+    <!-- Signature Modal with Draw and Type tabs -->
+    <div id="signatureModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 800px; width: 90%;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #e5e7eb;">
+                <div>
+                    <h3 style="margin: 0 0 4px 0; font-size: 20px; font-weight: 600; color: #111827;">Add Signature</h3>
+                    <p style="margin: 0; font-size: 14px; color: #6b7280;">Add a digital signature or a hand-drawn</p>
+                </div>
+                <button id="closeSignatureModal" class="btn-close">&times;</button>
+            </div>
+
+            <!-- Tab Navigation -->
+            <div style="padding: 0 24px; border-bottom: 1px solid #e5e7eb; display: flex; gap: 24px;">
+                <button class="signature-tab-btn active" data-tab="draw"
+                        style="padding: 12px 4px; background: none; border: none; border-bottom: 3px solid #3b82f6;
+                           color: #3b82f6; font-weight: 600; cursor: pointer; font-size: 14px;">
+                    Draw
+                </button>
+                <button class="signature-tab-btn" data-tab="type"
+                        style="padding: 12px 4px; background: none; border: none; border-bottom: 3px solid transparent;
+                           color: #6b7280; font-weight: 600; cursor: pointer; font-size: 14px;">
+                    Type
+                </button>
+            </div>
+
+            <div class="modal-body" style="padding: 24px;">
+                <!-- Draw Tab Content -->
+                <div id="signatureDrawTab" class="signature-tab-content">
+                    <div style="background: #ffffff; border: 2px solid #e5e7eb; border-radius: 8px; overflow: hidden; margin-bottom: 16px; position: relative;">
+                        <canvas id="signatureCanvas" width="750" height="300" style="display: block; cursor: crosshair; background: white; touch-action: none;"></canvas>
+                    </div>
+                </div>
+
+                <!-- Type Tab Content -->
+                <div id="signatureTypeTab" class="signature-tab-content" style="display: none;">
+                    <!-- Font Selector with Color Options -->
+                    <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 20px;">
+                        <select id="signatureFontFamily" style="flex: 1; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; cursor: pointer;">
+                            <option value="'Aguafina Script', cursive">Aguafina Script</option>
+                            <option value="'Dancing Script', cursive">Dancing Script</option>
+                            <option value="'Pacifico', cursive">Pacifico</option>
+                            <option value="'Great Vibes', cursive">Great Vibes</option>
+                            <option value="'Allura', cursive">Allura</option>
+                            <option value="'Sacramento', cursive">Sacramento</option>
+                        </select>
+
+                        <!-- Color Picker Buttons -->
+                        <div style="display: flex; gap: 8px;">
+                            <button class="signature-color-btn active" data-color="#000000"
+                                    style="width: 36px; height: 36px; border-radius: 50%; background: #000000; border: 2px solid #fff;
+                                       box-shadow: 0 0 0 2px #3b82f6; cursor: pointer; position: relative;">
+                                <i class="fas fa-check" style="color: white; font-size: 16px;"></i>
+                            </button>
+                            <button class="signature-color-btn" data-color="#3b82f6"
+                                    style="width: 36px; height: 36px; border-radius: 50%; background: #3b82f6; border: 2px solid #fff;
+                                       box-shadow: 0 0 0 2px transparent; cursor: pointer;">
+                            </button>
+                            <button class="signature-color-btn" data-color="#ef4444"
+                                    style="width: 36px; height: 36px; border-radius: 50%; background: #ef4444; border: 2px solid #fff;
+                                       box-shadow: 0 0 0 2px transparent; cursor: pointer;">
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Signature Preview -->
+                    <div style="background: #f9fafb; border: 2px solid #e5e7eb; border-radius: 8px; padding: 40px; text-align: center; min-height: 200px; display: flex; align-items: center; justify-content: center;">
+                        <input type="text" id="signatureTypeInput" placeholder="Type your signature here"
+                               style="font-size: 48px; border: none; background: transparent; text-align: center; outline: none;
+                                  font-family: 'Aguafina Script', cursive; color: #000000; width: 100%;">
+                    </div>
+                </div>
+
+                <!-- Agreement Text -->
+                <div style="margin-top: 20px; padding: 16px; background: #f9fafb; border-radius: 6px;">
+                    <p style="margin: 0; font-size: 13px; color: #6b7280; line-height: 1.6;">
+                        I understand that <strong>Test Acc.</strong> uses my name, email and limited information to complete the signature process.
+                        By signing the document as an electronic signature, I agree that such signature will be considered as a handwritten signature
+                        and considered to be original.
+                    </p>
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                    <button id="btnCancelSignature" class="btn btn-secondary" style="padding: 10px 24px;">Cancel</button>
+                    <button id="btnAcceptSignature" class="btn btn-primary" style="padding: 10px 24px;">
+                        <i class="fas fa-check" style="margin-right: 6px;"></i> Accept and sign
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
 
     @* signature pad *@
-    @* <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Aguafina+Script&family=Dancing+Script:wght@400;700&family=Pacifico&family=Great+Vibes&family=Allura&family=Sacramento&display=swap" rel="stylesheet">
-    <script src="~/scripts/template/signature.js"></script> *@
+    <script src="~/scripts/template/signature.js"></script>
 
     <script>
         const templateId = parseInt($('#templateId').val());
@@ -451,14 +744,19 @@
         }
 
         function openSignatureModal($element, type) {
-            // TODO: Implement signature modal
-            console.log('Open signature modal for:', type);
+            console.log('🖊️ Opening signature modal...', { type, element: $element });
 
-            // Placeholder - simulate signing
-            setTimeout(() => {
-                const dummySignature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-                onSignatureComplete($element, dummySignature, type);
-            }, 500);
+            // Store reference for completion callback
+            window.currentSigningElement = $element;
+            window.currentSigningType = type;
+
+            // Call the signature.js module (expects DOM element, not jQuery)
+            if (window.SignatureModule && window.SignatureModule.openModal) {
+                window.SignatureModule.openModal($element[0]);
+            } else {
+                console.error('❌ SignatureModule not loaded');
+                Swal.fire('Error', 'Signature module not loaded. Please refresh the page.', 'error');
+            }
         }
 
         function openTextFieldModal($element) {
@@ -506,22 +804,40 @@
         }
 
         function onSignatureComplete($element, signatureDataUrl, type) {
+            console.log('✅ onSignatureComplete called', { element: $element, type });
+
+            // Make sure $element is a jQuery object
+            if (!($element instanceof jQuery)) {
+                $element = $($element);
+            }
+
             const elementId = $element.attr('id');
-            const $field = $element.find(type === 'signature' ? '.signature-field' : '.initials-field');
+            const signerName = $element.attr('data-signer') || currentRecipientEmail;
+
+            console.log('📝 Signature data:', { elementId, signerName, type });
 
             // Update UI immediately
-            $field.addClass('signed');
-            $field.html(`
-                <div class="signature-badge">
-                    <i class="fas fa-check"></i> Signed
+            $element.addClass('is-signed').css({
+                'border': '2px solid #10b981',
+                'background': 'white',
+                'padding': '12px'
+            });
+
+            // Clear and rebuild element content
+            $element.html(`
+                <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px;">
+                    ${signerName}
                 </div>
-                <img src="${signatureDataUrl}" style="max-width: 100%; height: auto;" />
+                <div class="signature-display" style="text-align: center; padding: 10px;">
+                    <img src="${signatureDataUrl}"
+                         style="max-width: 100%; max-height: 100px; height: auto; display: inline-block;"
+                         alt="Signature">
+                </div>
             `);
 
             filledFields++;
             updateProgress();
 
-            // TODO: Save to database
             console.log('✓ Signature completed for element:', elementId);
         }
 
