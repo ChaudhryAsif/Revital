@@ -98,34 +98,59 @@
             padding: 0 20px;
         }
 
-        /* ✅ A4 Page Dimensions (210mm x 297mm at 96 DPI) */
+        /* ✅ A4 Page Dimensions - EXACT MATCH TO DESIGNER */
         .document-page {
             background: #fff;
-            padding: 60px;
+            padding: 40px; /* Match designer padding */
             margin-bottom: 30px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
-            position: relative;
+            position: relative; /* ✅ CRITICAL: Positioning context for absolute children */
             width: 794px; /* A4 width at 96 DPI */
             min-height: 1123px; /* A4 height at 96 DPI */
-            max-height: 1123px;
+            overflow: visible; /* ✅ Allow absolute positioned elements */
+            color: #000; /* Reset text color for document content */
         }
 
-        /* ✅ Signature Field Styles with Absolute Positioning */
-        .signature-field {
-            position: absolute; /* ✅ Changed from relative to absolute */
+        /* ✅ CRITICAL: Don't override positioning from designer */
+        .doc-element {
+            /* Positioning is preserved from inline styles */
+        }
+
+        /* ✅ Hide designer-specific UI elements */
+        .element-toolbar,
+        .element-drag-handle,
+        .resize-handle,
+        .page-menu-container {
+            display: none !important;
+        }
+
+        /* ✅ Signature field inner content styling */
+        .signature-field,
+        .textfield-field,
+        .date-field,
+        .initials-field {
             border: 2px dashed #3b82f6;
             background: #f0f9ff;
-            padding: 20px;
-            border-radius: 8px;
+            padding: 12px;
+            border-radius: 6px;
             text-align: center;
             cursor: pointer;
             transition: all 0.3s;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
         }
 
-        .signature-field:hover {
+        .signature-field:hover,
+        .textfield-field:hover,
+        .date-field:hover,
+        .initials-field:hover {
             background: #dbeafe;
-            transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
         }
 
@@ -135,11 +160,34 @@
             cursor: default;
         }
 
-        .signature-field.disabled {
+        .signature-field.disabled,
+        .textfield-field.disabled,
+        .date-field.disabled,
+        .initials-field.disabled {
             border-color: #d1d5db;
             background: #f9fafb;
             cursor: not-allowed;
             opacity: 0.6;
+            pointer-events: none;
+        }
+
+        /* Checkbox styling */
+        .checkbox-field {
+            border: 2px solid #3b82f6;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .checkbox-field.disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
         }
 
         .signature-badge {
@@ -148,18 +196,54 @@
             left: 12px;
             background: #fbbf24;
             color: #000;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 10px;
             font-weight: 600;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 4px;
+            z-index: 10;
         }
 
         .signature-field.signed .signature-badge {
             background: #10b981;
             color: #fff;
+        }
+
+        /* Labels */
+        .signature-label,
+        .textfield-label,
+        .date-label,
+        .initials-label {
+            font-size: 9px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 3px;
+            display: block;
+        }
+
+        /* Placeholder text */
+        .signature-placeholder,
+        .textfield-placeholder,
+        .date-placeholder,
+        .initials-placeholder {
+            color: #ef4444;
+            font-size: 9px;
+            font-weight: 500;
+        }
+
+        /* Required badge */
+        .required-badge {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            background: #ef4444;
+            color: white;
+            padding: 0px 4px;
+            border-radius: 6px;
+            font-size: 8px;
+            font-weight: 600;
         }
 
         /* Finish Button */
@@ -177,6 +261,7 @@
             cursor: pointer;
             transition: all 0.2s;
             box-shadow: 0 4px 6px rgba(59, 130, 246, 0.3);
+            z-index: 1000;
         }
 
         .finish-button:hover {
@@ -189,6 +274,30 @@
             background: #9ca3af;
             cursor: not-allowed;
             transform: none;
+        }
+
+        /* ✅ Ensure text elements from designer are styled correctly */
+        .element-content h1,
+        .element-content h2,
+        .element-content h3,
+        .element-content h4,
+        .element-content h5,
+        .element-content h6,
+        .element-content p {
+            color: inherit;
+            margin: 0;
+        }
+
+        /* Table styling */
+        .element-content table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .element-content table th,
+        .element-content table td {
+            padding: 8px;
+            border: 1px solid #d1d5db;
         }
     </style>
 </head>
@@ -210,7 +319,7 @@
     <div class="progress-bar-container">
         <div class="progress-info">
             <span class="progress-text">
-                <span id="filledCount">0</span>/@(allRecipients?.Count(r => r.RecipientEmail == currentRecipient?.RecipientEmail)) Filled
+                <span id="filledCount">0</span>/<span id="totalFieldsCount">0</span> Filled
             </span>
             <span class="progress-text" id="progressPercent">0%</span>
         </div>
@@ -223,13 +332,22 @@
     <div class="document-container">
         @if (pages != null && pages.Any())
         {
+            int pageIndex = 0;
             @foreach (var page in pages)
             {
-                <div class="document-page" data-page="page.GetProperty("PageNumber")">
-                    @* ✅ Render the HTML content *@
+                pageIndex++;
+                <div class="document-page" data-page="@pageIndex" id="page-@pageIndex">
+                    @* ✅ Render the HTML content WITH preserved positioning *@
                     @Html.Raw(template.HtmlContent)
                 </div>
             }
+        }
+        else
+        {
+            @* Fallback: render single page if no JSON pages *@
+            <div class="document-page" data-page="1" id="page-1">
+                @Html.Raw(template.HtmlContent)
+            </div>
         }
     </div>
 
@@ -251,18 +369,48 @@
         let filledFields = 0;
 
         $(document).ready(function() {
+            console.log('🚀 Initializing signing view...');
+            console.log('Current recipient:', currentRecipientEmail);
             initializeSigningView();
         });
 
         function initializeSigningView() {
-            // Find all signature fields for current recipient
-            $(`.signature-field[data-signer="${currentRecipientEmail}"]`).each(function() {
-                totalFields++;
-                $(this).removeClass('disabled');
+            // ✅ Find all fillable fields for current recipient
+            const $allFields = $(`.doc-element[data-type="signature"][data-signer="${currentRecipientEmail}"], 
+                                   .doc-element[data-type="text-field"][data-signer="${currentRecipientEmail}"],
+                                   .doc-element[data-type="date"][data-signer="${currentRecipientEmail}"],
+                                   .doc-element[data-type="initials"][data-signer="${currentRecipientEmail}"],
+                                   .doc-element[data-type="checkbox"][data-signer="${currentRecipientEmail}"]`);
+
+            console.log(`✅ Found ${$allFields.length} fields for current recipient`);
+
+            $allFields.each(function() {
+                const $element = $(this);
+                const elementType = $element.data('type');
                 
-                // Add badge
-                if (!$(this).find('.signature-badge').length) {
-                    $(this).prepend(`
+                totalFields++;
+                
+                // Find the inner field
+                let $field;
+                if (elementType === 'signature') {
+                    $field = $element.find('.signature-field');
+                } else if (elementType === 'text-field') {
+                    $field = $element.find('.textfield-field');
+                } else if (elementType === 'date') {
+                    $field = $element.find('.date-field');
+                } else if (elementType === 'initials') {
+                    $field = $element.find('.initials-field');
+                } else if (elementType === 'checkbox') {
+                    $field = $element.find('.checkbox-field');
+                }
+
+                if (!$field.length) return;
+
+                $field.removeClass('disabled');
+                
+                // Add badge for signature fields
+                if (elementType === 'signature' && !$field.find('.signature-badge').length) {
+                    $field.prepend(`
                         <div class="signature-badge">
                             <i class="fas fa-pen"></i> Sign
                         </div>
@@ -270,66 +418,143 @@
                 }
                 
                 // Click handler
-                $(this).on('click', function() {
-                    if (!$(this).hasClass('signed')) {
-                        openSignatureModal($(this));
+                $field.on('click', function() {
+                    if (!$field.hasClass('signed') && !$field.hasClass('disabled')) {
+                        if (elementType === 'signature' || elementType === 'initials') {
+                            openSignatureModal($element, elementType);
+                        } else if (elementType === 'text-field') {
+                            openTextFieldModal($element);
+                        } else if (elementType === 'date') {
+                            openDatePickerModal($element);
+                        } else if (elementType === 'checkbox') {
+                            toggleCheckbox($element);
+                        }
                     }
                 });
+
+                console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
             });
 
-            // Disable signature fields for other recipients
-            $(`.signature-field:not([data-signer="${currentRecipientEmail}"])`).each(function() {
-                $(this).addClass('disabled');
+            // ✅ Disable fields for other recipients
+            $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
+                const $element = $(this);
+                const elementType = $element.data('type');
+                
+                let $field;
+                if (elementType === 'signature') $field = $element.find('.signature-field');
+                else if (elementType === 'text-field') $field = $element.find('.textfield-field');
+                else if (elementType === 'date') $field = $element.find('.date-field');
+                else if (elementType === 'initials') $field = $element.find('.initials-field');
+                else if (elementType === 'checkbox') $field = $element.find('.checkbox-field');
+
+                if ($field.length) {
+                    $field.addClass('disabled');
+                }
             });
 
+            $('#totalFieldsCount').text(totalFields);
+            updateProgress();
+
+            console.log(`📊 Total fields to fill: ${totalFields}`);
+        }
+
+        function openSignatureModal($element, type) {
+            // TODO: Implement signature modal
+            console.log('Open signature modal for:', type);
+            
+            // Placeholder - simulate signing
+            setTimeout(() => {
+                const dummySignature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+                onSignatureComplete($element, dummySignature, type);
+            }, 500);
+        }
+
+        function openTextFieldModal($element) {
+            const placeholder = $element.find('.textfield-placeholder').text();
+            
+            Swal.fire({
+                title: 'Enter Value',
+                input: 'text',
+                inputPlaceholder: placeholder,
+                showCancelButton: true,
+                confirmButtonText: 'Save',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    onTextFieldComplete($element, result.value);
+                }
+            });
+        }
+
+        function openDatePickerModal($element) {
+            Swal.fire({
+                title: 'Select Date',
+                input: 'date',
+                showCancelButton: true,
+                confirmButtonText: 'Save',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    onDateComplete($element, result.value);
+                }
+            });
+        }
+
+        function toggleCheckbox($element) {
+            const $field = $element.find('.checkbox-field');
+            const $icon = $field.find('.checkbox-icon');
+            
+            if ($icon.is(':visible')) {
+                $icon.hide();
+            } else {
+                $icon.show();
+                filledFields++;
+                updateProgress();
+            }
+        }
+
+        function onSignatureComplete($element, signatureDataUrl, type) {
+            const elementId = $element.attr('id');
+            const $field = $element.find(type === 'signature' ? '.signature-field' : '.initials-field');
+            
+            // Update UI immediately
+            $field.addClass('signed');
+            $field.html(`
+                <div class="signature-badge">
+                    <i class="fas fa-check"></i> Signed
+                </div>
+                <img src="${signatureDataUrl}" style="max-width: 100%; height: auto;" />
+            `);
+            
+            filledFields++;
+            updateProgress();
+            
+            // TODO: Save to database
+            console.log('✓ Signature completed for element:', elementId);
+        }
+
+        function onTextFieldComplete($element, value) {
+            const $field = $element.find('.textfield-field');
+            
+            $field.addClass('signed');
+            $field.html(`<p style="color: #111827; font-weight: 500;">${value}</p>`);
+            
+            filledFields++;
             updateProgress();
         }
 
-        function openSignatureModal($field) {
-            // Use your existing signature modal
-            // After signature is complete, call: onSignatureComplete($field, signatureDataUrl);
-        }
-
-        function onSignatureComplete($field, signatureDataUrl) {
-            const elementId = $field.data('element-id');
-            const width = $field.width();
-            const height = $field.height();
+        function onDateComplete($element, dateValue) {
+            const $field = $element.find('.date-field');
             
-            // Save signature to database
-            $.ajax({
-                url: '/api/template/signature/save',
-                method: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({
-                    TemplateId: templateId,
-                    ElementId: elementId,
-                    RecipientEmail: currentRecipientEmail,
-                    SignatureData: signatureDataUrl,
-                    Width: width,
-                    Height: height,
-                    PositionX: $field.offset().left,
-                    PositionY: $field.offset().top,
-                    PageNumber: $field.closest('.document-page').data('page')
-                }),
-                success: function(response) {
-                    if (response.StatusCode === 200) {
-                        // Update UI
-                        $field.addClass('signed');
-                        $field.html(`
-                            <div class="signature-badge">
-                                <i class="fas fa-check"></i> Signed
-                            </div>
-                            <img src="${signatureDataUrl}" style="max-width: 100%; height: auto;" />
-                        `);
-                        
-                        filledFields++;
-                        updateProgress();
-                    }
-                },
-                error: function(error) {
-                    Swal.fire('Error', 'Failed to save signature', 'error');
-                }
-            });
+            $field.addClass('signed');
+            $field.html(`<p style="color: #111827; font-weight: 500;">${dateValue}</p>`);
+            
+            filledFields++;
+            updateProgress();
         }
 
         function updateProgress() {
@@ -342,6 +567,7 @@
             // Enable finish button when all fields are filled
             if (filledFields === totalFields && totalFields > 0) {
                 $('#btnFinish').prop('disabled', false);
+                console.log('✅ All fields completed!');
             }
         }
 

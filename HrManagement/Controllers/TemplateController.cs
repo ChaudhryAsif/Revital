@@ -1,10 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Dapper;
 using HrManagement.Data;
 using HrManagement.Models;
-using Dapper;
-using System.Text.Json;
-using Microsoft.AspNetCore.Authorization;
 using HrManagement.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Text;
+using System.Text.Json;
 
 namespace HrManagement.Controllers
 {
@@ -101,9 +102,6 @@ namespace HrManagement.Controllers
             try
             {
                 var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
-                //var loggedinUserFirstName = HttpContext.Session.GetString("FirstName");
-                //var loggedinUserLastName = HttpContext.Session.GetString("LastName");
-                //var fullName = $"{loggedinUserFirstName} {loggedinUserLastName}";
 
                 if (templateData == null || templateData.Pages == null || !templateData.Pages.Any())
                 {
@@ -118,7 +116,7 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
-                    // Generate HTML content from pages
+                    // ✅ FIXED: Generate HTML content from pages with FULL positioning info
                     var htmlContent = GenerateHtmlFromPages(templateData.Pages);
 
                     // Serialize template data to JSON
@@ -130,16 +128,16 @@ namespace HrManagement.Controllers
                     {
                         // Update existing template
                         var updateQuery = @"
-                            UPDATE Templates 
-                            SET 
-                                Name = @Name,
-                                Description = @Description,
-                                HtmlContent = @HtmlContent,
-                                JsonData = @JsonData,
-                                ModifiedById = @ModifiedById,
-                                ModifiedBy = @ModifiedBy,
-                                ModifiedDate = @ModifiedDate
-                            WHERE Id = @Id AND IsActive = 1";
+                    UPDATE Templates 
+                    SET 
+                        Name = @Name,
+                        Description = @Description,
+                        HtmlContent = @HtmlContent,
+                        JsonData = @JsonData,
+                        ModifiedById = @ModifiedById,
+                        ModifiedBy = @ModifiedBy,
+                        ModifiedDate = @ModifiedDate
+                    WHERE Id = @Id AND IsActive = 1";
 
                         await connection.ExecuteAsync(updateQuery, new
                         {
@@ -159,11 +157,11 @@ namespace HrManagement.Controllers
                     {
                         // Insert new template
                         var insertQuery = @"
-                            INSERT INTO Templates 
-                            (Name, Description, HtmlContent, JsonData, CreatedById, CreatedBy, CreatedDate, IsActive, IsPublished)
-                            VALUES 
-                            (@Name, @Description, @HtmlContent, @JsonData, @CreatedById, @CreatedBy, @CreatedDate, @IsActive, @IsPublished);
-                            SELECT CAST(SCOPE_IDENTITY() as int);";
+                    INSERT INTO Templates 
+                    (Name, Description, HtmlContent, JsonData, CreatedById, CreatedBy, CreatedDate, IsActive, IsPublished)
+                    VALUES 
+                    (@Name, @Description, @HtmlContent, @JsonData, @CreatedById, @CreatedBy, @CreatedDate, @IsActive, @IsPublished);
+                    SELECT CAST(SCOPE_IDENTITY() as int);";
 
                         templateId = await connection.ExecuteScalarAsync<int>(insertQuery, new
                         {
@@ -1028,7 +1026,7 @@ namespace HrManagement.Controllers
 
         private string GenerateHtmlFromPages(List<TemplatePage> pages)
         {
-            var htmlBuilder = new System.Text.StringBuilder();
+            var htmlBuilder = new StringBuilder();
 
             htmlBuilder.AppendLine("<!DOCTYPE html>");
             htmlBuilder.AppendLine("<html lang='en'>");
@@ -1038,10 +1036,6 @@ namespace HrManagement.Controllers
             htmlBuilder.AppendLine("<title>Template Document</title>");
             htmlBuilder.AppendLine("<style>");
             htmlBuilder.AppendLine("body { font-family: 'Open Sans', Arial, sans-serif; margin: 0; padding: 0; }");
-            // ✅ CRITICAL FIXES:
-            // 1. Set width to A4 size (794px)
-            // 2. Add position: relative for absolute children
-            // 3. Set proper A4 height (1123px)
             htmlBuilder.AppendLine(".page-container { background: #fff; padding: 60px; margin: 20px auto; width: 794px; min-height: 1123px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; }");
             htmlBuilder.AppendLine("</style>");
             htmlBuilder.AppendLine("</head>");
@@ -1053,8 +1047,17 @@ namespace HrManagement.Controllers
 
                 foreach (var element in page.Elements)
                 {
-                    // ✅ Element.Content already contains the full HTML with inline styles
-                    htmlBuilder.AppendLine(element.Content);
+                    // ✅ FIXED: Extract signer from Properties dictionary
+                    var signer = "";
+                    if (element.Properties != null && element.Properties.ContainsKey("signer"))
+                    {
+                        signer = element.Properties["signer"]?.ToString() ?? "";
+                    }
+
+                    // ✅ CRITICAL FIX: Include FULL doc-element wrapper with positioning
+                    htmlBuilder.AppendLine($"<div class='doc-element' id='{element.Id}' data-type='{element.Type}' data-signer='{signer}' style='{element.Styles}'>");
+                    htmlBuilder.AppendLine(element.Content); // Inner content
+                    htmlBuilder.AppendLine("</div>");
                 }
 
                 htmlBuilder.AppendLine("</div>");
@@ -1067,8 +1070,8 @@ namespace HrManagement.Controllers
         }
     }
 
-    // ADD THIS CLASS: Request model for saving signature
-    public class SaveSignatureRequest
+        // ADD THIS CLASS: Request model for saving signature
+        public class SaveSignatureRequest
     {
         public int TemplateId { get; set; }
         public string ElementId { get; set; }

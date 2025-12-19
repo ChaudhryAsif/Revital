@@ -7204,16 +7204,31 @@ const TemplateDesigner = (() => {
     const saveTemplate = async () => {
         try {
             // 1. Save the template first
-            const templateName = $('#templateName').val().trim();
+            const templateName = $('#templateName').val().trim() || "New Template";
 
-            if (!templateName) {
-                templateName = "New Template";
-            }
+            // ✅ CRITICAL FIX: Capture FULL element HTML with positioning
+            let fullHtmlContent = '';
+
+            $('.page-container').each(function () {
+                $(this).find('.doc-element').each(function () {
+                    const $element = $(this);
+
+                    // ✅ Clone the element to preserve all attributes
+                    const $clone = $element.clone();
+
+                    // ✅ Remove designer-specific elements from clone
+                    $clone.find('.element-toolbar, .element-drag-handle, .resize-handle, .page-menu-container').remove();
+
+                    // ✅ Get the complete outer HTML with positioning
+                    fullHtmlContent += $clone[0].outerHTML + '\n';
+                });
+            });
 
             const templateData = {
                 id: templateId || null,
                 name: templateName,
                 description: $('#templateDescription').val() || '',
+                htmlContent: fullHtmlContent, // ✅ Save complete HTML
                 pages: []
             };
 
