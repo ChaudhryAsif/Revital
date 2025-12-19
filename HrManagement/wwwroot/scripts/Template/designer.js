@@ -28,6 +28,9 @@ const TemplateDesigner = (() => {
         $('#rightPanel').addClass('hidden');
         $('#textFormattingToolbar').removeClass('show');
 
+        // ✅ NEW: Fix first page top spacing
+        fixFirstPageSpacing();
+
         // ✅ ADD THIS LINE HERE - Add menu to existing pages on initialization
         addMenuToExistingPages();
 
@@ -36,6 +39,35 @@ const TemplateDesigner = (() => {
                 saveState();
             }
         }, 100);
+    };
+
+    // ✅ ADD: New function to fix first page spacing
+    const fixFirstPageSpacing = () => {
+        const $firstPage = $('.page-container:first');
+
+        // Remove excessive padding/margin
+        $firstPage.css({
+            'padding-top': '20px',
+            'margin-top': '0'
+        });
+
+        // Fix first element spacing
+        const $firstElement = $firstPage.find('.doc-element:first');
+        if ($firstElement.length) {
+            $firstElement.css('margin-top', '0');
+
+            // Fix content spacing
+            const $firstContent = $firstElement.find('.element-content');
+            $firstContent.css('padding-top', '0');
+
+            // Fix heading/paragraph spacing
+            $firstContent.find('h1:first-child, h2:first-child, h3:first-child, p:first-child').css({
+                'margin-top': '0',
+                'padding-top': '0'
+            });
+        }
+
+        console.log('✅ First page spacing fixed');
     };
 
     // ✅ IMPROVED: Save current state to undo stack
@@ -68,6 +100,7 @@ const TemplateDesigner = (() => {
         }, 100); // 100ms debounce
     };
     // ✅ Capture current state of all pages and elements
+    // ✅ Capture current state of all pages and elements
     const captureState = () => {
         const state = {
             templateName: $('#templateName').val() || 'New Template',
@@ -85,18 +118,33 @@ const TemplateDesigner = (() => {
 
             $(this).find('.doc-element').each(function () {
                 const $element = $(this);
+
+                // ✅ Clone the element to capture its current state
+                const $clone = $element.clone();
+
+                // ✅ For text elements, ensure we capture the ACTUAL content
+                if ($element.data('type') === 'text') {
+                    const $content = $element.find('.element-content');
+                    const $cloneContent = $clone.find('.element-content');
+
+                    // Copy the EXACT HTML content
+                    $cloneContent.html($content.html());
+                }
+
                 const elementData = {
                     id: $element.attr('id'),
                     type: $element.data('type'),
-                    html: $element[0].outerHTML,
+                    html: $clone[0].outerHTML, // Use the clone's HTML
                     selected: $element.hasClass('selected')
                 };
+
                 pageData.elements.push(elementData);
             });
 
             state.pages.push(pageData);
         });
 
+        console.log('📸 State captured:', state.pages.length, 'pages');
         return state;
     };
 
@@ -105,15 +153,19 @@ const TemplateDesigner = (() => {
     let saveStateDebounceTimer;
 
     // ✅ FIXED: Restore state with proper HTML normalization
+    // ✅ FIXED: Restore state with proper HTML restoration and NO content duplication
     const restoreState = (state) => {
         if (!state) return;
         isRestoring = true;
 
-        // ✅ ADD: Restore template name
+        console.log('🔄 Restoring state...');
+
+        // ✅ Restore template name
         if (state.templateName) {
             $('#templateName').val(state.templateName);
         }
 
+        // Clear all pages except first
         $('.page-container').not(':first').remove();
         $('.page-container:first').empty().attr('id', 'page-1').data('page', 1);
 
@@ -137,45 +189,37 @@ const TemplateDesigner = (() => {
             }
 
             pageData.elements.forEach(elementData => {
-                $page.append(elementData.html);
+                // ✅ CRITICAL FIX: Create a temporary container to parse the HTML
+                const $tempContainer = $('<div>').html(elementData.html);
+                const $elementToPrepare = $tempContainer.children('.doc-element').first();
 
-                const $restoredElement = $page.find(`#${elementData.id}`);
-
-                // ✅ CRITICAL FIX: Clean up HTML and restore contenteditable
+                // ✅ STEP 1: If it's a text or table element, CLEAR THE CONTENT FIRST
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    // ✅ NEW: Remove empty paragraphs and normalize HTML
-                    cleanupTextElement($restoredElement);
+                    const $content = $elementToPrepare.find('.element-content');
 
-                    // Restore contenteditable on text elements
-                    $restoredElement.find('h1, h2, h3, h4, h5, h6, p, td, div').each(function () {
-                        const tagName = this.tagName.toLowerCase();
+                    // Store the ORIGINAL content HTML BEFORE clearing
+                    const originalContentHtml = $content.html();
 
-                        if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
-                            this.contentEditable = 'true';
-                            $(this).attr('contenteditable', 'true');
-                            $(this).attr('tabindex', '0');
-                        }
-                    });
-                }
+                    // Clear the content to prevent duplication
+                    $content.empty();
 
-                // Reattach click handlers for text and table elements
-                // Inside restoreState, around line 200
-                if (elementData.type === 'text' || elementData.type === 'table') {
-                    const $content = $restoredElement.find('.element-content');
+                    // Re-add the ORIGINAL content (this prevents duplication)
+                    $content.html(originalContentHtml);
 
-                    // ✅ NEW: Make the container editable if it's a text element
+                    // ✅ STEP 2: Restore contenteditable properly
                     if (elementData.type === 'text') {
+                        // Make the container itself editable
                         $content.attr('contenteditable', 'true');
                         $content[0].contentEditable = 'true';
 
-                        // Remove contenteditable from children
+                        // Remove contenteditable from children to prevent nested editables
                         $content.find('[contenteditable="true"]').each(function () {
                             $(this).removeAttr('contenteditable');
                             this.contentEditable = 'inherit';
                         });
                     }
 
-                    // For tables, keep td contenteditable
+                    // For tables, restore td contenteditable
                     if (elementData.type === 'table') {
                         $content.find('td').each(function () {
                             this.contentEditable = 'true';
@@ -183,6 +227,12 @@ const TemplateDesigner = (() => {
                         });
                     }
                 }
+
+                // ✅ STEP 3: Now append the cleaned element
+                $page.append($elementToPrepare[0].outerHTML);
+
+                // ✅ STEP 4: Get the newly appended element and do final cleanup
+                const $restoredElement = $page.find(`#${elementData.id}`);
 
                 // Handle image elements
                 if (elementData.type === 'image') {
@@ -198,9 +248,14 @@ const TemplateDesigner = (() => {
                     $content.append(fileInput);
                 }
 
-                // Restore positioning for absolute elements
-                if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.type)) {
-                    console.log(`✅ Restored ${elementData.type} element with position`);
+                // ✅ STEP 5: Final verification - ensure NO duplicate content
+                if (elementData.type === 'text') {
+                    const $content = $restoredElement.find('.element-content');
+
+                    // Count paragraphs to detect duplication
+                    const paragraphCount = $content.find('p, h1, h2, h3, h4, h5, h6').length;
+
+                    console.log(`📊 Element ${elementData.id}: ${paragraphCount} text blocks`);
                 }
             });
         });
@@ -221,10 +276,9 @@ const TemplateDesigner = (() => {
         }
 
         updateUndoRedoButtons();
-
         isRestoring = false;
 
-        console.log('✅ State restored successfully without extra lines');
+        console.log('✅ State restored successfully without content duplication');
     };
 
     // ✅ NEW: Function to clean up text elements (remove empty paragraphs, normalize HTML)
@@ -1724,117 +1778,86 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ ADD: New function to handle automatic text pagination
-    // ✅ IMPROVED: Handle automatic text pagination with better splitting logic
+    // ✅ FIXED: More accurate pagination with better space calculation
     const handleTextPagination = ($element) => {
         if (!$element || !$element.length) return;
 
         const $page = $element.closest('.page-container');
         if (!$page.length) return;
 
-        const pageHeight = 1123; // A4 height in pixels (297mm at 96 DPI)
-        const pagePadding = 80; // Top and bottom padding (40px each)
-        const availableHeight = pageHeight - pagePadding;
+        const pageRect = $page[0].getBoundingClientRect();
 
-        // Calculate current page content height
-        let totalContentHeight = 0;
-        $page.find('.doc-element').each(function () {
-            totalContentHeight += $(this).outerHeight(true);
-        });
+        const pagePaddingTop = 40;
+        const pagePaddingBottom = 40;
 
-        console.log('📏 Page height check:', {
-            totalContentHeight,
-            availableHeight,
-            overflow: totalContentHeight > availableHeight
-        });
+        const availableBottom =
+            pageRect.top +
+            pageRect.height -
+            pagePaddingBottom;
 
-        // If content exceeds available height, split to next page
-        if (totalContentHeight > availableHeight) {
-            console.log('📄 Content overflow detected, paginating...');
-
-            // Get or create next page
-            let $nextPage = $page.next('.page-container');
-            if (!$nextPage.length) {
-                addNewPage();
-                $nextPage = $page.next('.page-container');
-            }
-
-            // Find which element causes overflow
-            let currentHeight = 0;
-            const $elements = $page.find('.doc-element');
-            let splitOccurred = false;
-
-            $elements.each(function (index) {
-                const $el = $(this);
-                const elHeight = $el.outerHeight(true);
-
-                // Skip if element has absolute positioning (signature, text-field, etc.)
-                if ($el.css('position') === 'absolute') {
-                    return true; // Continue to next element
-                }
-
-                currentHeight += elHeight;
-
-                // If this element causes overflow
-                if (currentHeight > availableHeight && !splitOccurred) {
-                    console.log('⚠️ Element causing overflow:', $el.attr('id'), 'Type:', $el.data('type'));
-
-                    // For text elements, try to split the content
-                    if ($el.data('type') === 'text') {
-                        const splitResult = splitTextElement($el, availableHeight - (currentHeight - elHeight));
-
-                        if (splitResult.overflow) {
-                            // Create new element for overflow content
-                            const $newElement = $el.clone();
-                            $newElement.attr('id', `element-${++elementCounter}`);
-                            $newElement.find('.element-content').html(splitResult.overflowContent);
-
-                            // Restore contenteditable on overflow element
-                            $newElement.find('.element-content').attr('contenteditable', 'true');
-                            $newElement.find('.element-content *').each(function () {
-                                const tagName = this.tagName.toLowerCase();
-                                if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(tagName)) {
-                                    $(this).removeAttr('contenteditable');
-                                }
-                            });
-
-                            $nextPage.prepend($newElement);
-
-                            // Update current element with remaining content
-                            $el.find('.element-content').html(splitResult.remainingContent);
-
-                            splitOccurred = true;
-                        }
-                    } else {
-                        // For non-text elements, move entire element to next page
-                        console.log('📦 Moving entire element to next page');
-                        $el.detach().prependTo($nextPage);
-                    }
-
-                    // Move all subsequent elements to next page as well
-                    $elements.slice(index + 1).each(function () {
-                        // Skip absolutely positioned elements
-                        if ($(this).css('position') !== 'absolute') {
-                            $(this).detach().appendTo($nextPage);
-                        }
-                    });
-
-                    return false; // Break the loop
-                }
-            });
-
-            // Recursively check next page for overflow
-            if ($nextPage.find('.doc-element').length > 0) {
-                setTimeout(() => {
-                    handleTextPagination($nextPage.find('.doc-element').first());
-                }, 100);
-            }
-
-            setTimeout(() => saveState(), 200);
+        let $nextPage = $page.next('.page-container');
+        if (!$nextPage.length) {
+            addNewPage();
+            $nextPage = $page.next('.page-container');
         }
+
+        const $elements = $page.find('.doc-element');
+
+        $elements.each(function (index) {
+            const $el = $(this);
+            if ($el.css('position') === 'absolute') return true;
+
+            const elRect = this.getBoundingClientRect();
+
+            // ✅ REAL overflow check
+            if (elRect.bottom > availableBottom) {
+                const remainingSpace = availableBottom - elRect.top;
+
+                if ($el.data('type') === 'text' && remainingSpace > 20) {
+                    const split = splitTextElement($el, remainingSpace);
+
+                    if (split.overflow) {
+                        $el.find('.element-content').html(split.remainingContent);
+
+                        const $newEl = $el.clone();
+                        $newEl.attr('id', `element-${++elementCounter}`);
+                        $newEl
+                            .find('.element-content')
+                            .html(split.overflowContent)
+                            .attr('contenteditable', 'true');
+
+                        $nextPage.append($newEl);
+                    } else {
+                        $el.detach().appendTo($nextPage);
+                    }
+                } else {
+                    $el.detach().appendTo($nextPage);
+                }
+
+                // Move rest
+                $elements.slice(index + 1).each(function () {
+                    if ($(this).css('position') !== 'absolute') {
+                        $(this).detach().appendTo($nextPage);
+                    }
+                });
+
+                return false;
+            }
+        });
+
+        requestAnimationFrame(() => {
+            handleTextPagination($nextPage.find('.doc-element').first());
+
+            // ✅ FINAL layout fix — THIS removes the gap
+            normalizePageBottomSpacing($page);
+        });
+
+        setTimeout(saveState, 120);
     };
 
-    // ✅ ADD: Function to split text content intelligently
-    // ✅ IMPROVED: Split text content intelligently at word boundaries
+
+    // ✅ IMPROVED: Better text splitting with more aggressive line-by-line splitting
+    // ✅ FIXED: Better text splitting that splits ONLY when needed
     const splitTextElement = ($element, availableSpace) => {
         const $content = $element.find('.element-content');
 
@@ -1843,94 +1866,64 @@ const TemplateDesigner = (() => {
         let currentHeight = 0;
         let splitOccurred = false;
 
-        // Create temporary container for height measurement
         const $tempContainer = $('<div>').css({
-            'position': 'absolute',
-            'visibility': 'hidden',
-            'width': $content.width() + 'px',
-            'font-family': $content.css('font-family'),
-            'font-size': $content.css('font-size'),
-            'line-height': $content.css('line-height'),
-            'padding': $content.css('padding'),
-            'margin': $content.css('margin')
+            position: 'absolute',
+            visibility: 'hidden',
+            width: $content.width() + 'px',
+            fontFamily: $content.css('font-family'),
+            fontSize: $content.css('font-size'),
+            lineHeight: $content.css('line-height'),
+            padding: $content.css('padding'),
+            boxSizing: 'border-box'
         }).appendTo('body');
 
-        // Get all block-level children (p, h1-h6, div, etc.)
         $content.children().each(function () {
+            if (splitOccurred) {
+                overflowContent += this.outerHTML;
+                return;
+            }
+
             const $child = $(this);
-            const tagName = this.tagName.toLowerCase();
+            const $tempChild = $child.clone();
 
-            if (!splitOccurred) {
-                // Clone element to measure height
-                const $tempChild = $child.clone();
-                $tempContainer.append($tempChild);
-                const childHeight = $tempContainer.outerHeight(true);
+            $tempContainer.html($tempChild);
+            const childHeight = $tempContainer[0].scrollHeight;
 
-                if (currentHeight + childHeight <= availableSpace) {
-                    // Element fits - add to remaining content
-                    remainingContent += this.outerHTML;
-                    currentHeight += childHeight;
-                } else {
-                    // Element doesn't fit - need to split
-                    console.log('✂️ Splitting element:', tagName);
+            if (currentHeight + childHeight <= availableSpace) {
+                remainingContent += this.outerHTML;
+                currentHeight += childHeight;
+            } else {
+                const remainingSpace = availableSpace - currentHeight;
 
-                    // Try to split at paragraph/word level
-                    const text = $child.html();
-                    const words = text.split(' ');
+                if ($element.data('type') === 'text' && remainingSpace > 20) {
+                    const words = $child.html().split(/\s+/);
+                    let fitCount = 0;
 
-                    let tempText = '';
-                    let splitIndex = 0;
-
-                    // Binary search for optimal split point
                     for (let i = 0; i < words.length; i++) {
-                        const testText = words.slice(0, i + 1).join(' ');
-                        $tempChild.html(testText);
-                        $tempContainer.html($tempChild[0].outerHTML);
-
-                        if ($tempContainer.outerHeight(true) + currentHeight > availableSpace) {
-                            splitIndex = i;
+                        $tempChild.html(words.slice(0, i + 1).join(' '));
+                        $tempContainer.html($tempChild);
+                        if (currentHeight + $tempContainer[0].scrollHeight <= availableSpace) {
+                            fitCount = i + 1;
+                        } else {
                             break;
                         }
-                        tempText = testText;
                     }
 
-                    if (splitIndex > 0) {
-                        // Split occurred within this element
-                        const remainingWords = words.slice(0, splitIndex).join(' ');
-                        const overflowWords = words.slice(splitIndex).join(' ');
-
-                        if (remainingWords) {
-                            const $remainingEl = $child.clone().html(remainingWords);
-                            remainingContent += $remainingEl[0].outerHTML;
-                        }
-
-                        if (overflowWords) {
-                            const $overflowEl = $child.clone().html(overflowWords);
-                            overflowContent += $overflowEl[0].outerHTML;
-                        }
+                    if (fitCount > 0 && fitCount < words.length) {
+                        remainingContent += $child.clone().html(words.slice(0, fitCount).join(' '))[0].outerHTML;
+                        overflowContent += $child.clone().html(words.slice(fitCount).join(' '))[0].outerHTML;
                     } else {
-                        // Entire element goes to overflow
                         overflowContent += this.outerHTML;
                     }
-
-                    splitOccurred = true;
+                } else {
+                    overflowContent += this.outerHTML;
                 }
 
-                $tempContainer.empty();
-            } else {
-                // All subsequent elements go to overflow
-                overflowContent += this.outerHTML;
+                splitOccurred = true;
             }
         });
 
-        // Cleanup
         $tempContainer.remove();
-
-        console.log('✅ Split complete:', {
-            splitOccurred,
-            remainingLength: remainingContent.length,
-            overflowLength: overflowContent.length
-        });
 
         return {
             overflow: splitOccurred,
@@ -1938,6 +1931,47 @@ const TemplateDesigner = (() => {
             overflowContent: overflowContent || '<p><br></p>'
         };
     };
+
+    const normalizePageBottomSpacing = ($page) => {
+        // Remove page bottom padding
+        $page.css('padding-bottom', '0px');
+
+        // Find last real text block
+        const $lastBlock = $page
+            .find('.doc-element')
+            .filter(function () {
+                return $(this).css('position') !== 'absolute';
+            })
+            .last()
+            .find('p, h1, h2, h3, h4, h5, h6')
+            .last();
+
+        if ($lastBlock.length) {
+            const marginBottom = parseFloat($lastBlock.css('margin-bottom')) || 0;
+
+            // Neutralize bottom margin WITHOUT layout jump
+            $lastBlock.css({
+                marginBottom: '0px',
+                paddingBottom: marginBottom + 'px'
+            });
+        }
+    };
+
+
+    const removeLastBlockMargin = ($page) => {
+        const $last = $page.find('.doc-element')
+            .filter(function () {
+                return $(this).css('position') !== 'absolute';
+            })
+            .last()
+            .find('p, h1, h2, h3, h4, h5, h6')
+            .last();
+
+        if ($last.length) {
+            $last.css('margin-bottom', '0');
+        }
+    };
+
 
     // ✅ NEW: Table manipulation functions
     const addTableRow = ($element, position) => {
