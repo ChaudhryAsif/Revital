@@ -6,66 +6,70 @@ let currentSignatureColor = '#000000';
 let currentSignatureFont = "'Aguafina Script', cursive";
 
 // Initialize signature modal
-// Around line 755 - Replace openSignatureModal
-function openSignatureModal($element, type) {
-    console.log('🖊️ Opening signature modal...', { type, element: $element });
-
-    // Store reference for completion callback
-    window.currentSigningElement = $element;
-    window.currentSigningType = type;
-
-    // Call the signature.js module (expects DOM element, not jQuery)
-    if (window.SignatureModule && window.SignatureModule.openModal) {
-        window.SignatureModule.openModal($element[0]);
+function openSignatureModal(signatureElement) {
+    // ✅ Handle both jQuery objects and DOM elements
+    if (signatureElement instanceof jQuery) {
+        currentSignatureElement = signatureElement[0]; // Convert to DOM element
     } else {
-        console.error('❌ SignatureModule not loaded');
-        Swal.fire('Error', 'Signature module not loaded. Please refresh the page.', 'error');
-    }
-}
-
-// Around line 849 - Replace onSignatureComplete
-function onSignatureComplete($element, signatureDataUrl, type) {
-    console.log('✅ onSignatureComplete called', { element: $element, type });
-
-    // Make sure $element is a jQuery object
-    if (!($element instanceof jQuery)) {
-        $element = $($element);
+        currentSignatureElement = signatureElement;
     }
 
-    const elementId = $element.attr('id');
-    const signerName = $element.attr('data-signer') || currentRecipientEmail;
+    const modal = document.getElementById('signatureModal');
 
-    console.log('📝 Signature data:', { elementId, signerName, type });
+    if (!modal) {
+        console.error('❌ Signature modal not found in DOM');
+        return;
+    }
 
-    // Update UI immediately
-    $element.addClass('is-signed').css({
-        'border': '2px solid #10b981',
-        'background': 'white',
-        'padding': '12px'
-    });
+    // ✅ CRITICAL FIX: Set display properties properly
+    modal.style.display = 'flex';
+    modal.style.position = 'fixed';
+    modal.style.top = '0';
+    modal.style.left = '0';
+    modal.style.width = '100%';
+    modal.style.height = '100%';
+    modal.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+    modal.style.alignItems = 'center';
+    modal.style.justifyContent = 'center';
+    modal.style.zIndex = '9999';
 
-    // Clear and rebuild element content
-    $element.html(`
-        <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px;">
-            ${signerName}
-        </div>
-        <div class="signature-display" style="text-align: center; padding: 10px;">
-            <img src="${signatureDataUrl}" 
-                 style="max-width: 100%; max-height: 100px; height: auto; display: inline-block;" 
-                 alt="Signature">
-        </div>
-    `);
+    console.log('✅ Signature modal display set:', modal.style.display);
+    console.log('✅ Modal element:', modal);
 
-    filledFields++;
-    updateProgress();
+    // Reset to draw tab
+    switchSignatureTab('draw');
 
-    console.log('✓ Signature completed for element:', elementId);
+    // Initialize canvas for draw tab
+    initializeSignatureCanvas();
+
+    console.log('✅ Signature modal opened for element:', currentSignatureElement);
+
+    // Check for existing signature
+    const existingSignature = $(currentSignatureElement).data('signature-data');
+    const existingType = $(currentSignatureElement).data('signature-type');
+
+    if (existingSignature && existingType === 'draw') {
+        currentSignaturePad.fromDataURL(existingSignature);
+    } else if (existingSignature && existingType === 'type') {
+        const typeData = $(currentSignatureElement).data('signature-text-data');
+        if (typeData) {
+            switchSignatureTab('type');
+            $('#signatureTypeInput').val(typeData.text);
+            $('#signatureFontFamily').val(typeData.font);
+            currentSignatureColor = typeData.color;
+            updateColorButtons(typeData.color);
+            updateTypedSignaturePreview();
+        }
+    }
 }
 
 // Initialize signature canvas
 function initializeSignatureCanvas() {
     const canvas = document.getElementById('signatureCanvas');
-    if (!canvas) return;
+    if (!canvas) {
+        console.error('❌ Signature canvas not found');
+        return;
+    }
 
     currentSignaturePad = new SignaturePad(canvas, {
         backgroundColor: 'rgb(255, 255, 255)',
@@ -75,6 +79,8 @@ function initializeSignatureCanvas() {
         throttle: 0,
         minDistance: 1
     });
+
+    console.log('✅ Signature pad initialized');
 }
 
 // Switch between Draw and Type tabs
@@ -145,6 +151,8 @@ function updateTypedSignaturePreview() {
 
 // ✅ Accept and sign button - Main handler
 $(document).on('click', '#btnAcceptSignature', function () {
+    console.log('🖊️ Accept and sign clicked, tab:', currentSignatureTab);
+
     if (currentSignatureTab === 'draw') {
         saveDrawnSignature();
     } else {
@@ -164,12 +172,13 @@ function saveDrawnSignature() {
     }
 
     const signatureData = currentSignaturePad.toDataURL('image/png');
+    console.log('✅ Signature drawn, data length:', signatureData.length);
 
     // Store signature data in element
     $(currentSignatureElement).data('signature-data', signatureData);
     $(currentSignatureElement).data('signature-type', 'draw');
 
-    // Update visual display
+    // ✅ Call the completion callback
     updateSignatureDisplay(signatureData);
 
     showSuccessAndClose();
@@ -187,6 +196,8 @@ function saveTypedSignature() {
         });
         return;
     }
+
+    console.log('✅ Signature typed:', signatureText);
 
     // Create canvas to convert text to image
     const canvas = document.createElement('canvas');
@@ -212,73 +223,64 @@ function saveTypedSignature() {
         color: currentSignatureColor
     });
 
-    // Update visual display
+    // ✅ Call the completion callback
     updateSignatureDisplay(signatureImage);
 
     showSuccessAndClose();
 }
 
-// ✅ Update signature display in the document
-// Replace the updateSignatureDisplay function (around line 164)
+// ✅ Update signature display - CALL PARENT PAGE CALLBACK
 function updateSignatureDisplay(signatureImageData) {
     const $element = $(currentSignatureElement);
+    const type = $element.attr('data-type') || 'signature';
 
     console.log('📝 Updating signature display...', {
         element: $element,
-        hasImage: !!signatureImageData
+        elementId: $element.attr('id'),
+        hasImage: !!signatureImageData,
+        dataLength: signatureImageData ? signatureImageData.length : 0,
+        type: type,
+        hasCallback: typeof window.onSignatureComplete === 'function'
     });
 
-    // Get signer information
-    const signerName = $element.data('signer') || $element.attr('data-signer') || 'Contact';
+    // ✅ CRITICAL: Call the onSignatureComplete callback from SignDocument.cshtml
+    if (typeof window.onSignatureComplete === 'function') {
+        console.log('✅ Calling window.onSignatureComplete callback');
+        window.onSignatureComplete($element, signatureImageData, type);
+    } else {
+        console.warn('⚠️ window.onSignatureComplete callback not found, updating display manually');
 
-    // Clear and rebuild element content
-    $element.html(`
-        <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px; padding: 0;">
-            ${signerName}
-        </div>
-        <div class="signature-display" style="text-align: center; padding: 10px;">
-            <img src="${signatureImageData}" 
-                 style="max-width: 100%; max-height: 100px; height: auto; display: inline-block; border-radius: 4px;" 
-                 alt="Signature">
-        </div>
-    `);
+        // Fallback: Update display manually (for Designer view)
+        const signerName = $element.data('signer') || $element.attr('data-signer') || 'Contact';
 
-    // Apply signed styling
-    $element.addClass('is-signed').css({
-        'border': '2px solid #10b981',
-        'background': 'white',
-        'padding': '12px',
-        'border-radius': '6px',
-        'min-height': 'auto'
-    });
+        // Clear and rebuild element content
+        $element.html(`
+            <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px; padding: 0;">
+                ${signerName}
+            </div>
+            <div class="signature-display" style="text-align: center; padding: 10px;">
+                <img src="${signatureImageData}" 
+                     style="max-width: 100%; max-height: 100px; height: auto; display: inline-block; border-radius: 4px;" 
+                     alt="Signature">
+            </div>
+        `);
 
-    // Store signature data
-    $element.data('signature-data', signatureImageData);
-    $element.data('signer-name', signerName);
+        // Apply signed styling
+        $element.addClass('is-signed').css({
+            'border': '2px solid #10b981',
+            'background': 'white',
+            'padding': '12px',
+            'border-radius': '6px',
+            'min-height': 'auto'
+        });
 
-    // ✅ NEW: Call the completion callback if it exists (for SignDocument.cshtml)
-    if (typeof onSignatureComplete === 'function') {
-        const type = $element.attr('data-type') || 'signature';
-        onSignatureComplete($element, signatureImageData, type);
+        // Store signature data
+        $element.data('signature-data', signatureImageData);
+        $element.data('signer-name', signerName);
     }
 
-    console.log('✅ Signature display updated, signer:', signerName);
+    console.log('✅ Signature display updated successfully');
 }
-
-// ✅ Add this new function to update signer information
-function updateSignerInformation() {
-    if (!currentSignatureElement) return;
-
-    const signerName = $('#signatureSigner option:selected').text();
-    $(currentSignatureElement).data('signer-name', signerName);
-
-    console.log('📝 Signer updated to:', signerName);
-}
-
-// ✅ Add event listener for signer dropdown change
-$(document).on('change', '#signatureSigner', function () {
-    updateSignerInformation();
-});
 
 // ✅ Show success message and close modal
 function showSuccessAndClose() {
@@ -300,9 +302,14 @@ $(document).on('click', '#btnCancelSignature, #closeSignatureModal', function ()
 // Close modal helper
 function closeSignatureModal() {
     const modal = document.getElementById('signatureModal');
-    modal.style.display = 'none';
+    if (modal) {
+        modal.style.display = 'none';
+    }
 
     // Reset state
+    if (currentSignaturePad) {
+        currentSignaturePad.clear();
+    }
     currentSignaturePad = null;
     currentSignatureElement = null;
     $('#signatureTypeInput').val('');
@@ -310,19 +317,21 @@ function closeSignatureModal() {
     console.log('✅ Signature modal closed');
 }
 
-// ✅ Double-click on signature element to open modal
-$(document).on('dblclick', '.doc-element[data-type="signature"]', function () {
-    console.log('🖊️ Opening signature modal...');
+// ✅ Click handler for both Designer AND SignDocument views
+$(document).on('click', '.doc-element[data-type="signature"]:not(.is-signed)', function (e) {
+    // Don't open if clicking toolbar buttons
+    if ($(e.target).closest('.element-toolbar').length) {
+        return;
+    }
+
+    console.log('🖊️ Signature field clicked, opening modal...');
     openSignatureModal(this);
 });
 
-// ✅ Click handler for signature elements (alternative to double-click)
-$(document).on('click', '.doc-element[data-type="signature"]:not(.is-signed)', function (e) {
-    // Only open if not already signed and not clicking toolbar buttons
-    if (!$(e.target).closest('.element-toolbar').length) {
-        console.log('🖊️ Signature field clicked, opening modal...');
-        openSignatureModal(this);
-    }
+// ✅ Keep double-click handler as fallback
+$(document).on('dblclick', '.doc-element[data-type="signature"]:not(.is-signed)', function () {
+    console.log('🖊️ Opening signature modal (double-click)...');
+    openSignatureModal(this);
 });
 
 // ✅ Export function for external use

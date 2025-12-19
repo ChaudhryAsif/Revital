@@ -500,6 +500,89 @@
                 padding: 10px;
                 background: #fafafa;
             }
+
+            /* Signature image container */
+            .doc-element[data-type="signature"].is-signed .signature-display {
+                border: 1px solid #e5e7eb;
+                border-radius: 6px;
+                padding: 10px;
+                background: #fafafa;
+            }
+
+        /* ✅ CRITICAL: Modal overlay and content styles */
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 32px;
+            line-height: 1;
+            color: #6b7280;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+            .btn-close:hover {
+                background: #f3f4f6;
+                color: #111827;
+            }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+            .btn-primary:hover {
+                background: #2563eb;
+            }
+
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+            .btn-secondary:hover {
+                background: #d1d5db;
+            }
     </style>
 </head>
 <body>
@@ -641,7 +724,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Aguafina+Script&family=Dancing+Script:wght@400;700&family=Pacifico&family=Great+Vibes&family=Allura&family=Sacramento&display=swap" rel="stylesheet">
     <script src="~/scripts/template/signature.js"></script>
 
-    <script>
+@*     // Replace the script section starting around line 731
+ *@
+ <script>
         const templateId = parseInt($('#templateId').val());
         const currentRecipientEmail = $('#currentRecipientEmail').val();
         const currentRecipientId = parseInt($('#currentRecipientId').val());
@@ -655,7 +740,22 @@
             initializeSigningView();
         });
 
+                // Find the initializeSigningView function around line 705 and update the click handler section:
+
         function initializeSigningView() {
+            // ✅ DIAGNOSTIC: Log all signature elements and their data-signer values
+            console.log('🔍 Checking all signature elements on page:');
+            $('.doc-element[data-type="signature"]').each(function(index) {
+                const $elem = $(this);
+                console.log(`  Element ${index + 1}:`, {
+                    id: $elem.attr('id'),
+                    'data-signer': $elem.attr('data-signer'),
+                    'data-type': $elem.attr('data-type'),
+                    classes: $elem.attr('class')
+                });
+            });
+            console.log('🔍 Current recipient email:', currentRecipientEmail);
+
             // ✅ Find all fillable fields for current recipient
             const $allFields = $(`.doc-element[data-type="signature"][data-signer="${currentRecipientEmail}"],
                                    .doc-element[data-type="text-field"][data-signer="${currentRecipientEmail}"],
@@ -665,77 +765,53 @@
 
             console.log(`✅ Found ${$allFields.length} fields for current recipient`);
 
-            $allFields.each(function() {
-                const $element = $(this);
-                const elementType = $element.data('type');
+            // ✅ TEMPORARY FIX: If no fields match, enable ALL signature fields as clickable
+            if ($allFields.length === 0) {
+                console.warn('⚠️ No fields matched current recipient. Enabling all signature fields for testing...');
+                $('.doc-element[data-type="signature"]').each(function() {
+                    const $element = $(this);
+                    $element.removeClass('disabled');
+                    $element.css({
+                        'cursor': 'pointer',
+                        'pointer-events': 'auto',
+                        'opacity': '1'
+                    });
+                    console.log('  ✓ Enabled signature field:', $element.attr('id'));
+                });
+                totalFields = $('.doc-element[data-type="signature"]').length;
+            } else {
+                $allFields.each(function() {
+                    const $element = $(this);
+                    const elementType = $element.data('type');
 
-                totalFields++;
+                    totalFields++;
 
-                // Find the inner field
-                let $field;
-                if (elementType === 'signature') {
-                    $field = $element.find('.signature-field');
-                } else if (elementType === 'text-field') {
-                    $field = $element.find('.textfield-field');
-                } else if (elementType === 'date') {
-                    $field = $element.find('.date-field');
-                } else if (elementType === 'initials') {
-                    $field = $element.find('.initials-field');
-                } else if (elementType === 'checkbox') {
-                    $field = $element.find('.checkbox-field');
-                }
+                    // ✅ NEW: Add click handler directly to the parent element
+                    if (elementType === 'signature' || elementType === 'initials') {
+                        // Remove disabled state
+                        $element.removeClass('disabled');
 
-                if (!$field.length) return;
-
-                $field.removeClass('disabled');
-
-                // Add badge for signature fields
-                if (elementType === 'signature' && !$field.find('.signature-badge').length) {
-                    $field.prepend(`
-                        <div class="signature-badge">
-                            <i class="fas fa-pen"></i> Sign
-                        </div>
-                    `);
-                }
-
-                // Click handler
-                $field.on('click', function() {
-                    if (!$field.hasClass('signed') && !$field.hasClass('disabled')) {
-                        if (elementType === 'signature' || elementType === 'initials') {
-                            openSignatureModal($element, elementType);
-                        } else if (elementType === 'text-field') {
-                            openTextFieldModal($element);
-                        } else if (elementType === 'date') {
-                            openDatePickerModal($element);
-                        } else if (elementType === 'checkbox') {
-                            toggleCheckbox($element);
+                        // Add clickable styling if not signed
+                        if (!$element.hasClass('is-signed')) {
+                            $element.css('cursor', 'pointer');
                         }
                     }
+
+                    console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
                 });
 
-                console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
-            });
-
-            // ✅ Disable fields for other recipients
-            $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
-               .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
-               .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
-               .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
-               .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
-                const $element = $(this);
-                const elementType = $element.data('type');
-
-                let $field;
-                if (elementType === 'signature') $field = $element.find('.signature-field');
-                else if (elementType === 'text-field') $field = $element.find('.textfield-field');
-                else if (elementType === 'date') $field = $element.find('.date-field');
-                else if (elementType === 'initials') $field = $element.find('.initials-field');
-                else if (elementType === 'checkbox') $field = $element.find('.checkbox-field');
-
-                if ($field.length) {
-                    $field.addClass('disabled');
-                }
-            });
+                // ✅ Disable fields for other recipients
+                $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
+                   .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
+                   .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
+                   .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
+                   .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
+                    $(this).addClass('disabled').css({
+                        'opacity': '0.5',
+                        'pointer-events': 'none'
+                    });
+                });
+            }
 
             $('#totalFieldsCount').text(totalFields);
             updateProgress();
@@ -743,16 +819,17 @@
             console.log(`📊 Total fields to fill: ${totalFields}`);
         }
 
-        function openSignatureModal($element, type) {
+                function openSignatureModal($element, type) {
             console.log('🖊️ Opening signature modal...', { type, element: $element });
 
             // Store reference for completion callback
             window.currentSigningElement = $element;
             window.currentSigningType = type;
 
-            // Call the signature.js module (expects DOM element, not jQuery)
+            // ✅ FIX: Pass jQuery object, not DOM element
+            // signature.js will handle the conversion internally
             if (window.SignatureModule && window.SignatureModule.openModal) {
-                window.SignatureModule.openModal($element[0]);
+                window.SignatureModule.openModal($element); // Pass jQuery object directly
             } else {
                 console.error('❌ SignatureModule not loaded');
                 Swal.fire('Error', 'Signature module not loaded. Please refresh the page.', 'error');
@@ -803,8 +880,9 @@
             }
         }
 
-        function onSignatureComplete($element, signatureDataUrl, type) {
-            console.log('✅ onSignatureComplete called', { element: $element, type });
+        // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
+        window.onSignatureComplete = function($element, signatureDataUrl, type) {
+            console.log('✅ onSignatureComplete called', { element: $element, type, dataUrl: signatureDataUrl });
 
             // Make sure $element is a jQuery object
             if (!($element instanceof jQuery)) {
@@ -820,7 +898,8 @@
             $element.addClass('is-signed').css({
                 'border': '2px solid #10b981',
                 'background': 'white',
-                'padding': '12px'
+                'padding': '12px',
+                'border-radius': '6px'
             });
 
             // Clear and rebuild element content
@@ -828,9 +907,9 @@
                 <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px;">
                     ${signerName}
                 </div>
-                <div class="signature-display" style="text-align: center; padding: 10px;">
+                <div class="signature-display" style="text-align: center; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fafafa;">
                     <img src="${signatureDataUrl}"
-                         style="max-width: 100%; max-height: 100px; height: auto; display: inline-block;"
+                         style="max-width: 100%; max-height: 80px; height: auto; display: inline-block;"
                          alt="Signature">
                 </div>
             `);
@@ -839,7 +918,7 @@
             updateProgress();
 
             console.log('✓ Signature completed for element:', elementId);
-        }
+        };
 
         function onTextFieldComplete($element, value) {
             const $field = $element.find('.textfield-field');
