@@ -340,174 +340,43 @@
         }
 
         /* Signed signature state */
-        .doc-element[data-type="signature"].is-signed {
-            border-color: #10b981 !important;
-            background: #f0fdf4;
-        }
-
-            .doc-element[data-type="signature"].is-signed .signature-label {
-                color: #10b981 !important;
-                font-weight: 600;
-            }
-
-        .doc-element[data-type="signature"]:not(.is-signed) {
-            border-color: #ef4444;
-            cursor: pointer;
-        }
-
-            .doc-element[data-type="signature"]:not(.is-signed):hover {
-                background: #fef2f2;
-            }
-
-        /* ✅ Enhanced Signature Element Styles */
-        .doc-element[data-type="signature"] {
-            transition: all 0.3s ease;
-            position: relative;
-        }
-
-            .doc-element[data-type="signature"]:not(.is-signed) {
-                border: 2px dashed #3b82f6;
-                background: #f0f9ff;
-                cursor: pointer;
-            }
-
-                .doc-element[data-type="signature"]:not(.is-signed):hover {
-                    background: #dbeafe;
-                    border-color: #2563eb;
-                    transform: translateY(-2px);
-                    box-shadow: 0 4px 6px rgba(59, 130, 246, 0.1);
-                }
-
-            .doc-element[data-type="signature"].is-signed {
-                border: 2px solid #10b981 !important;
-                background: #f0fdf4 !important;
-                cursor: default;
-            }
-
-                .doc-element[data-type="signature"].is-signed:hover {
-                    transform: none;
-                    box-shadow: 0 2px 4px rgba(16, 185, 129, 0.1);
-                }
-
-        .signature-display img {
-            transition: transform 0.2s;
-        }
-
-        .doc-element[data-type="signature"].is-signed .signature-display img:hover {
-            transform: scale(1.02);
-        }
-
-        /* Signature placeholder animation */
-        .signature-placeholder {
-            transition: opacity 0.3s;
-        }
-
-        .doc-element[data-type="signature"]:hover .signature-placeholder i {
-            animation: pulse 1.5s infinite;
-        }
-
-        /* Status badge styles */
-        .signature-status-badge {
-            transition: all 0.3s;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .doc-element[data-type="signature"].is-signed .signature-status-badge {
-            background: #10b981 !important;
-            color: white;
-        }
-
-        /* ✅ Clean signed signature appearance */
-        .doc-element[data-type="signature"].is-signed {
-            border: 2px solid #10b981 !important;
-            background: white !important;
-            padding: 10px !important;
-            min-height: auto !important;
-            cursor: default;
-        }
-
-            .doc-element[data-type="signature"].is-signed:hover {
-                box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
-            }
-
-            /* Hide labels when signed */
-            .doc-element[data-type="signature"].is-signed .signature-label,
-            .doc-element[data-type="signature"].is-signed .signature-status-badge {
-                display: none !important;
-            }
-
-        /* Signature footer badge styling */
-        .signature-footer-badge {
-            font-size: 10px !important;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        /* ✅ Signed signature with signer name at top */
-        .doc-element[data-type="signature"].is-signed {
-            border: 2px solid #10b981 !important;
-            background: white !important;
-            padding: 12px !important;
-            min-height: auto !important;
-        }
-
-            .doc-element[data-type="signature"].is-signed .signature-label {
-                display: block !important;
-                position: relative !important;
-                top: auto !important;
-                left: auto !important;
-                margin-bottom: 8px;
-                color: #374151 !important;
-                background: transparent !important;
-                font-size: 12px;
-                font-weight: 600;
-                padding: 0 !important;
-            }
-
-            /* ✅ FORCE hide all unwanted elements when signed */
-            .doc-element[data-type="signature"].is-signed .signature-placeholder,
-            .doc-element[data-type="signature"].is-signed .signature-status-badge,
-            .doc-element[data-type="signature"].is-signed .element-toolbar {
-                display: none !important;
-                visibility: hidden !important;
-                opacity: 0 !important;
-                height: 0 !important;
-                overflow: hidden !important;
-            }
-
+       
         /* Clean signed signature - only show signer name and signature */
+        /* ✅ Signed signature with signer name at top - CONSTRAINED */
         .doc-element[data-type="signature"].is-signed {
             border: 2px solid #10b981 !important;
             background: white !important;
-            padding: 12px !important;
+            padding: 8px !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
         }
 
-            /* Signer name styling */
+            /* Signer name styling - compact */
             .doc-element[data-type="signature"].is-signed .signature-signer-name {
-                font-size: 12px;
+                font-size: 10px;
                 font-weight: 600;
                 color: #374151;
-                margin-bottom: 8px;
+                margin-bottom: 4px;
                 padding: 0;
+                flex-shrink: 0;
             }
 
-            /* Signature image container */
+            /* Signature image container - flex to fill space */
             .doc-element[data-type="signature"].is-signed .signature-display {
-                border: 1px solid #e5e7eb;
-                border-radius: 6px;
-                padding: 10px;
-                background: #fafafa;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                flex: 1;
             }
 
-            /* Signature image container */
-            .doc-element[data-type="signature"].is-signed .signature-display {
-                border: 1px solid #e5e7eb;
-                border-radius: 6px;
-                padding: 10px;
-                background: #fafafa;
-            }
+                .doc-element[data-type="signature"].is-signed .signature-display img {
+                    max-width: 100%;
+                    max-height: 100%;
+                    width: auto;
+                    height: auto;
+                    object-fit: contain;
+                }
 
         /* ✅ CRITICAL: Modal overlay and content styles */
         .modal {
@@ -880,7 +749,7 @@
             }
         }
 
-        // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
+                // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
         window.onSignatureComplete = function($element, signatureDataUrl, type) {
             console.log('✅ onSignatureComplete called', { element: $element, type, dataUrl: signatureDataUrl });
 
@@ -894,23 +763,39 @@
 
             console.log('📝 Signature data:', { elementId, signerName, type });
 
-            // Update UI immediately
+            // ✅ CRITICAL: Store original dimensions before modifying
+            const originalWidth = $element.width();
+            const originalHeight = $element.height();
+            const originalTop = $element.css('top');
+            const originalLeft = $element.css('left');
+
+            console.log('📏 Original dimensions:', { width: originalWidth, height: originalHeight });
+
+            // Update UI immediately with FIXED dimensions
             $element.addClass('is-signed').css({
                 'border': '2px solid #10b981',
                 'background': 'white',
-                'padding': '12px',
-                'border-radius': '6px'
+                'padding': '8px',
+                'border-radius': '6px',
+                'width': originalWidth + 'px',
+                'height': originalHeight + 'px',
+                'overflow': 'hidden', // ✅ Prevent content from expanding element
+                'box-sizing': 'border-box',
+                'top': originalTop,
+                'left': originalLeft
             });
 
-            // Clear and rebuild element content
+            // Clear and rebuild element content with constrained dimensions
             $element.html(`
-                <div class="signature-signer-name" style="font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 8px;">
-                    ${signerName}
-                </div>
-                <div class="signature-display" style="text-align: center; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fafafa;">
-                    <img src="${signatureDataUrl}"
-                         style="max-width: 100%; max-height: 80px; height: auto; display: inline-block;"
-                         alt="Signature">
+                <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                    <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">
+                        ${signerName}
+                    </div>
+                    <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                        <img src="${signatureDataUrl}"
+                             style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;"
+                             alt="Signature">
+                    </div>
                 </div>
             `);
 
