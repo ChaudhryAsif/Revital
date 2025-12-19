@@ -611,7 +611,7 @@
 
                 // Find the initializeSigningView function around line 705 and update the click handler section:
 
-        function initializeSigningView() {
+                function initializeSigningView() {
             // ✅ DIAGNOSTIC: Log all signature elements and their data-signer values
             console.log('🔍 Checking all signature elements on page:');
             $('.doc-element[data-type="signature"]').each(function(index) {
@@ -634,51 +634,57 @@
 
             console.log(`✅ Found ${$allFields.length} fields for current recipient`);
 
-            // ✅ TEMPORARY FIX: If no fields match, enable ALL signature fields as clickable
-            if ($allFields.length === 0) {
-                console.warn('⚠️ No fields matched current recipient. Enabling all signature fields for testing...');
-                $('.doc-element[data-type="signature"]').each(function() {
-                    const $element = $(this);
-                    $element.removeClass('disabled');
+            // ✅ SECURITY: Only enable fields that belong to the current user
+            $allFields.each(function() {
+                const $element = $(this);
+                const elementType = $element.data('type');
+
+                totalFields++;
+
+                // Remove disabled state
+                $element.removeClass('disabled');
+
+                // Add clickable styling if not signed
+                if (!$element.hasClass('is-signed')) {
                     $element.css({
                         'cursor': 'pointer',
                         'pointer-events': 'auto',
                         'opacity': '1'
                     });
-                    console.log('  ✓ Enabled signature field:', $element.attr('id'));
-                });
-                totalFields = $('.doc-element[data-type="signature"]').length;
-            } else {
-                $allFields.each(function() {
-                    const $element = $(this);
-                    const elementType = $element.data('type');
+                }
 
-                    totalFields++;
+                console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
+            });
 
-                    // ✅ NEW: Add click handler directly to the parent element
-                    if (elementType === 'signature' || elementType === 'initials') {
-                        // Remove disabled state
-                        $element.removeClass('disabled');
-
-                        // Add clickable styling if not signed
-                        if (!$element.hasClass('is-signed')) {
-                            $element.css('cursor', 'pointer');
-                        }
-                    }
-
-                    console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
+            // ✅ SECURITY: Disable ALL fields that don't belong to current user
+            $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
+                const $elem = $(this);
+                console.log('🔒 Disabling field not belonging to current user:', {
+                    id: $elem.attr('id'),
+                    signer: $elem.attr('data-signer'),
+                    currentUser: currentRecipientEmail
                 });
 
-                // ✅ Disable fields for other recipients
-                $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
-                   .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
-                   .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
-                   .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
-                   .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
-                    $(this).addClass('disabled').css({
-                        'opacity': '0.5',
-                        'pointer-events': 'none'
-                    });
+                $elem.addClass('disabled').css({
+                    'opacity': '0.4',
+                    'pointer-events': 'none',
+                    'cursor': 'not-allowed',
+                    'filter': 'grayscale(100%)'
+                });
+            });
+
+            // ✅ If no fields found for current user, show warning
+            if ($allFields.length === 0) {
+                console.warn('⚠️ No signature fields assigned to current user:', currentRecipientEmail);
+                Swal.fire({
+                    title: 'No Fields Assigned',
+                    text: `No signature fields are assigned to ${currentRecipientEmail} in this document.`,
+                    icon: 'info',
+                    confirmButtonText: 'OK'
                 });
             }
 
@@ -691,14 +697,43 @@
                 function openSignatureModal($element, type) {
             console.log('🖊️ Opening signature modal...', { type, element: $element });
 
+            // ✅ Ensure $element is a jQuery object
+            if (!($element instanceof jQuery)) {
+                $element = $($element);
+            }
+
+            // ✅ SECURITY CHECK: Verify this field belongs to current user
+            const fieldSigner = $element.attr('data-signer');
+            if (fieldSigner !== currentRecipientEmail) {
+                console.error('❌ Security violation: User attempting to sign field belonging to another user');
+                Swal.fire({
+                    title: 'Access Denied',
+                    text: 'You can only sign fields assigned to you.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+                return; // Block the signature modal from opening
+            }
+
+            // ✅ Verify field is not already signed
+            if ($element.hasClass('is-signed')) {
+                Swal.fire({
+                    title: 'Already Signed',
+                    text: 'This field has already been signed.',
+                    icon: 'info',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+
             // Store reference for completion callback
             window.currentSigningElement = $element;
             window.currentSigningType = type;
 
-            // ✅ FIX: Pass jQuery object, not DOM element
-            // signature.js will handle the conversion internally
+            // ✅ FIX: Pass the DOM element (not jQuery object) to signature.js
+            // signature.js will wrap it with jQuery internally
             if (window.SignatureModule && window.SignatureModule.openModal) {
-                window.SignatureModule.openModal($element); // Pass jQuery object directly
+                window.SignatureModule.openModal($element[0]); // ✅ Pass DOM element, not jQuery
             } else {
                 console.error('❌ SignatureModule not loaded');
                 Swal.fire('Error', 'Signature module not loaded. Please refresh the page.', 'error');
@@ -750,6 +785,7 @@
         }
 
                 // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
+                        // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
         window.onSignatureComplete = function($element, signatureDataUrl, type) {
             console.log('✅ onSignatureComplete called', { element: $element, type, dataUrl: signatureDataUrl });
 
@@ -759,9 +795,28 @@
             }
 
             const elementId = $element.attr('id');
-            const signerName = $element.attr('data-signer') || currentRecipientEmail;
+            const fieldSigner = $element.attr('data-signer'); // Email for validation
+            const signerName = $element.attr('data-signer-name') || fieldSigner; // Name for display
 
-            console.log('📝 Signature data:', { elementId, signerName, type });
+            // ✅ SECURITY CHECK: Verify field ownership before signing
+            if (fieldSigner !== currentRecipientEmail) {
+                console.error('❌ Security violation: Attempted to sign field belonging to:', fieldSigner);
+                Swal.fire({
+                    title: 'Access Denied',
+                    text: 'You can only sign fields assigned to you.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+                return; // Block signature from being saved
+            }
+
+            console.log('📝 Signature data:', {
+                elementId,
+                fieldSigner,
+                signerName,
+                currentUser: currentRecipientEmail,
+                type
+            });
 
             // ✅ CRITICAL: Store original dimensions before modifying
             const originalWidth = $element.width();
@@ -785,7 +840,8 @@
                 'left': originalLeft
             });
 
-            // Clear and rebuild element content with constrained dimensions
+            // ✅ Clear and rebuild element content with constrained dimensions
+            // Display NAME instead of EMAIL
             $element.html(`
                 <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
                     <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">

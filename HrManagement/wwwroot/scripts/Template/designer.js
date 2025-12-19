@@ -7393,7 +7393,7 @@ const TemplateDesigner = (() => {
                         pageData.Elements.forEach(elementData => {
                             // Reconstruct element HTML
                             const elementHtml = `
-                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
+                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" data-signer="${elementData.Email}"  data-signer-name="${elementData.Name}" style="${elementData.Styles}">
                                 ${elementData.Content}
                             </div>
                         `;

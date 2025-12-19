@@ -7,12 +7,31 @@ let currentSignatureFont = "'Aguafina Script', cursive";
 
 // Initialize signature modal
 function openSignatureModal(signatureElement) {
+    console.log('🔍 openSignatureModal called with:', signatureElement);
+
+    // ✅ CRITICAL FIX: Ensure we have a valid element
+    if (!signatureElement) {
+        console.error('❌ No signature element provided');
+        return;
+    }
+
     // ✅ Handle both jQuery objects and DOM elements
     if (signatureElement instanceof jQuery) {
         currentSignatureElement = signatureElement[0]; // Convert to DOM element
-    } else {
+    } else if (signatureElement instanceof HTMLElement) {
         currentSignatureElement = signatureElement;
+    } else {
+        console.error('❌ Invalid signature element type:', typeof signatureElement);
+        return;
     }
+
+    // ✅ Verify we have a valid element stored
+    if (!currentSignatureElement) {
+        console.error('❌ Failed to store signature element');
+        return;
+    }
+
+    console.log('✅ Stored signature element:', currentSignatureElement);
 
     const modal = document.getElementById('signatureModal');
 
@@ -153,6 +172,17 @@ function updateTypedSignaturePreview() {
 $(document).on('click', '#btnAcceptSignature', function () {
     console.log('🖊️ Accept and sign clicked, tab:', currentSignatureTab);
 
+    // ✅ CRITICAL FIX: Verify we have a valid element
+    if (!currentSignatureElement) {
+        console.error('❌ No signature element stored');
+        Swal.fire({
+            text: "An error occurred. Please try clicking the signature field again.",
+            icon: "error",
+            confirmButtonText: "Ok"
+        });
+        return;
+    }
+
     if (currentSignatureTab === 'draw') {
         saveDrawnSignature();
     } else {
@@ -231,11 +261,24 @@ function saveTypedSignature() {
 
 // ✅ Update signature display - CALL PARENT PAGE CALLBACK
 function updateSignatureDisplay(signatureImageData) {
+    // ✅ CRITICAL FIX: Verify we have a valid element before proceeding
+    if (!currentSignatureElement) {
+        console.error('❌ Cannot update display: currentSignatureElement is null');
+        return;
+    }
+
     const $element = $(currentSignatureElement);
+
+    // ✅ CRITICAL FIX: Verify jQuery wrapper is valid
+    if (!$element || $element.length === 0) {
+        console.error('❌ Cannot create jQuery object from currentSignatureElement');
+        return;
+    }
+
     const type = $element.attr('data-type') || 'signature';
 
     console.log('📝 Updating signature display...', {
-        element: $element,
+        element: currentSignatureElement,
         elementId: $element.attr('id'),
         hasImage: !!signatureImageData,
         dataLength: signatureImageData ? signatureImageData.length : 0,
@@ -325,6 +368,7 @@ $(document).on('click', '.doc-element[data-type="signature"]:not(.is-signed)', f
     }
 
     console.log('🖊️ Signature field clicked, opening modal...');
+    console.log('🔍 Click handler this:', this);
     openSignatureModal(this);
 });
 
