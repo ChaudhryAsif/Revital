@@ -1542,8 +1542,7 @@ const TemplateDesigner = (() => {
         });
     }
 
-    // ✅ UPDATED: Check content height and add visual page breaks WITHOUT moving content
-    // ✅ FIXED: Check content height and add visual page breaks WITHOUT moving content
+    // ✅ REAL FIX: Never add page break before or after heading/first content
     const checkAndAddPageBreaks = ($element) => {
         const $page = $element.closest('.page-container');
         if (!$page.length) {
@@ -1580,15 +1579,30 @@ const TemplateDesigner = (() => {
 
         console.log('📊 Found', $textElements.length, 'text elements to check');
 
-        // ✅ Start cumulative height from the element's position on the page
+        // ✅ CRITICAL: Start from element's position on page
         let currentHeight = elementOffsetTop;
         let separatorCount = 0;
-
-        // ✅ Track page breaks to avoid duplicates
         const pageBreaksAdded = new Set();
 
-        // ✅ Iterate through each text element and check cumulative height
+        // ✅ CRITICAL FIX: Skip first TWO elements (Heading + "Add text to your document")
+        const startFromIndex = Math.min(2, $textElements.length - 1);
+
+        console.log(`⏩ Skipping first ${startFromIndex} elements (heading + subtitle)`);
+
+        // ✅ Calculate height of skipped elements
+        for (let i = 0; i < startFromIndex; i++) {
+            currentHeight += $textElements.eq(i).outerHeight(true);
+        }
+
+        console.log(`📏 Starting from height: ${currentHeight}px (after skipping ${startFromIndex} elements)`);
+
+        // ✅ Iterate through remaining text elements
         $textElements.each(function (index) {
+            // Skip first elements
+            if (index < startFromIndex) {
+                return; // Continue to next iteration
+            }
+
             const $textEl = $(this);
             const elHeight = $textEl.outerHeight(true);
 
@@ -1598,9 +1612,8 @@ const TemplateDesigner = (() => {
 
             console.log(`📏 Element ${index + 1}: height = ${elHeight}px, cumulative = ${elementBottom}px, next page at ${nextPageStart}px`);
 
-            // ✅ CRITICAL FIX: Only add page break if we're PAST the first page boundary
-            // AND the element crosses a page boundary
-            if (elementBottom > nextPageStart && currentHeight < nextPageStart && nextPageStart > AVAILABLE_HEIGHT) {
+            // ✅ Add page break if element crosses a page boundary
+            if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
                 const breakKey = `${pageNumber}-${nextPageStart}`;
 
                 if (!pageBreaksAdded.has(breakKey)) {
@@ -1635,7 +1648,7 @@ const TemplateDesigner = (() => {
 
         console.log('✅ FINISHED: Added', separatorCount, 'separators');
 
-        // ✅ Adjust page container height to fit ALL content
+        // ✅ Adjust page container height
         const totalHeight = $page[0].scrollHeight;
         if (totalHeight > A4_HEIGHT_PX) {
             $page.css('min-height', totalHeight + 'px');
