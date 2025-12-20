@@ -1,0 +1,106 @@
+﻿/* ✅ CRITICAL: Ensure page break separators are ALWAYS visible */
+.page-break-separator {
+    position: relative !important;
+    margin: 30px 0 !important;
+    border-top: 3px dashed #ef4444 !important;
+    height: 60px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: linear-gradient(to bottom, rgba(239, 68, 68, 0.05) 0%, rgba(239, 68, 68, 0.1) 50%, rgba(239, 68, 68, 0.05) 100%) !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+    .page-break-separator span {
+        position: absolute !important;
+        background: white !important;
+        padding: 6px 20px !important;
+        border: 2px solid #ef4444 !important;
+        border-radius: 6px !important;
+        font-size: 13px !important;
+        color: #ef4444 !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 1px !important;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3) !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+/* ✅ IMPROVED: Add Page Button - Better Design */
+#addPageBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px; /* ✅ CHANGED: Smaller width for icon only */
+    height: 60px; /* ✅ CHANGED: Make it circular */
+    margin: 40px auto;
+    padding: 0; /* ✅ CHANGED: Remove padding */
+    background: #ffffff;
+    border: 2px dashed #d1d5db;
+    border-radius: 50%; /* ✅ CHANGED: Make circular */
+    color: #6b7280;
+    font-size: 24px; /* ✅ CHANGED: Larger icon */
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+#addPageBtn:hover {
+    background: #f9fafb;
+    border-color: #3b82f6;
+    color: #3b82f6;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+}
+
+#addPageBtn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
+}
+
+/* ✅ Remove the ::after pseudo-element (the text) */
+/* DELETED: #addPageBtn::after { content: 'Add New Page'; } */
+
+/* ✅ Keep ONLY the plus icon */
+#addPageBtn::before {
+    content: '+';
+    font-size: 32px; /* ✅ Larger plus sign */
+    font-weight: 700;
+    line-height: 1;
+    color: #9ca3af;
+    transition: color 0.3s ease, transform 0.3s ease;
+}
+
+#addPageBtn:hover::before {
+    color: #3b82f6;
+    transform: scale(1.1) rotate(90deg); /* ✅ Nice rotation effect */
+}
+
+/* ✅ Animation on page load */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+#addPageBtn {
+    animation: fadeInUp 0.5s ease-out;
+}
+
+/* ✅ Hide in print mode */
+@media print {
+    #addPageBtn {
+        display: none !important;
+    }
+}}

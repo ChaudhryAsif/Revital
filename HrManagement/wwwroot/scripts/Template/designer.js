@@ -19,6 +19,11 @@ const TemplateDesigner = (() => {
     let selectedFolder = 'my-media';
     let currentStorage = 'media';
 
+    const A4_HEIGHT_PX = 1123; // A4 height at 96 DPI (297mm)
+    const A4_WIDTH_PX = 794;   // A4 width at 96 DPI (210mm)
+    const PAGE_PADDING = 80;   // Top and bottom padding
+    const AVAILABLE_HEIGHT = A4_HEIGHT_PX - PAGE_PADDING;
+
     // Initialize
     const init = () => {
         initEventListeners();
@@ -159,13 +164,29 @@ const TemplateDesigner = (() => {
                 }
 
                 // Reattach click handlers for text and table elements
+                // Inside restoreState, around line 200
                 if (elementData.type === 'text' || elementData.type === 'table') {
-                    $restoredElement.off('click.restored').on('click.restored', function (e) {
-                        if (!$(e.target).closest('.element-toolbar-btn').length) {
-                            e.stopPropagation();
-                            selectElement(this);
-                        }
-                    });
+                    const $content = $restoredElement.find('.element-content');
+
+                    // ✅ NEW: Make the container editable if it's a text element
+                    if (elementData.type === 'text') {
+                        $content.attr('contenteditable', 'true');
+                        $content[0].contentEditable = 'true';
+
+                        // Remove contenteditable from children
+                        $content.find('[contenteditable="true"]').each(function () {
+                            $(this).removeAttr('contenteditable');
+                            this.contentEditable = 'inherit';
+                        });
+                    }
+
+                    // For tables, keep td contenteditable
+                    if (elementData.type === 'table') {
+                        $content.find('td').each(function () {
+                            this.contentEditable = 'true';
+                            $(this).attr('contenteditable', 'true');
+                        });
+                    }
                 }
 
                 // Handle image elements
@@ -184,7 +205,7 @@ const TemplateDesigner = (() => {
 
                 // Restore positioning for absolute elements
                 if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.type)) {
-                    console.log(`✅ Restored ${elementData.type} element with position`);
+                    //console.log(`✅ Restored ${elementData.type} element with position`);
                 }
             });
         });
@@ -208,7 +229,7 @@ const TemplateDesigner = (() => {
 
         isRestoring = false;
 
-        console.log('✅ State restored successfully without extra lines');
+        //console.log('✅ State restored successfully without extra lines');
     };
 
     // ✅ NEW: Function to clean up text elements (remove empty paragraphs, normalize HTML)
@@ -223,14 +244,14 @@ const TemplateDesigner = (() => {
 
             // ✅ Remove completely empty paragraphs
             if (!text && (!html || html === '<br>' || html === '&nbsp;')) {
-                console.log('🧹 Removing empty paragraph:', $para[0].outerHTML);
+                //console.log('🧹 Removing empty paragraph:', $para[0].outerHTML);
                 $para.remove();
                 return;
             }
 
             // ✅ Remove paragraphs with only whitespace
             if (!text && html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '') {
-                console.log('🧹 Removing whitespace-only paragraph');
+                //console.log('🧹 Removing whitespace-only paragraph');
                 $para.remove();
                 return;
             }
@@ -241,12 +262,12 @@ const TemplateDesigner = (() => {
                 const normalizedHtml = html.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
                 if (normalizedHtml !== html) {
                     $para.html(normalizedHtml);
-                    console.log('🧹 Normalized line breaks');
+                    //console.log('🧹 Normalized line breaks');
                 }
             }
         });
 
-        console.log('✅ Text element cleaned up');
+        //console.log('✅ Text element cleaned up');
     };
 
     // ✅ NEW: Manual cleanup function - removes ALL empty paragraphs from selected element
@@ -280,7 +301,7 @@ const TemplateDesigner = (() => {
                 html.replace(/&nbsp;/g, '').replace(/<br\s*\/?>/g, '').trim() === '');
 
             if (isEmpty) {
-                console.log('🧹 Removing empty line:', $para[0].tagName);
+                //console.log('🧹 Removing empty line:', $para[0].tagName);
                 $para.remove();
                 removedCount++;
             }
@@ -405,7 +426,7 @@ const TemplateDesigner = (() => {
             // Toggle this menu
             $menu.toggle();
 
-            console.log('📋 Page menu toggled for:', pageId);
+            //console.log('📋 Page menu toggled for:', pageId);
         });
 
         // Page delete option click
@@ -420,7 +441,7 @@ const TemplateDesigner = (() => {
 
             // Show confirmation modal
             if (pageId) {
-                console.log('🗑️ Delete clicked for page:', pageId);
+                //console.log('🗑️ Delete clicked for page:', pageId);
                 showDeletePageConfirmation(pageId);
             }
         });
@@ -473,20 +494,20 @@ const TemplateDesigner = (() => {
             const $img = $docElement.find('img');
             const wasSelected = $docElement.hasClass('selected');
 
-            console.log('📸 Image clicked, wasSelected:', wasSelected);
+            //console.log('📸 Image clicked, wasSelected:', wasSelected);
 
             // If clicking on uploaded image
             if ($target.is('img')) {
                 if (wasSelected) {
                     // DESELECT
-                    console.log('🔵 Deselecting image');
+                    //console.log('🔵 Deselecting image');
                     $docElement.removeClass('selected');
                     selectedElement = null;
                     $('#rightPanel').addClass('hidden');
                     $('#textFormattingToolbar').removeClass('show');
                 } else {
                     // SELECT
-                    console.log('🟢 Selecting image');
+                    //console.log('🟢 Selecting image');
                     selectElement($docElement[0]);
                 }
                 return false;
@@ -498,14 +519,14 @@ const TemplateDesigner = (() => {
             // If clicking on background area (placeholder or background)
             if (wasSelected) {
                 // Already selected - deselect
-                console.log('🔵 Deselecting via background click');
+                //console.log('🔵 Deselecting via background click');
                 $docElement.removeClass('selected');
                 selectedElement = null;
                 $('#rightPanel').addClass('hidden');
                 $('#textFormattingToolbar').removeClass('show');
             } else {
                 // Not selected - select
-                console.log('🟢 Selecting via background click');
+                //console.log('🟢 Selecting via background click');
                 selectElement($docElement[0]);
             }
 
@@ -535,11 +556,11 @@ const TemplateDesigner = (() => {
         //    e.preventDefault();
         //    e.stopPropagation();
 
-        //    console.log('✅ Upload button clicked');
+        //    //console.log('✅ Upload button clicked');
 
         //    const $element = $(this).closest('.doc-element');
-        //    console.log('📦 Element found:', $element.length);
-        //    console.log('📦 Element type:', $element.data('type'));
+        //    //console.log('📦 Element found:', $element.length);
+        //    //console.log('📦 Element type:', $element.data('type'));
 
         //    // Make sure we're working with an image element
         //    if ($element.data('type') !== 'image') {
@@ -548,22 +569,22 @@ const TemplateDesigner = (() => {
         //    }
 
         //    let $fileInput = $element.find('.image-upload');
-        //    console.log('📁 File input found:', $fileInput.length);
+        //    //console.log('📁 File input found:', $fileInput.length);
 
         //    // If file input doesn't exist, create it
         //    if ($fileInput.length === 0) {
-        //        console.log('🔧 Creating new file input');
+        //        //console.log('🔧 Creating new file input');
         //        $element.find('.element-content').append('<input type="file" accept="image/*" style="display: none;" class="image-upload">');
         //        $fileInput = $element.find('.image-upload');
-        //        console.log('📁 New file input created:', $fileInput.length);
+        //        //console.log('📁 New file input created:', $fileInput.length);
         //    }
 
         //    if ($fileInput.length) {
-        //        console.log('🚀 Triggering file input click');
+        //        //console.log('🚀 Triggering file input click');
         //        $fileInput[0].click();
         //    } else {
         //        console.error('❌ Still no file input found');
-        //        console.log('Element HTML:', $element[0].outerHTML);
+        //        //console.log('Element HTML:', $element[0].outerHTML);
         //    }
 
         //    return false;
@@ -677,7 +698,7 @@ const TemplateDesigner = (() => {
                         const selection = window.getSelection();
                         selection.removeAllRanges();
                         selection.addRange(savedSelection.cloneRange()); // ✅ Use cloneRange()
-                        console.log('✅ Restored selection for button click');
+                        //console.log('✅ Restored selection for button click');
                     } catch (error) {
                         console.error('❌ Failed to restore selection:', error);
                     }
@@ -694,7 +715,7 @@ const TemplateDesigner = (() => {
                     const selection = window.getSelection();
                     if (selection.rangeCount > 0) {
                         savedSelection = selection.getRangeAt(0).cloneRange();
-                        console.log('✅ Saved new selection after formatting');
+                        //console.log('✅ Saved new selection after formatting');
                     }
                 }, 10);
             } else {
@@ -747,7 +768,7 @@ const TemplateDesigner = (() => {
                     // Save new selection
                     savedSelection = newRange.cloneRange();
 
-                    console.log('✅ Font family applied to selection:', selectedFont);
+                    //console.log('✅ Font family applied to selection:', selectedFont);
                 } catch (e) {
                     console.error('❌ Error applying font to selection:', e);
                 }
@@ -759,14 +780,14 @@ const TemplateDesigner = (() => {
                     // Apply to the currently focused editable element
                     applyFontToElement(focusedElement, selectedFont);
 
-                    console.log('✅ Font family applied to focused element:', selectedFont);
+                    //console.log('✅ Font family applied to focused element:', selectedFont);
                 } else {
                     // Apply to all editable elements in the selected element
                     $element.find('[contenteditable="true"]').each(function () {
                         applyFontToElement(this, selectedFont);
                     });
 
-                    console.log('✅ Font family applied to all editable elements:', selectedFont);
+                    //console.log('✅ Font family applied to all editable elements:', selectedFont);
                 }
             }
 
@@ -789,7 +810,7 @@ const TemplateDesigner = (() => {
             element.style.fontFamily = fontFamily;
             element.style.setProperty('font-family', fontFamily, 'important');
 
-            console.log(`✅ Applied font to ${element.tagName}:`, fontFamily);
+            //console.log(`✅ Applied font to ${element.tagName}:`, fontFamily);
         }
 
         // ✅ NEW: Ensure font is loaded in the document
@@ -798,7 +819,7 @@ const TemplateDesigner = (() => {
             const existingLink = document.querySelector(`link[data-font="${fontName}"]`);
 
             if (existingLink) {
-                console.log('✅ Font already loaded:', fontName);
+                //console.log('✅ Font already loaded:', fontName);
                 return;
             }
 
@@ -831,11 +852,11 @@ const TemplateDesigner = (() => {
 
                 document.head.appendChild(link);
 
-                console.log('✅ Loading font from Google Fonts:', fontName);
+                //console.log('✅ Loading font from Google Fonts:', fontName);
 
                 // Wait for font to load before applying
                 link.onload = () => {
-                    console.log('✅ Font loaded successfully:', fontName);
+                    //console.log('✅ Font loaded successfully:', fontName);
                 };
 
                 link.onerror = () => {
@@ -843,7 +864,7 @@ const TemplateDesigner = (() => {
                 };
             } else {
                 // System font - no need to load
-                console.log('✅ Using system font:', fontName);
+                //console.log('✅ Using system font:', fontName);
             }
         }
 
@@ -896,12 +917,14 @@ const TemplateDesigner = (() => {
         });
 
         // ✅ ENHANCED: click/focus handler (around line 610)
+        // ✅ UPDATED: Handle clicks on the entire content area
         $(document).on('click focus keyup', '[contenteditable="true"]', function (e) {
             if ($(e.target).is('a')) {
                 return;
             }
 
-            e.stopPropagation();
+            // Don't stop propagation - allow natural text selection
+            // e.stopPropagation(); // ✅ REMOVED THIS
 
             const $docElement = $(this).closest('.doc-element');
             if ($docElement.length) {
@@ -911,7 +934,7 @@ const TemplateDesigner = (() => {
                     updateTextStyleDropdown(this);
                 }
 
-                // ✅ NEW: Save selection whenever element is focused
+                // Save selection
                 const selection = window.getSelection();
                 if (selection.rangeCount > 0) {
                     savedSelection = selection.getRangeAt(0).cloneRange();
@@ -940,7 +963,7 @@ const TemplateDesigner = (() => {
                 savedSelection = selection.getRangeAt(0).cloneRange();
                 updateTextStyleDropdown(this);
 
-                console.log('📍 Selection saved IMMEDIATELY on mouseup');
+                //console.log('📍 Selection saved IMMEDIATELY on mouseup');
             }
         });
 
@@ -949,22 +972,23 @@ const TemplateDesigner = (() => {
             const selection = window.getSelection();
             if (selection.rangeCount > 0 && !selection.isCollapsed) {
                 savedSelection = selection.getRangeAt(0).cloneRange();
-                console.log('📍 Selection saved on toolbar hover');
+                //console.log('📍 Selection saved on toolbar hover');
             }
         });
 
         // ✅ UPDATE: Modify the input event handler for contenteditable elements
+        // ✅ UPDATE: Immediate pagination check + debounced save
         $(document).on('input', '[contenteditable="true"]', function () {
-            pendingTypingState = true;
-            clearTimeout(typingTimer);
-
-            // Debounce pagination check
-            clearTimeout(paginationTimer);
             const $element = $(this).closest('.doc-element');
 
-            paginationTimer = setTimeout(() => {
+            // ✅ Check pagination IMMEDIATELY (no delay)
+            if ($element.data('type') === 'text') {
                 handleTextPagination($element);
-            }, 500);
+            }
+
+            // ✅ Debounced save for undo/redo (keep this separate)
+            pendingTypingState = true;
+            clearTimeout(typingTimer);
 
             typingTimer = setTimeout(() => {
                 saveState();
@@ -1288,7 +1312,7 @@ const TemplateDesigner = (() => {
             const $element = $(this).closest('.doc-element[data-type="date"]');
 
             if ($element.length) {
-                console.log('📅 Opening date picker for element');
+                //console.log('📅 Opening date picker for element');
                 DatePicker.open($element[0]);
             }
         });
@@ -1518,6 +1542,124 @@ const TemplateDesigner = (() => {
         });
     }
 
+    // ✅ REAL FIX: Never add page break before or after heading/first content
+    const checkAndAddPageBreaks = ($element) => {
+        const $page = $element.closest('.page-container');
+        if (!$page.length) {
+            console.error('❌ checkAndAddPageBreaks: No page container found');
+            return;
+        }
+
+        console.log('🔥 checkAndAddPageBreaks CALLED for page:', $page.attr('id'));
+
+        // Remove existing page breaks first
+        const removedCount = $page.find('.page-break-separator').length;
+        $page.find('.page-break-separator').remove();
+        console.log('🧹 Removed', removedCount, 'old separators');
+
+        const $contentDiv = $element.find('.element-content');
+        if (!$contentDiv.length) {
+            console.error('❌ No element-content found');
+            return;
+        }
+
+        // ✅ Get the element's position on the page
+        const elementOffsetTop = $element.position().top;
+        console.log('📍 Element starts at:', elementOffsetTop, 'px from page top');
+
+        // ✅ Get ALL content elements (paragraphs, headings, divs)
+        const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
+            return $(this).text().trim().length > 0 || $(this).children().length > 0;
+        });
+
+        if ($textElements.length === 0) {
+            console.log('⚠️ No text elements found');
+            return;
+        }
+
+        console.log('📊 Found', $textElements.length, 'text elements to check');
+
+        // ✅ CRITICAL: Start from element's position on page
+        let currentHeight = elementOffsetTop;
+        let separatorCount = 0;
+        const pageBreaksAdded = new Set();
+
+        // ✅ CRITICAL FIX: Skip first TWO elements (Heading + "Add text to your document")
+        const startFromIndex = Math.min(2, $textElements.length - 1);
+
+        console.log(`⏩ Skipping first ${startFromIndex} elements (heading + subtitle)`);
+
+        // ✅ Calculate height of skipped elements
+        for (let i = 0; i < startFromIndex; i++) {
+            currentHeight += $textElements.eq(i).outerHeight(true);
+        }
+
+        console.log(`📏 Starting from height: ${currentHeight}px (after skipping ${startFromIndex} elements)`);
+
+        // ✅ Iterate through remaining text elements
+        $textElements.each(function (index) {
+            // Skip first elements
+            if (index < startFromIndex) {
+                return; // Continue to next iteration
+            }
+
+            const $textEl = $(this);
+            const elHeight = $textEl.outerHeight(true);
+
+            const elementBottom = currentHeight + elHeight;
+            const pageNumber = Math.floor(currentHeight / AVAILABLE_HEIGHT);
+            const nextPageStart = (pageNumber + 1) * AVAILABLE_HEIGHT;
+
+            console.log(`📏 Element ${index + 1}: height = ${elHeight}px, cumulative = ${elementBottom}px, next page at ${nextPageStart}px`);
+
+            // ✅ Add page break if element crosses a page boundary
+            if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
+                const breakKey = `${pageNumber}-${nextPageStart}`;
+
+                if (!pageBreaksAdded.has(breakKey)) {
+                    console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
+
+                    const separator = `
+                    <div class="page-break-separator" data-page-break="true" 
+                         style="position: relative; 
+                                margin: 0; 
+                                padding: 0;
+                                border: none;
+                                border-top: 2px dashed #ef4444; 
+                                height: 0 !important; 
+                                line-height: 0;
+                                font-size: 0;
+                                clear: both;
+                                pointer-events: none;
+                                overflow: visible;
+                                page-break-after: always;">
+                    </div>
+                `;
+
+                    console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
+                    $textEl.before(separator);
+                    separatorCount++;
+                    pageBreaksAdded.add(breakKey);
+                }
+            }
+
+            currentHeight += elHeight;
+        });
+
+        console.log('✅ FINISHED: Added', separatorCount, 'separators');
+
+        // ✅ Adjust page container height
+        const totalHeight = $page[0].scrollHeight;
+        if (totalHeight > A4_HEIGHT_PX) {
+            $page.css('min-height', totalHeight + 'px');
+            console.log('📐 Page height adjusted to:', totalHeight + 'px');
+        }
+
+        // ✅ Verification
+        const $separators = $page.find('.page-break-separator');
+        console.log('🔍 VERIFICATION: Found', $separators.length, 'separators in DOM');
+    };
+
     // Add this function after the showDeletePageConfirmation function
 
     // Delete a page and all its content
@@ -1534,7 +1676,7 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        console.log('🗑️ Deleting page:', pageId);
+        //console.log('🗑️ Deleting page:', pageId);
 
         $page.remove();
 
@@ -1574,12 +1716,12 @@ const TemplateDesigner = (() => {
         // ✅ CRITICAL: Save state after page deletion
         setTimeout(() => saveState(), 100);
 
-        console.log('✅ Page deleted and state saved');
+        //console.log('✅ Page deleted and state saved');
     };
 
     // ✅ NEW: Function to reinitialize page menu event handlers
     const reinitializePageMenuHandlers = () => {
-        console.log('🔄 Reinitializing page menu handlers...');
+        //console.log('🔄 Reinitializing page menu handlers...');
 
         // Remove ALL existing handlers first to prevent duplicates
         $(document).off('click.pageMenuBtn');
@@ -1596,7 +1738,7 @@ const TemplateDesigner = (() => {
             e.stopPropagation();
 
             const pageId = $(this).data('page-id');
-            console.log('📋 Menu clicked for:', pageId, '(after reattach)');
+            //console.log('📋 Menu clicked for:', pageId, '(after reattach)');
 
             const $menu = $(`.page-dropdown-menu[data-page-id="${pageId}"]`);
 
@@ -1612,7 +1754,7 @@ const TemplateDesigner = (() => {
             e.stopPropagation();
 
             const pageId = $(this).data('page-id');
-            console.log('🗑️ Delete clicked for:', pageId, '(after reattach)');
+            //console.log('🗑️ Delete clicked for:', pageId, '(after reattach)');
 
             // Hide the menu
             $('.page-dropdown-menu').hide();
@@ -1646,7 +1788,7 @@ const TemplateDesigner = (() => {
             $(this).css('background', 'transparent');
         });
 
-        console.log('✅ Page menu handlers reinitialized');
+        //console.log('✅ Page menu handlers reinitialized');
     };
 
     // Add this function after the deletePage function (around line 2750)
@@ -1700,77 +1842,23 @@ const TemplateDesigner = (() => {
             $page.append(menuHtml);
         });
 
-        console.log('✅ Menus added to existing pages');
+        //console.log('✅ Menus added to existing pages');
     };
 
-    // ✅ ADD: New function to handle automatic text pagination
+    // ✅ UPDATED: Handle text pagination with visual breaks (replace existing function)
+// ✅ TEMPORARY DEBUG VERSION
+    // ✅ FIXED: Instant page break checking (NO DELAY)
     const handleTextPagination = ($element) => {
-        const $page = $element.closest('.page-container');
-        const pageHeight = 1123; // A4 height in pixels (842pt = 1123px at 96 DPI)
-        const pagePadding = 80; // Top and bottom padding (40px each)
-        const availableHeight = pageHeight - pagePadding;
-
-        // Calculate current page content height
-        let totalContentHeight = 0;
-        $page.find('.doc-element').each(function () {
-            totalContentHeight += $(this).outerHeight(true);
-        });
-
-        // If content exceeds available height, split to next page
-        if (totalContentHeight > availableHeight) {
-            console.log('📄 Content overflow detected, paginating...');
-
-            // Get or create next page
-            let $nextPage = $page.next('.page-container');
-            if (!$nextPage.length) {
-                addNewPage();
-                $nextPage = $page.next('.page-container');
-            }
-
-            // Find which element causes overflow
-            let currentHeight = 0;
-            const $elements = $page.find('.doc-element');
-
-            $elements.each(function (index) {
-                const $el = $(this);
-                const elHeight = $el.outerHeight(true);
-                currentHeight += elHeight;
-
-                // If this element causes overflow
-                if (currentHeight > availableHeight) {
-                    // For text elements, check if we can split the content
-                    if ($el.data('type') === 'text') {
-                        const splitResult = splitTextElement($el, availableHeight - (currentHeight - elHeight));
-
-                        if (splitResult.overflow) {
-                            // Move overflow content to next page
-                            const $newElement = $el.clone();
-                            $newElement.attr('id', `element-${++elementCounter}`);
-                            $newElement.find('.element-content').html(splitResult.overflowContent);
-                            $nextPage.prepend($newElement);
-
-                            // Update current element with remaining content
-                            $el.find('.element-content').html(splitResult.remainingContent);
-                        }
-                    } else {
-                        // For non-text elements, move entire element to next page
-                        $el.detach().prependTo($nextPage);
-                    }
-
-                    // Move all subsequent elements to next page as well
-                    $elements.slice(index + 1).each(function () {
-                        $(this).detach().appendTo($nextPage);
-                    });
-
-                    return false; // Break the loop
-                }
-            });
-
-            // Recursively check next page for overflow
-            setTimeout(() => {
-                handleTextPagination($nextPage.find('.doc-element').first());
-            }, 100);
+        if (!$element || !$element.length) {
+            console.error('❌ handleTextPagination: No element provided');
+            return;
         }
+
+        console.log('🔥 handleTextPagination CALLED for element:', $element.attr('id'));
+        console.log('🔥 Element height:', $element.outerHeight(true));
+
+        // ✅ REMOVED setTimeout - check immediately
+        checkAndAddPageBreaks($element);
     };
 
     // ✅ ADD: Function to split text content intelligently
@@ -2306,6 +2394,29 @@ const TemplateDesigner = (() => {
         $('#linkModal').addClass('show');
     };
 
+    // ✅ NEW: Add print functionality
+    // ✅ UPDATED: Print with proper page breaks
+    const printDocument = () => {
+        console.log('🖨️ Printing document with page breaks...');
+
+        // Add print-ready class to body
+        $('body').addClass('printing');
+
+        // Trigger browser print
+        window.print();
+
+        // Remove class after print dialog closes
+        setTimeout(() => {
+            $('body').removeClass('printing');
+        }, 1000);
+    };
+
+    // ✅ ADD: Print button handler (add this to initEventListeners)
+    $('#btnPrint').on('click', function (e) {
+        e.preventDefault();
+        printDocument();
+    });
+
     const closeLinkModal = () => {
         $('#linkModal').removeClass('show');
         $('#linkUrl').val('');
@@ -2517,7 +2628,7 @@ const TemplateDesigner = (() => {
     // ✅ NEW: Initialize element reordering functionality
     // Update the initElementReordering function (around line 1350)
     const initElementReordering = () => {
-        console.log('🔄 Initializing element reordering...');
+        //console.log('🔄 Initializing element reordering...');
 
         // ✅ IMPROVED: Handle drag start with better event handling
         $(document).on('mousedown', '.element-drag-handle', function (e) {
@@ -2530,7 +2641,7 @@ const TemplateDesigner = (() => {
             // Don't reorder signature, text-field, date, initials, checkbox (they have absolute positioning)
             const elementType = $element.data('type');
             if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementType)) {
-                console.log('⚠️ This element type uses absolute positioning and cannot be reordered');
+                //console.log('⚠️ This element type uses absolute positioning and cannot be reordered');
                 return;
             }
 
@@ -2604,7 +2715,7 @@ const TemplateDesigner = (() => {
             'cursor': 'grabbing'
         });
 
-        console.log('🔄 Started reordering element');
+        //console.log('🔄 Started reordering element');
 
         // Attach move and end handlers
         $(document).on('mousemove.reorder', handleReorderMove);
@@ -2659,7 +2770,7 @@ const TemplateDesigner = (() => {
             'cursor': ''
         });
 
-        console.log('✅ Finished reordering element');
+        //console.log('✅ Finished reordering element');
 
         // Re-enable text selection
         $('body').css('user-select', '');
@@ -2679,7 +2790,7 @@ const TemplateDesigner = (() => {
     const cleanupOrphanedPlaceholders = () => {
         $('.reorder-placeholder').each(function () {
             if (!$(this).siblings('.is-reordering').length) {
-                console.log('🧹 Removing orphaned placeholder');
+                //console.log('🧹 Removing orphaned placeholder');
                 $(this).remove();
             }
         });
@@ -2775,27 +2886,28 @@ const TemplateDesigner = (() => {
         switch (type) {
             case 'text':
                 elementHTML = `
-                <div class="doc-element" id="${elementId}" data-type="text">
-                    <div class="element-toolbar">
-                        <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
-                            <i class="far fa-copy"></i>
-                        </button>
-                        <button class="element-toolbar-btn" data-action="move" title="Move">
-                            <i class="fas fa-arrows-alt"></i>
-                        </button>
-                        <button class="element-toolbar-btn" data-action="delete" title="Delete">
-                            <i class="far fa-trash-alt"></i>
-                        </button>
-                    </div>
-                    <div class="element-drag-handle">
-                        <i class="fas fa-grip-vertical"></i>
-                    </div>
-                    <div class="element-content" style="padding: 10px; border: none; background: transparent;">
-                        <h2 contenteditable="true" style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
-                        <p contenteditable="true" style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
-                    </div>
-                </div>
-            `;
+    <div class="doc-element" id="${elementId}" data-type="text">
+        <div class="element-toolbar">
+            <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                <i class="far fa-copy"></i>
+            </button>
+            <button class="element-toolbar-btn" data-action="move" title="Move">
+                <i class="fas fa-arrows-alt"></i>
+            </button>
+            <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                <i class="far fa-trash-alt"></i>
+            </button>
+        </div>
+        <div class="element-drag-handle">
+            <i class="fas fa-grip-vertical"></i>
+        </div>
+        <!-- ✅ CHANGED: Make the container editable instead of individual elements -->
+        <div class="element-content" contenteditable="true" style="padding: 10px; border: none; background: transparent; outline: none;">
+            <h2 style="font-family: 'Open Sans'; font-size: 32px; font-weight: 600; margin-bottom: 10px; color: #111827;">Heading</h2>
+            <p style="font-family: 'Open Sans'; color: #6b7280; font-size: 14px;">Add text to your document.</p>
+        </div>
+    </div>
+`;
                 break;
 
             case 'image':
@@ -3030,68 +3142,64 @@ const TemplateDesigner = (() => {
 
         selectElement($element[0]);
 
-        //// ✅ Check if element causes page overflow
-        //setTimeout(() => {
-        //    checkPageOverflow($element);
-        //}, 50);
-        // ✅ NEW: Check for pagination after adding element
+        // ✅ NEW: Check pagination after adding element
         setTimeout(() => {
-            handleTextPagination($element);
+            if (type === 'text' || type === 'table') {
+                handleTextPagination($element);
+            }
             saveState();
         }, 100);
-
-        setTimeout(() => saveState(), 100);
     };
 
     // ✅ NEW: Check if element would overflow page and move to next page
-    const checkPageOverflow = ($element) => {
-        const $page = $element.closest('.page-container');
-        const pageHeight = 1123; // A4 height in pixels
-        const pagePadding = 80; // Top and bottom padding (40px each)
-        const availableHeight = pageHeight - pagePadding;
+    //const checkPageOverflow = ($element) => {
+    //    const $page = $element.closest('.page-container');
+    //    const pageHeight = 1123; // A4 height in pixels
+    //    const pagePadding = 80; // Top and bottom padding (40px each)
+    //    const availableHeight = pageHeight - pagePadding;
 
-        // Calculate total height of all elements in page
-        let totalHeight = 0;
-        $page.find('.doc-element').each(function () {
-            const $el = $(this);
-            const elHeight = $el.outerHeight(true); // Include margins
-            totalHeight += elHeight;
-        });
+    //    // Calculate total height of all elements in page
+    //    let totalHeight = 0;
+    //    $page.find('.doc-element').each(function () {
+    //        const $el = $(this);
+    //        const elHeight = $el.outerHeight(true); // Include margins
+    //        totalHeight += elHeight;
+    //    });
 
-        // If content exceeds available height, move overflow elements to next page
-        if (totalHeight > availableHeight) {
-            console.log('⚠️ Page overflow detected, moving elements to next page');
+    //    // If content exceeds available height, move overflow elements to next page
+    //    if (totalHeight > availableHeight) {
+    //        //console.log('⚠️ Page overflow detected, moving elements to next page');
 
-            // Get or create next page
-            let $nextPage = $page.next('.page-container');
-            if (!$nextPage.length) {
-                addNewPage();
-                $nextPage = $page.next('.page-container');
-            }
+    //        // Get or create next page
+    //        let $nextPage = $page.next('.page-container');
+    //        if (!$nextPage.length) {
+    //            addNewPage();
+    //            $nextPage = $page.next('.page-container');
+    //        }
 
-            // Move overflowing elements to next page
-            let currentHeight = 0;
-            const $elements = $page.find('.doc-element');
+    //        // Move overflowing elements to next page
+    //        let currentHeight = 0;
+    //        const $elements = $page.find('.doc-element');
 
-            $elements.each(function () {
-                const $el = $(this);
-                const elHeight = $el.outerHeight(true);
-                currentHeight += elHeight;
+    //        $elements.each(function () {
+    //            const $el = $(this);
+    //            const elHeight = $el.outerHeight(true);
+    //            currentHeight += elHeight;
 
-                // If this element causes overflow, move it and all subsequent elements
-                if (currentHeight > availableHeight) {
-                    $el.detach().appendTo($nextPage);
-                }
-            });
+    //            // If this element causes overflow, move it and all subsequent elements
+    //            if (currentHeight > availableHeight) {
+    //                $el.detach().appendTo($nextPage);
+    //            }
+    //        });
 
-            // Recursively check the next page
-            if ($nextPage.find('.doc-element').length > 0) {
-                checkPageOverflow($nextPage.find('.doc-element').first());
-            }
+    //        // Recursively check the next page
+    //        if ($nextPage.find('.doc-element').length > 0) {
+    //            checkPageOverflow($nextPage.find('.doc-element').first());
+    //        }
 
-            setTimeout(() => saveState(), 100);
-        }
-    };
+    //        setTimeout(() => saveState(), 100);
+    //    }
+    //};
 
     //const selectElement = (element) => {
     //    // Disable cell selection on previously selected table
@@ -3326,7 +3434,7 @@ const TemplateDesigner = (() => {
 
         setTimeout(() => saveState(), 100);
 
-        console.log('✅ New blank page with menu added:', newPageId);
+        //console.log('✅ New blank page with menu added:', newPageId);
     };
 
     //const saveTemplate = async () => {
@@ -3552,8 +3660,8 @@ const TemplateDesigner = (() => {
                 .replace(/\\/g, '')         // Remove backslashes
                 .trim();                     // Remove whitespace
 
-            console.log('🔍 Raw font family:', fontFamily);
-            console.log('🔍 Cleaned font:', cleanFont);
+            //console.log('🔍 Raw font family:', fontFamily);
+            //console.log('🔍 Cleaned font:', cleanFont);
 
             let fontMatched = false;
 
@@ -3566,7 +3674,7 @@ const TemplateDesigner = (() => {
                     optionText.toLowerCase() === cleanFont.toLowerCase()) {
                     $('#fontFamily').val($(this).val());
                     fontMatched = true;
-                    console.log('✅ Font matched:', $(this).val());
+                    //console.log('✅ Font matched:', $(this).val());
                     return false; // Break loop
                 }
             });
@@ -3580,7 +3688,7 @@ const TemplateDesigner = (() => {
                     if (optionValue.includes(cleanFontLower) || cleanFontLower.includes(optionValue)) {
                         $('#fontFamily').val($(this).val());
                         fontMatched = true;
-                        console.log('✅ Font partially matched:', $(this).val());
+                        //console.log('✅ Font partially matched:', $(this).val());
                         return false; // Break loop
                     }
                 });
@@ -3589,7 +3697,7 @@ const TemplateDesigner = (() => {
             // If still no match, default to Open Sans
             if (!fontMatched) {
                 $('#fontFamily').val('Open Sans');
-                console.log('⚠️ Font not found, defaulting to Open Sans. Detected:', cleanFont);
+                //console.log('⚠️ Font not found, defaulting to Open Sans. Detected:', cleanFont);
             }
         } else {
             $('#fontFamily').val('Open Sans');
@@ -3700,7 +3808,7 @@ const TemplateDesigner = (() => {
         $('[data-command="underline"]').toggleClass('active', isUnderline);
         $('[data-command="strikeThrough"]').toggleClass('active', isStrikethrough);
 
-        console.log('✅ Formatting buttons updated:', { isBold, isItalic, isUnderline, isStrikethrough });
+        //console.log('✅ Formatting buttons updated:', { isBold, isItalic, isUnderline, isStrikethrough });
     };
 
     // ✅ Handle text formatting for bold, italic, underline, strikethrough - ADD THIS NEW FUNCTION
@@ -3713,7 +3821,7 @@ const TemplateDesigner = (() => {
         // ✅ CRITICAL FIX: ONLY apply formatting if text is actually selected
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
             // User has selected text - use document.execCommand
-            console.log(`✅ Applying ${command} to selected text`);
+            //console.log(`✅ Applying ${command} to selected text`);
 
             // Use execCommand for selected text (this is the standard way)
             document.execCommand(command, false, null);
@@ -4027,9 +4135,9 @@ const TemplateDesigner = (() => {
 
         const containerWidth = $container.width();
 
-        console.log('Container width:', containerWidth);
-        console.log('Requested width:', width);
-        console.log('Requested height:', height);
+        //console.log('Container width:', containerWidth);
+        //console.log('Requested width:', width);
+        //console.log('Requested height:', height);
 
         // ✅ FIX: If both width and height are empty or "Auto", reset to original size
         if ((!width || width.toLowerCase() === 'auto') && (!height || height.toLowerCase() === 'auto')) {
@@ -4079,8 +4187,8 @@ const TemplateDesigner = (() => {
                 });
             }
 
-            console.log('Applied width:', $img.css('width'));
-            console.log('Applied height:', $img.css('height'));
+            //console.log('Applied width:', $img.css('width'));
+            //console.log('Applied height:', $img.css('height'));
         }
 
         saveState();
@@ -4137,7 +4245,7 @@ const TemplateDesigner = (() => {
         e.preventDefault();
         e.stopPropagation();
 
-        console.log('✅ Properties upload icon clicked');
+        //console.log('✅ Properties upload icon clicked');
 
         if (!selectedElement || $(selectedElement).data('type') !== 'image') {
             console.error('❌ No image element selected');
@@ -4170,7 +4278,7 @@ const TemplateDesigner = (() => {
         // Load all folders with file counts
         async function loadFolders() {
             try {
-                console.log('📂 Loading folders...');
+                //console.log('📂 Loading folders...');
                 const response = await fetch('/api/media/folders');
 
                 if (!response.ok) {
@@ -4178,7 +4286,7 @@ const TemplateDesigner = (() => {
                 }
 
                 const folders = await response.json();
-                console.log('📂 Folders loaded:', folders);
+                //console.log('📂 Folders loaded:', folders);
 
                 renderFolders(folders);
 
@@ -4211,7 +4319,7 @@ const TemplateDesigner = (() => {
                 foldersList.append(folderHtml);
             });
 
-            console.log('✅ Folders rendered:', folders.length);
+            //console.log('✅ Folders rendered:', folders.length);
         }
 
         // Create folder HTML element
@@ -4285,7 +4393,7 @@ const TemplateDesigner = (() => {
             // Toggle this menu
             $menu.toggle();
 
-            console.log('📋 Menu toggled for folder:', folderName);
+            //console.log('📋 Menu toggled for folder:', folderName);
         });
 
         // ✅ Delete option click in dropdown
@@ -4300,7 +4408,7 @@ const TemplateDesigner = (() => {
 
             // Show confirmation modal
             if (folderName) {
-                console.log('🗑️ Delete clicked for folder:', folderName);
+                //console.log('🗑️ Delete clicked for folder:', folderName);
                 showDeleteFolderConfirmation(folderName);
             }
         });
@@ -4474,12 +4582,7 @@ const TemplateDesigner = (() => {
                     fullUrl = fileUrl.startsWith('/') ? baseUrl + fileUrl : baseUrl + '/' + fileUrl;
                 }
 
-                console.log('🗑️ Deleting file:', {
-                    originalUrl: fileUrl,
-                    fullUrl: fullUrl,
-                    fileName: fileName,
-                    folder: currentFolder
-                });
+                
 
                 const response = await fetch('/api/media/delete-file', {
                     method: 'POST',
@@ -4521,7 +4624,7 @@ const TemplateDesigner = (() => {
 
         // Select folder and load its files
         function selectFolder(folderName) {
-            console.log('📁 Selecting folder:', folderName);
+            //console.log('📁 Selecting folder:', folderName);
             currentFolder = folderName;
 
             // Update UI to show selected state
@@ -4543,13 +4646,13 @@ const TemplateDesigner = (() => {
                     'opacity': '0.5',
                     'cursor': 'not-allowed'
                 });
-                console.log('🚫 Upload button disabled for "All" folder');
+                //console.log('🚫 Upload button disabled for "All" folder');
             } else {
                 $uploadBtn.prop('disabled', false).css({
                     'opacity': '1',
                     'cursor': 'pointer'
                 });
-                console.log('✅ Upload button enabled');
+                //console.log('✅ Upload button enabled');
             }
 
             // Load files for this folder
@@ -4558,12 +4661,12 @@ const TemplateDesigner = (() => {
 
         // Update specific folder count
         function updateFolderCount(folderName, newCount) {
-            console.log(`📊 Updating folder count: ${folderName} = ${newCount}`);
+            //console.log(`📊 Updating folder count: ${folderName} = ${newCount}`);
 
             const $folderCount = $(`.folder-count[data-folder="${folderName}"]`);
             if ($folderCount.length) {
                 $folderCount.text(`${newCount} ${newCount === 1 ? 'file' : 'files'}`);
-                console.log('✅ Folder count updated in UI');
+                //console.log('✅ Folder count updated in UI');
             } else {
                 console.warn('⚠️ Folder count element not found for:', folderName);
             }
@@ -4573,7 +4676,7 @@ const TemplateDesigner = (() => {
         // Load files for a specific folder
         async function loadFiles(folderName) {
             try {
-                console.log('📄 Loading files for folder:', folderName);
+                //console.log('📄 Loading files for folder:', folderName);
 
                 let files = [];
 
@@ -4614,7 +4717,7 @@ const TemplateDesigner = (() => {
                     files = await response.json();
                 }
 
-                console.log('📄 Files loaded:', files.length);
+                //console.log('📄 Files loaded:', files.length);
                 renderFiles(files);
             } catch (error) {
                 console.error('❌ Error loading files:', error);
@@ -4641,7 +4744,7 @@ const TemplateDesigner = (() => {
                 filesList.append(fileHtml);
             });
 
-            console.log('✅ Files rendered:', files.length);
+            //console.log('✅ Files rendered:', files.length);
         }
 
         // Create file HTML element
@@ -4732,7 +4835,7 @@ const TemplateDesigner = (() => {
             formData.append('storage', 'media');
 
             try {
-                console.log('⬆️ Uploading file to folder:', folderName);
+                //console.log('⬆️ Uploading file to folder:', folderName);
                 showLoadingMessage('Uploading...');
 
                 const response = await fetch('/api/media/upload', {
@@ -4743,7 +4846,7 @@ const TemplateDesigner = (() => {
                 const result = await response.json();
 
                 if (response.ok) {
-                    console.log('✅ Upload successful:', result);
+                    //console.log('✅ Upload successful:', result);
 
                     // ✅ Update the specific folder count
                     updateFolderCount(result.folderName, result.fileCount);
@@ -4823,7 +4926,7 @@ const TemplateDesigner = (() => {
             if (typeof toastr !== 'undefined') {
                 toastr.success(message);
             } else {
-                console.log('✅', message);
+                //console.log('✅', message);
             }
         }
 
@@ -4840,7 +4943,7 @@ const TemplateDesigner = (() => {
             if (typeof toastr !== 'undefined') {
                 toastr.info(message);
             } else {
-                console.log('⏳', message);
+                //console.log('⏳', message);
             }
         }
 
@@ -4850,7 +4953,7 @@ const TemplateDesigner = (() => {
                 return;
             }
 
-            console.log('✅ Applying image to element:', selectedImage);
+            //console.log('✅ Applying image to element:', selectedImage);
 
             const $element = $(targetElement);
             $element.find('.element-content').html(`
@@ -4863,7 +4966,7 @@ const TemplateDesigner = (() => {
         };
 
         const initEventHandlers = () => {
-            console.log('🔧 Initializing MediaStorage event handlers...');
+            //console.log('🔧 Initializing MediaStorage event handlers...');
 
             // ✅ Close modal
             $(document).off('click.closeMediaModal').on('click.closeMediaModal', '#closeMediaModal', closeMediaModal);
@@ -4903,7 +5006,7 @@ const TemplateDesigner = (() => {
 
                 const folderName = $(this).data('folder-name');
                 if (folderName) {
-                    console.log('🗑️ Delete folder clicked:', folderName);
+                    //console.log('🗑️ Delete folder clicked:', folderName);
 
                     // Show confirmation modal
                     showDeleteFolderConfirmation(folderName);
@@ -4913,7 +5016,7 @@ const TemplateDesigner = (() => {
             $(document).off('change.hiddenFileInput').on('change.hiddenFileInput', '#hiddenFileInput', async function (e) {
                 const file = e.target.files[0];
                 if (file) {
-                    console.log('📁 File selected:', file.name);
+                    //console.log('📁 File selected:', file.name);
                     await uploadImage(file, currentFolder);
                 }
                 this.value = '';
@@ -4925,7 +5028,7 @@ const TemplateDesigner = (() => {
                 if ($folderItem.length) {
                     const folderName = $folderItem.data('folder-name');
                     if (folderName) {
-                        console.log('📁 Folder clicked:', folderName);
+                        //console.log('📁 Folder clicked:', folderName);
                         selectFolder(folderName);
                     }
                 }
@@ -4936,7 +5039,7 @@ const TemplateDesigner = (() => {
                 const $fileItem = $(e.target).closest('.file-item');
                 if ($fileItem.length) {
                     selectedImage = $fileItem.data('file-url');
-                    console.log('🖼️ Image selected:', selectedImage);
+                    //console.log('🖼️ Image selected:', selectedImage);
 
                     // Visual feedback
                     $('.file-item').css('border-color', '#e5e7eb');
@@ -4949,7 +5052,7 @@ const TemplateDesigner = (() => {
                 const $fileItem = $(e.target).closest('.file-item');
                 if ($fileItem.length) {
                     selectedImage = $fileItem.data('file-url');
-                    console.log('🖼️ Image double-clicked:', selectedImage);
+                    //console.log('🖼️ Image double-clicked:', selectedImage);
                     applyImageToElement();
                 }
             });
@@ -4957,7 +5060,7 @@ const TemplateDesigner = (() => {
             // ✅ Dropdown filter change
             $(document).off('change.mediaFilter').on('change.mediaFilter', '#mediaStorageFilter', function () {
                 const selectedFolder = $(this).val();
-                console.log('📁 Dropdown changed to:', selectedFolder);
+                //console.log('📁 Dropdown changed to:', selectedFolder);
                 selectFolder(selectedFolder);
             });
 
@@ -4977,7 +5080,7 @@ const TemplateDesigner = (() => {
                 // Toggle this menu
                 $menu.toggle();
 
-                console.log('📋 File menu toggled for:', fileUrl);
+                //console.log('📋 File menu toggled for:', fileUrl);
             });
 
             // ✅ Select option - applies image to element
@@ -5132,116 +5235,39 @@ const TemplateDesigner = (() => {
             });
 
             // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
-            // ✅ FIXED: Handle Enter key in contenteditable elements - ALLOW MULTIPLE LINES
             $(document).on('keydown', '[contenteditable="true"]', function (e) {
-                // Only handle Enter key
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-
-                    const selection = window.getSelection();
-                    if (!selection.rangeCount) return;
-
-                    const range = selection.getRangeAt(0);
-                    const currentElement = $(this);
-
-                    // ✅ REMOVED: The empty check that was preventing multiple lines
-                    // You can now press Enter as many times as you want
-
-                    // Create a proper paragraph element
-                    const newPara = document.createElement('p');
-                    newPara.setAttribute('contenteditable', 'true');
-                    newPara.setAttribute('tabindex', '0');
-
-                    // Copy ALL styles from current element
-                    const currentStyles = {
-                        fontFamily: currentElement.css('font-family') || 'Open Sans',
-                        fontSize: currentElement.css('font-size') || '14px',
-                        color: currentElement.css('color') || '#6b7280',
-                        fontWeight: currentElement.css('font-weight') || 'normal',
-                        fontStyle: currentElement.css('font-style') || 'normal',
-                        textDecoration: currentElement.css('text-decoration') || 'none',
-                        textAlign: currentElement.css('text-align') || 'left',
-                        lineHeight: currentElement.css('line-height') || '1.6',
-                        marginBottom: '10px'
-                    };
-
-                    // Apply all styles
-                    Object.keys(currentStyles).forEach(key => {
-                        newPara.style[key] = currentStyles[key];
-                    });
-
-                    // Add a non-breaking space as initial content
-                    newPara.innerHTML = '&nbsp;';
-
-                    // Get content after cursor
-                    const afterCursor = range.cloneRange();
-                    afterCursor.selectNodeContents(this);
-                    afterCursor.setStart(range.endContainer, range.endOffset);
-                    const afterContent = afterCursor.extractContents();
-
-                    // If there's content after cursor, put it in the new paragraph
-                    if (afterContent.textContent.trim().length > 0) {
-                        newPara.innerHTML = '';
-                        newPara.appendChild(afterContent);
-                    }
-
-                    // Insert the new paragraph after the current element
-                    $(this).after(newPara);
-
-                    // Place cursor at the start of new paragraph
-                    const newRange = document.createRange();
-                    newRange.setStart(newPara, 0);
-                    newRange.collapse(true);
-                    selection.removeAllRanges();
-                    selection.addRange(newRange);
-
-                    // Focus the new paragraph
-                    newPara.focus();
-
-                    // Force contenteditable
-                    newPara.contentEditable = 'true';
-
-                    console.log('✅ Created new paragraph - unlimited lines allowed');
-
-                    // Save state after a short delay
+                // Allow Enter to create new lines naturally
+                if (e.key === 'Enter') {
+                    // Let the browser handle it naturally
                     setTimeout(() => saveState(), 100);
-
-                    return false;
+                    return true;
                 }
 
                 if (e.key === 'Backspace') {
-                    const $current = $(this);
-                    const text = $current.text().trim();
+                    const text = $(this).text().trim();
                     const selection = window.getSelection();
 
-                    // If element is empty and cursor is at start
-                    if ((!text || text === '\u00A0') && selection.rangeCount > 0) {
+                    // If completely empty and backspace pressed, prevent default
+                    if (!text && selection.rangeCount > 0) {
                         const range = selection.getRangeAt(0);
-
-                        if (range.startOffset === 0) {
-                            const $prev = $current.prev('[contenteditable="true"]');
-
-                            if ($prev.length) {
-                                e.preventDefault();
-
-                                // Remove current empty element
-                                $current.remove();
-
-                                // Place cursor at end of previous element
-                                const prevElement = $prev[0];
-                                const newRange = document.createRange();
-                                newRange.selectNodeContents(prevElement);
-                                newRange.collapse(false);
-                                selection.removeAllRanges();
-                                selection.addRange(newRange);
-
-                                prevElement.focus();
-
-                                setTimeout(() => saveState(), 100);
-
-                                return false;
-                            }
+                        if (range.startOffset === 0 && range.endOffset === 0) {
+                            e.preventDefault();
+                            return false;
                         }
+                    }
+                }
+            });
+
+            // ✅ OPTIONAL: Also check on keyup for ultra-responsive updates
+            $(document).on('keyup', '[contenteditable="true"]', function (e) {
+                // Only check on keys that change content
+                const contentChangingKeys = ['Backspace', 'Delete', 'Enter', 'Space'];
+
+                if (contentChangingKeys.includes(e.key) || e.key.length === 1) {
+                    const $element = $(this).closest('.doc-element');
+
+                    if ($element.data('type') === 'text') {
+                        handleTextPagination($element);
                     }
                 }
             });
@@ -5253,8 +5279,7 @@ const TemplateDesigner = (() => {
                 cleanupEmptyLines();
             });
 
-            // ✅ NEW: Handle paste events to ensure pasted content is editable
-            // ✅ FIXED: Paste handler that preserves cursor position
+            // ✅ FIXED: Paste handler with immediate pagination check
             $(document).on('paste', '[contenteditable="true"]', function (e) {
                 e.preventDefault();
 
@@ -5263,153 +5288,47 @@ const TemplateDesigner = (() => {
 
                 if (!pastedData) return;
 
-                console.log('📋 Pasting content at cursor position');
+                console.log('📋 Pasting content');
 
-                // ✅ CRITICAL: Save cursor position FIRST
                 const selection = window.getSelection();
                 if (!selection.rangeCount) return;
 
                 const range = selection.getRangeAt(0);
-                const cursorContainer = range.startContainer;
-                const cursorOffset = range.startOffset;
 
-                console.log('📍 Cursor position saved:', {
-                    container: cursorContainer,
-                    offset: cursorOffset
-                });
-
-                // Create a temporary div to parse the pasted HTML
+                // Create a temporary div to clean HTML
                 const $temp = $('<div>').html(pastedData);
 
-                // Remove ALL background colors from pasted content
+                // Remove background colors
                 $temp.find('*').each(function () {
                     $(this).css('background-color', '');
                     $(this).css('background', '');
-
-                    const style = $(this).attr('style');
-                    if (style) {
-                        const cleanedStyle = style
-                            .replace(/background-color\s*:\s*[^;]+;?/gi, '')
-                            .replace(/background\s*:\s*[^;]+;?/gi, '')
-                            .trim();
-
-                        if (cleanedStyle) {
-                            $(this).attr('style', cleanedStyle);
-                        } else {
-                            $(this).removeAttr('style');
-                        }
-                    }
                 });
 
-                // ✅ CHANGED: Only remove TRULY empty elements (no text AND no nested content)
-                $temp.find('h1, h2, h3, h4, h5, h6, p, div, span').each(function () {
-                    const $el = $(this);
-                    const text = $el.text().trim();
-                    const html = $el.html().trim();
-                    const hasChildren = $el.children().length > 0;
-
-                    // ✅ NEW: Only remove if TRULY empty (no text AND no children)
-                    if (!text && !hasChildren && (!html || html === '<br>' || html === '&nbsp;')) {
-                        $el.remove();
-                        return;
-                    }
-
-                    // Force contenteditable on text elements
-                    if ($el.is('h1, h2, h3, h4, h5, h6, p')) {
-                        $el.attr('contenteditable', 'true');
-                        $el.attr('tabindex', '0');
-                    }
-
-                    // Copy default styles from current element
-                    const $current = $(e.target).closest('[contenteditable="true"]');
-                    if ($current.length) {
-                        if (!$el.css('font-family') || $el.css('font-family') === 'inherit') {
-                            $el.css('font-family', $current.css('font-family') || 'Open Sans');
-                        }
-
-                        if (!$el.css('color') || $el.css('color') === 'inherit') {
-                            $el.css('color', $current.css('color') || '#111827');
-                        }
-                    }
-
-                    // Ensure no background color remains
-                    $el.css('background-color', '');
-                    $el.css('background', '');
-                });
-
-                // Get the cleaned HTML
+                // Get cleaned HTML
                 let cleanedHtml = $temp.html();
 
-                // If no HTML tags, wrap in a paragraph
-                if (!cleanedHtml.match(/<(h[1-6]|p|div)/i)) {
-                    cleanedHtml = `<p contenteditable="true" tabindex="0" style="font-family: 'Open Sans'; color: #111827; margin-bottom: 10px;">${cleanedHtml}</p>`;
-                }
+                // Insert at cursor position
+                range.deleteContents();
+                const fragment = document.createRange().createContextualFragment(cleanedHtml);
+                range.insertNode(fragment);
 
-                // ✅ CRITICAL: Use the saved cursor position to insert content
+                // Move cursor to end of pasted content
                 const newRange = document.createRange();
+                newRange.setStartAfter(fragment.lastChild || range.startContainer);
+                newRange.collapse(true);
 
-                try {
-                    // Restore the exact cursor position
-                    newRange.setStart(cursorContainer, cursorOffset);
-                    newRange.setEnd(cursorContainer, cursorOffset);
+                selection.removeAllRanges();
+                selection.addRange(newRange);
 
-                    // Delete any selected content at cursor position
-                    newRange.deleteContents();
-
-                    // Create a fragment from the cleaned HTML
-                    const fragment = document.createRange().createContextualFragment(cleanedHtml);
-
-                    // Insert at cursor position
-                    newRange.insertNode(fragment);
-
-                    // Move cursor to the end of pasted content
-                    newRange.collapse(false);
-                    selection.removeAllRanges();
-                    selection.addRange(newRange);
-
-                    console.log('✅ Content pasted at cursor position successfully');
-
-                } catch (error) {
-                    console.error('❌ Error pasting at cursor:', error);
-
-                    // Fallback: Insert at the end if cursor position fails
-                    const selection2 = window.getSelection();
-                    if (selection2.rangeCount > 0) {
-                        const range2 = selection2.getRangeAt(0);
-                        range2.deleteContents();
-                        const fragment = document.createRange().createContextualFragment(cleanedHtml);
-                        range2.insertNode(fragment);
-                        range2.collapse(false);
-                        selection2.removeAllRanges();
-                        selection2.addRange(range2);
-                    }
+                // ✅ NEW: Check pagination IMMEDIATELY after paste
+                const $element = $(this).closest('.doc-element');
+                if ($element.data('type') === 'text') {
+                    console.log('📋 Checking pagination after paste...');
+                    handleTextPagination($element);
                 }
 
-                // Final cleanup
-                setTimeout(() => {
-                    const $container = $(e.target).closest('.element-content');
-                    $container.find('*').each(function () {
-                        this.style.backgroundColor = '';
-                        this.style.background = '';
-
-                        if ($(this).is('h1, h2, h3, h4, h5, h6, p')) {
-                            this.contentEditable = 'true';
-                            $(this).attr('contenteditable', 'true');
-                            $(this).attr('tabindex', '0');
-                        }
-                    });
-
-                    console.log('✅ Pasted content cleaned');
-
-                    // Trigger pagination after paste
-                    const $element = $(e.target).closest('.doc-element');
-                    if ($element.length && $element.data('type') === 'text') {
-                        setTimeout(() => {
-                            handleTextPagination($element);
-                            setTimeout(() => saveState(), 100);
-                        }, 100);
-                    }
-                }, 50);
+                // Debounced save
+                setTimeout(() => saveState(), 100);
             });
         };
 
@@ -5530,7 +5449,7 @@ const TemplateDesigner = (() => {
                 'z-index': '10000'
             });
 
-            console.log('📍 Picker positioned:', { top: finalTop, left: finalLeft });
+            //console.log('📍 Picker positioned:', { top: finalTop, left: finalLeft });
         };
 
         // Close date picker
@@ -5665,7 +5584,7 @@ const TemplateDesigner = (() => {
 
         // Initialize event handlers
         const init = () => {
-            console.log('📅 DatePicker module initialized');
+            //console.log('📅 DatePicker module initialized');
 
             // Previous month button
             $(document).off('click.prevMonth').on('click.prevMonth', '#btnPrevMonth', function (e) {
@@ -5779,7 +5698,7 @@ const TemplateDesigner = (() => {
 
         // Initialize resizing functionality
         const init = () => {
-            console.log('🖼️ ImageResizer initialized');
+            //console.log('🖼️ ImageResizer initialized');
 
             // Add resize handles when image is selected
             $(document).on('click', '.doc-element[data-type="image"]', function (e) {
@@ -5835,7 +5754,7 @@ const TemplateDesigner = (() => {
             // Add handles
             $element.append(handles);
 
-            console.log('✅ Resize handles added');
+            //console.log('✅ Resize handles added');
         };
 
         // Remove all resize handles
@@ -5862,13 +5781,6 @@ const TemplateDesigner = (() => {
 
             // Calculate aspect ratio
             aspectRatio = startWidth / startHeight;
-
-            console.log('🖱️ Resize started:', {
-                direction: currentHandle,
-                startWidth,
-                startHeight,
-                aspectRatio
-            });
 
             // Add mouse move and up listeners
             $(document).on('mousemove', handleMouseMove);
@@ -5995,11 +5907,6 @@ const TemplateDesigner = (() => {
             const finalWidth = $currentImage ? $currentImage.width() : 0;
             const finalHeight = $currentImage ? $currentImage.height() : 0;
 
-            console.log('✅ Resize completed:', {
-                finalWidth,
-                finalHeight
-            });
-
             // Save state for undo/redo
             setTimeout(() => saveState(), 100);
 
@@ -6030,7 +5937,7 @@ const TemplateDesigner = (() => {
         let resizeDirection = null;
 
         const init = () => {
-            console.log('✅ SignatureInteraction module initialized');
+            //console.log('✅ SignatureInteraction module initialized');
 
             $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"], .doc-element[data-type="initials"], .doc-element[data-type="checkbox"]', function (e) {
                 const $target = $(e.target);  // ✅ ADD THIS LINE - Define $target first
@@ -6065,7 +5972,7 @@ const TemplateDesigner = (() => {
                 }
             });
 
-            console.log('✅ SignatureInteraction event handlers attached');
+            //console.log('✅ SignatureInteraction event handlers attached');
         };
 
         // ✅ Start dragging
@@ -6088,7 +5995,7 @@ const TemplateDesigner = (() => {
             // ✅ Add dragging class
             $element.addClass('is-dragging');
 
-            console.log('🖱️ Started dragging signature element (from anywhere)');
+            //console.log('🖱️ Started dragging signature element (from anywhere)');
         };
 
         // ✅ Handle drag movement
@@ -6177,7 +6084,7 @@ const TemplateDesigner = (() => {
             // ✅ Remove dragging class
             $element.removeClass('is-dragging');
 
-            console.log('✅ Finished dragging');
+            //console.log('✅ Finished dragging');
 
             // ✅ Save state for undo/redo
             setTimeout(() => {
@@ -6211,7 +6118,7 @@ const TemplateDesigner = (() => {
             startY = e.clientY;
             startWidth = $element.outerWidth();
 
-            console.log('↔️ Started resizing:', resizeDirection);
+            //console.log('↔️ Started resizing:', resizeDirection);
         };
 
         // ✅ Handle resize movement
@@ -6249,7 +6156,7 @@ const TemplateDesigner = (() => {
         function handleResizeEnd(e) {
             if (!isResizing || !draggedElement) return;
 
-            console.log('✅ Finished resizing');
+            //console.log('✅ Finished resizing');
 
             // ✅ Save state for undo/redo
             setTimeout(() => {
@@ -6678,7 +6585,7 @@ const TemplateDesigner = (() => {
         ImageResizer.init();
         SignatureInteraction.init();
         DatePicker.init(); // ✅ ADD THIS LINE
-        console.log('✅ Media Storage initialized');
+        //console.log('✅ Media Storage initialized');
     });
 
     // ✅ UPDATED: Load video properties with padding and margin
@@ -6819,7 +6726,7 @@ const TemplateDesigner = (() => {
         // Apply badges
         $badgesContainer.html(badgesHtml);
 
-        console.log('✅ Status badges updated:', { signerEmail, isPrimary });
+        //console.log('✅ Status badges updated:', { signerEmail, isPrimary });
     };
 
     // ✅ NEW: Update signer label in the element
@@ -6844,7 +6751,7 @@ const TemplateDesigner = (() => {
 
             if (recipient) {
                 $element.find('.signature-label').text(recipient.Name);
-                console.log('Updated label with recipient name:', recipient.Name);
+                //console.log('Updated label with recipient name:', recipient.Name);
                 return;
             }
         }
@@ -6857,13 +6764,13 @@ const TemplateDesigner = (() => {
             // Only update if we got a valid name
             if (recipientName && recipientName !== '-- Select Recipient --') {
                 $element.find('.signature-label').text(recipientName);
-                console.log('Updated label from dropdown:', recipientName);
+                //console.log('Updated label from dropdown:', recipientName);
                 return;
             }
         }
 
         // LAST RESORT: Only set to "Contact" if we have NO other information
-        console.log('⚠️ No recipient found, keeping current or defaulting to Contact');
+        //console.log('⚠️ No recipient found, keeping current or defaulting to Contact');
         if (!currentLabel || currentLabel.trim() === '') {
             $element.find('.signature-label').text('Contact');
         }
@@ -6961,7 +6868,7 @@ const TemplateDesigner = (() => {
                 // Save state after DOM update
                 setTimeout(() => saveState(), 100);
 
-                console.log('✅ Video embedded successfully:', embedUrl);
+                //console.log('✅ Video embedded successfully:', embedUrl);
             } else {
                 showVideoError('Unsupported video URL. Please use YouTube, Vimeo, Dailymotion, Wistia, Vidyard, or Loom.');
             }
@@ -7195,7 +7102,7 @@ const TemplateDesigner = (() => {
             pages.push(pageData);
         });
 
-        console.log('📄 Collected pages:', pages.length);
+        //console.log('📄 Collected pages:', pages.length);
         return pages;
     };
 
@@ -7363,10 +7270,6 @@ const TemplateDesigner = (() => {
                 // ✅ NEW: Initialize TemplateActions with loaded template data
                 if (window.TemplateActions) {
                     window.TemplateActions.init(template.Id, template.IsTemplateEnabled || false);
-                    console.log('✅ TemplateActions initialized:', {
-                        id: template.Id,
-                        enabled: template.IsTemplateEnabled
-                    });
                 }
 
                 // Clear existing pages except first
@@ -7415,7 +7318,7 @@ const TemplateDesigner = (() => {
                                         this.setAttribute('contenteditable', 'true');
                                         $(this).attr('contenteditable', 'true').attr('tabindex', '0');
 
-                                        console.log(`✅ Restored contenteditable on ${tagName} (${$(this).text().substring(0, 30)}...)`);
+                                        //console.log(`✅ Restored contenteditable on ${tagName} (${$(this).text().substring(0, 30)}...)`);
                                     }
                                 });
 
@@ -7430,7 +7333,7 @@ const TemplateDesigner = (() => {
                                             this.setAttribute('contenteditable', 'true');
                                             $(this).attr('contenteditable', 'true').attr('tabindex', '0');
 
-                                            console.log(`✅ Restored contenteditable on root ${tagName}`);
+                                            //console.log(`✅ Restored contenteditable on root ${tagName}`);
                                         }
                                     }
                                 });
@@ -7528,7 +7431,7 @@ $(document).ready(() => {
 //        // ✅ NEW: Initialize for new templates too
 //        if (window.TemplateActions) {
 //            window.TemplateActions.init(null, false);
-//            console.log('✅ TemplateActions initialized for new template');
+//            //console.log('✅ TemplateActions initialized for new template');
 //        }
 //    }
 //});

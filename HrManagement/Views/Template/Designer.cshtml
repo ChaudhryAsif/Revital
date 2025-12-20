@@ -14,7 +14,7 @@
     <link href="@Url.Content("/assets/css/style.bundle.css")" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-
+    <link href="~/css/designerpage.css" rel="stylesheet" />
 
     <style>
         * {
@@ -339,14 +339,19 @@
             max-width: 900px;
         }
 
-        .page-container {
-            background: #fff;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            margin-bottom: 30px;
-            min-height: 1100px;
-            padding: 60px;
+      /*   .page-container {
+            width: 794px; /* A4 width at 96 DPI (210mm) */
+            min-height: 1123px; /* ✅ A4 minimum height */
+            /* ❌ REMOVED: height: 1123px; */
+            /* ❌ REMOVED: max-height: 1123px; */
+            margin: 0 auto 30px auto;
+            padding: 40px;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
             position: relative;
-        }
+            overflow: visible; /* ✅ CHANGED from hidden to visible */
+            box-sizing: border-box;
+        } */
 
         .page-add-btn {
             display: flex;
@@ -958,14 +963,14 @@
         }
 
         /* ✅ Make page container support absolute positioning */
-        .page-container {
+    /*     .page-container {
             position: relative !important;
             background: #fff;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             margin-bottom: 30px;
             min-height: 1100px;
             padding: 60px;
-        }
+        } */
 
         /* ✅ Signature dragging state */
         .doc-element[data-type="signature"].is-dragging {
@@ -1102,31 +1107,25 @@
         }
 
         /* A4 Page Size - Fixed Dimensions */
+        /* ✅ FINAL FIX: A4 Page Container with Dynamic Growth */
         .page-container {
-            width: 794px; /* A4 width at 96 DPI (210mm) */
-            height: 1123px; /* A4 height at 96 DPI (297mm) */
-            min-height: 1123px;
-            max-height: 1123px;
-            margin: 0 auto 30px auto;
-            padding: 40px;
-            background: white;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            position: relative;
-            overflow: hidden; /* Prevent content from overflowing visually */
-            box-sizing: border-box;
+            width: 794px !important; /* A4 width - LOCKED */
+            min-height: 1123px !important; /* Minimum A4 height */
+            max-height: none !important; /* ✅ CRITICAL: Allow unlimited growth */
+            height: auto !important; /* ✅ CRITICAL: Dynamic height */
+            margin: 0 auto 30px auto !important;
+            padding: 40px !important;
+            background: white !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+            position: relative !important;
+            overflow: visible !important; /* ✅ CRITICAL: Show all content */
+            box-sizing: border-box !important;
         }
 
-            /* Content area with scroll prevention */
+            /* ✅ REMOVE any ::after pseudo-element that might hide content */
             .page-container::after {
-                content: '';
-                position: absolute;
-                bottom: 0;
-                left: 0;
-                right: 0;
-                height: 40px;
-                background: linear-gradient(to top, rgba(255,255,255,0.9), transparent);
-                pointer-events: none;
-                z-index: 5;
+                display: none !important;
+                content: none !important;
             }
 
         /* Document canvas scrollable container */
@@ -1811,9 +1810,7 @@
                     <div class="page-container" id="page-1" data-page="1">
                         <!-- Elements will be added here -->
                     </div>
-                    <button class="page-add-btn" id="addPageBtn">
-                        <i class="fas fa-plus"></i>
-                    </button>
+                    <button class="page-add-btn" id="addPageBtn"></button>
                 </div>
             </div>
 
