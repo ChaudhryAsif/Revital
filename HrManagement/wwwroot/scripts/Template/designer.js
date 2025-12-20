@@ -977,16 +977,18 @@ const TemplateDesigner = (() => {
         });
 
         // ✅ UPDATE: Modify the input event handler for contenteditable elements
+        // ✅ UPDATE: Immediate pagination check + debounced save
         $(document).on('input', '[contenteditable="true"]', function () {
-            pendingTypingState = true;
-            clearTimeout(typingTimer);
-
             const $element = $(this).closest('.doc-element');
 
-            // ✅ Check pagination after content changes
+            // ✅ Check pagination IMMEDIATELY (no delay)
             if ($element.data('type') === 'text') {
                 handleTextPagination($element);
             }
+
+            // ✅ Debounced save for undo/redo (keep this separate)
+            pendingTypingState = true;
+            clearTimeout(typingTimer);
 
             typingTimer = setTimeout(() => {
                 saveState();
@@ -1541,7 +1543,7 @@ const TemplateDesigner = (() => {
     }
 
     // ✅ UPDATED: Check content height and add visual page breaks WITHOUT moving content
-    // ✅ FIXED: Insert separator inside content flow at the correct position
+    // ✅ OPTIMIZED: More responsive page break detection
     const checkAndAddPageBreaks = ($element) => {
         const $page = $element.closest('.page-container');
         if (!$page.length) {
@@ -1562,8 +1564,11 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        // Get all paragraphs/headings in the content
-        const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p');
+        // ✅ IMPROVED: Get ALL content elements (paragraphs, headings, divs)
+        const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
+            // Only include elements that have actual text content or child elements
+            return $(this).text().trim().length > 0 || $(this).children().length > 0;
+        });
 
         if ($textElements.length === 0) {
             console.log('⚠️ No text elements found');
@@ -1574,6 +1579,9 @@ const TemplateDesigner = (() => {
 
         let currentHeight = 0;
         let separatorCount = 0;
+
+        // ✅ Track page breaks to avoid duplicates
+        const pageBreaksAdded = new Set();
 
         // ✅ Iterate through each text element and check cumulative height
         $textElements.each(function (index) {
@@ -1588,41 +1596,34 @@ const TemplateDesigner = (() => {
 
             // ✅ If this element crosses the page boundary
             if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
-                console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
+                // ✅ Check if we already added a break at this position
+                const breakKey = `${pageNumber}-${nextPageStart}`;
 
-                // ✅ INSERT SEPARATOR **BEFORE** THIS TEXT ELEMENT
-                const separator = `
-                <div class="page-break-separator" data-page-break="true" 
-                     style="position: relative; 
-                            margin: 20px 0; 
-                            border-top: 3px dashed #ef4444; 
-                            height: 60px; 
-                            display: flex !important; 
-                            align-items: center; 
-                            justify-content: center; 
-                            background: linear-gradient(to bottom, rgba(239, 68, 68, 0.05) 0%, rgba(239, 68, 68, 0.1) 50%, rgba(239, 68, 68, 0.05) 100%);
-                            z-index: 1;
-                            pointer-events: none;
-                            clear: both;">
-                    <span style="position: absolute; 
-                                 background: white; 
-                                 padding: 6px 20px; 
-                                 border: 2px solid #ef4444; 
-                                 border-radius: 6px; 
-                                 font-size: 13px; 
-                                 color: #ef4444; 
-                                 font-weight: 700;
-                                 text-transform: uppercase;
-                                 letter-spacing: 1px;
-                                 box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);">
-                        📄 PAGE BREAK ${separatorCount + 1} - PRINT STARTS NEW PAGE HERE
-                    </span>
-                </div>
-            `;
+                if (!pageBreaksAdded.has(breakKey)) {
+                    console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
 
-                console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
-                $textEl.before(separator);
-                separatorCount++;
+                    // ✅ Insert separator
+                    const separator = `
+                    <div class="page-break-separator" data-page-break="true" 
+                         style="position: relative; 
+                                margin: 0; 
+                                padding: 0;
+                                border: none;
+                                border-top: 2px dashed #ef4444; 
+                                height: 0 !important; 
+                                line-height: 0;
+                                font-size: 0;
+                                clear: both;
+                                pointer-events: none;
+                                overflow: visible;">
+                    </div>
+                `;
+
+                    console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
+                    $textEl.before(separator);
+                    separatorCount++;
+                    pageBreaksAdded.add(breakKey);
+                }
             }
 
             currentHeight += elHeight;
@@ -1640,16 +1641,6 @@ const TemplateDesigner = (() => {
         // ✅ Verification
         const $separators = $page.find('.page-break-separator');
         console.log('🔍 VERIFICATION: Found', $separators.length, 'separators in DOM');
-
-        $separators.each(function (idx) {
-            const rect = this.getBoundingClientRect();
-            console.log(`Separator ${idx + 1} position:`, {
-                top: rect.top,
-                height: rect.height,
-                display: $(this).css('display'),
-                visible: rect.height > 0
-            });
-        });
     };
 
     // Add this function after the showDeletePageConfirmation function
@@ -1839,23 +1830,19 @@ const TemplateDesigner = (() => {
 
     // ✅ UPDATED: Handle text pagination with visual breaks (replace existing function)
 // ✅ TEMPORARY DEBUG VERSION
-const handleTextPagination = ($element) => {
-    if (!$element || !$element.length) {
-        console.error('❌ handleTextPagination: No element provided');
-        return;
-    }
+    // ✅ FIXED: Instant page break checking (NO DELAY)
+    const handleTextPagination = ($element) => {
+        if (!$element || !$element.length) {
+            console.error('❌ handleTextPagination: No element provided');
+            return;
+        }
 
-    // ✅ ADD DEBUG LOGGING
-    console.log('🔥 handleTextPagination CALLED for element:', $element.attr('id'));
-    console.log('🔥 Element height:', $element.outerHeight(true));
+        console.log('🔥 handleTextPagination CALLED for element:', $element.attr('id'));
+        console.log('🔥 Element height:', $element.outerHeight(true));
 
-    clearTimeout(paginationTimer);
-
-    paginationTimer = setTimeout(() => {
-        console.log('🔥 Calling checkAndAddPageBreaks...');
+        // ✅ REMOVED setTimeout - check immediately
         checkAndAddPageBreaks($element);
-    }, 300);
-};
+    };
 
     // ✅ ADD: Function to split text content intelligently
     const splitTextElement = ($element, availableSpace) => {
@@ -5251,6 +5238,20 @@ const handleTextPagination = ($element) => {
                 }
             });
 
+            // ✅ OPTIONAL: Also check on keyup for ultra-responsive updates
+            $(document).on('keyup', '[contenteditable="true"]', function (e) {
+                // Only check on keys that change content
+                const contentChangingKeys = ['Backspace', 'Delete', 'Enter', 'Space'];
+
+                if (contentChangingKeys.includes(e.key) || e.key.length === 1) {
+                    const $element = $(this).closest('.doc-element');
+
+                    if ($element.data('type') === 'text') {
+                        handleTextPagination($element);
+                    }
+                }
+            });
+
             // ✅ Add cleanup button event handler in initEventListeners
             $(document).on('click', '#btnCleanup', function (e) {
                 e.preventDefault();
@@ -5258,8 +5259,7 @@ const handleTextPagination = ($element) => {
                 cleanupEmptyLines();
             });
 
-            // ✅ NEW: Handle paste events to ensure pasted content is editable
-            // ✅ FIXED: Paste handler that preserves cursor position
+            // ✅ FIXED: Paste handler with immediate pagination check
             $(document).on('paste', '[contenteditable="true"]', function (e) {
                 e.preventDefault();
 
@@ -5268,7 +5268,7 @@ const handleTextPagination = ($element) => {
 
                 if (!pastedData) return;
 
-                //console.log('📋 Pasting content');
+                console.log('📋 Pasting content');
 
                 const selection = window.getSelection();
                 if (!selection.rangeCount) return;
@@ -5292,15 +5292,22 @@ const handleTextPagination = ($element) => {
                 const fragment = document.createRange().createContextualFragment(cleanedHtml);
                 range.insertNode(fragment);
 
-                // ✅ FIX: Create newRange properly AFTER inserting
+                // Move cursor to end of pasted content
                 const newRange = document.createRange();
                 newRange.setStartAfter(fragment.lastChild || range.startContainer);
                 newRange.collapse(true);
 
-                // Move cursor to end of pasted content
                 selection.removeAllRanges();
                 selection.addRange(newRange);
 
+                // ✅ NEW: Check pagination IMMEDIATELY after paste
+                const $element = $(this).closest('.doc-element');
+                if ($element.data('type') === 'text') {
+                    console.log('📋 Checking pagination after paste...');
+                    handleTextPagination($element);
+                }
+
+                // Debounced save
                 setTimeout(() => saveState(), 100);
             });
         };
