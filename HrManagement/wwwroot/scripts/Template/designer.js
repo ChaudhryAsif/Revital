@@ -1603,21 +1603,23 @@ const TemplateDesigner = (() => {
                     console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
 
                     // ✅ Insert separator
+                    // ✅ UPDATED: Add print styles to force page breaks
                     const separator = `
-                    <div class="page-break-separator" data-page-break="true" 
-                         style="position: relative; 
-                                margin: 0; 
-                                padding: 0;
-                                border: none;
-                                border-top: 2px dashed #ef4444; 
-                                height: 0 !important; 
-                                line-height: 0;
-                                font-size: 0;
-                                clear: both;
-                                pointer-events: none;
-                                overflow: visible;">
-                    </div>
-                `;
+    <div class="page-break-separator" data-page-break="true" 
+         style="position: relative; 
+                margin: 0; 
+                padding: 0;
+                border: none;
+                border-top: 2px dashed #ef4444; 
+                height: 0 !important; 
+                line-height: 0;
+                font-size: 0;
+                clear: both;
+                pointer-events: none;
+                overflow: visible;
+                page-break-after: always;">
+    </div>
+`;
 
                     console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
                     $textEl.before(separator);
@@ -2378,16 +2380,19 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ NEW: Add print functionality
+    // ✅ UPDATED: Print with proper page breaks
     const printDocument = () => {
-        // Remove page break separators temporarily
-        $('.page-break-separator').hide();
+        console.log('🖨️ Printing document with page breaks...');
+
+        // Add print-ready class to body
+        $('body').addClass('printing');
 
         // Trigger browser print
         window.print();
 
-        // Restore separators after print dialog closes
+        // Remove class after print dialog closes
         setTimeout(() => {
-            $('.page-break-separator').show();
+            $('body').removeClass('printing');
         }, 1000);
     };
 

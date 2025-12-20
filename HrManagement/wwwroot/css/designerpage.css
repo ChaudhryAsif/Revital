@@ -31,64 +31,75 @@
     }
 
 /* ✅ Print styles - Force page breaks at separators */
+
+/* Additional print optimizations */
+/* ===================================================
+   PRINT STYLES - Force page breaks at separators
+   =================================================== */
+
 @media print {
-    @page {
-        size: A4;
-        margin: 0;
-    }
-
-    body {
-        margin: 0;
-        padding: 0;
-    }
-
-    .page-container {
-        width: 210mm !important;
-        min-height: auto !important;
-        max-height: none !important;
-        padding: 20mm;
-        margin: 0;
-        box-shadow: none !important;
-        border: none !important;
-        page-break-after: avoid;
-    }
-
-    /* ✅ CRITICAL: Force page break BEFORE each separator */
+    /* Force page break after separator */
     .page-break-separator {
+        page-break-after: always !important;
+        break-after: page !important; /* Modern CSS */
         display: block !important;
-        page-break-before: always !important;
-        page-break-after: avoid !important;
         height: 0 !important;
         margin: 0 !important;
         padding: 0 !important;
-        border: none !important;
-        visibility: hidden !important;
+        border: none !important; /* Hide line in print */
+        background: none !important;
     }
 
-        .page-break-separator span {
-            display: none !important;
-        }
+    /* Prevent page break inside elements */
+    .doc-element {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
 
-    /* ✅ Hide UI elements during print */
+    /* Hide toolbars and UI elements in print */
     .element-toolbar,
     .element-drag-handle,
     .page-menu-container,
-    #addPageBtn,
-    .left-sidebar,
-    .right-panel,
-    .text-formatting-toolbar,
-    header,
-    nav,
     .resize-handle {
         display: none !important;
     }
 
-    .doc-element.selected {
+    /* Ensure pages fit A4 dimensions */
+    .page-container {
+        width: 210mm !important;
+        min-height: 297mm !important;
+        max-height: none !important;
+        page-break-after: auto !important;
+        margin: 0 !important;
+        padding: 40px !important;
+        box-shadow: none !important;
         border: none !important;
-        outline: none !important;
     }
 
-    .doc-element {
-        page-break-inside: avoid;
+    /* Remove page shadows and styling for clean print */
+    body {
+        background: white !important;
+    }
+
+    #documentCanvas {
+        background: white !important;
+        padding: 0 !important;
+    }
+
+    /* Hide "Add Page" button */
+    #addPageBtn {
+        display: none !important;
+    }
+
+    /* Ensure content doesn't overflow page width */
+    .element-content {
+        max-width: 100% !important;
+        overflow: hidden !important;
+    }
+
+    /* Force page break before elements after separator */
+    .page-break-separator + .doc-element {
+        page-break-before: always !important;
+        break-before: page !important;
     }
 }
