@@ -1,0 +1,94 @@
+﻿/* ✅ CRITICAL: Ensure page break separators are ALWAYS visible */
+.page-break-separator {
+    position: relative !important;
+    margin: 30px 0 !important;
+    border-top: 3px dashed #ef4444 !important;
+    height: 60px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: linear-gradient(to bottom, rgba(239, 68, 68, 0.05) 0%, rgba(239, 68, 68, 0.1) 50%, rgba(239, 68, 68, 0.05) 100%) !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+    .page-break-separator span {
+        position: absolute !important;
+        background: white !important;
+        padding: 6px 20px !important;
+        border: 2px solid #ef4444 !important;
+        border-radius: 6px !important;
+        font-size: 13px !important;
+        color: #ef4444 !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 1px !important;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3) !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+/* ✅ Print styles - Force page breaks at separators */
+@media print {
+    @page {
+        size: A4;
+        margin: 0;
+    }
+
+    body {
+        margin: 0;
+        padding: 0;
+    }
+
+    .page-container {
+        width: 210mm !important;
+        min-height: auto !important;
+        max-height: none !important;
+        padding: 20mm;
+        margin: 0;
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: avoid;
+    }
+
+    /* ✅ CRITICAL: Force page break BEFORE each separator */
+    .page-break-separator {
+        display: block !important;
+        page-break-before: always !important;
+        page-break-after: avoid !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        visibility: hidden !important;
+    }
+
+        .page-break-separator span {
+            display: none !important;
+        }
+
+    /* ✅ Hide UI elements during print */
+    .element-toolbar,
+    .element-drag-handle,
+    .page-menu-container,
+    #addPageBtn,
+    .left-sidebar,
+    .right-panel,
+    .text-formatting-toolbar,
+    header,
+    nav,
+    .resize-handle {
+        display: none !important;
+    }
+
+    .doc-element.selected {
+        border: none !important;
+        outline: none !important;
+    }
+
+    .doc-element {
+        page-break-inside: avoid;
+    }
+}
