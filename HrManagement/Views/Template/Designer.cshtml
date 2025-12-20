@@ -1477,29 +1477,35 @@
 
             <style>
     /* ✅ FIX: Remove excessive top spacing on first page */
-    .page-container:first-child {
-        padding-top: 20px !important; /* Reduced from default 40px */
-        margin-top: 0 !important;
-    }
-    
-    /* ✅ Also ensure the first text element doesn't have extra top margin */
-    .page-container:first-child .doc-element:first-child {
-        margin-top: 0 !important;
-    }
-    
-    /* ✅ Fix the element-content top spacing */
-    .page-container:first-child .doc-element:first-child .element-content {
-        padding-top: 0 !important;
-    }
-    
-    /* ✅ Fix heading/paragraph top margin in first element */
-    .page-container:first-child .doc-element:first-child .element-content h1:first-child,
-    .page-container:first-child .doc-element:first-child .element-content h2:first-child,
-    .page-container:first-child .doc-element:first-child .element-content h3:first-child,
-    .page-container:first-child .doc-element:first-child .element-content p:first-child {
-        margin-top: 0 !important;
-        padding-top: 0 !important;
-    }
+        /* ✅ AGGRESSIVE FIX: Remove ALL top spacing on first page */
+        .page-container:first-child {
+            padding-top: 0 !important;
+            margin-top: 0 !important;
+        }
+
+        .page-container:first-child .doc-element:first-child {
+            margin-top: 0 !important;
+            padding-top: 0 !important;
+        }
+
+            .page-container:first-child .doc-element:first-child .element-content {
+                padding-top: 0 !important;
+                margin-top: 0 !important;
+            }
+
+                .page-container:first-child .doc-element:first-child .element-content > * {
+                    margin-top: 0 !important;
+                    padding-top: 0 !important;
+                }
+
+                .page-container:first-child .doc-element:first-child .element-content h1:first-child,
+                .page-container:first-child .doc-element:first-child .element-content h2:first-child,
+                .page-container:first-child .doc-element:first-child .element-content h3:first-child,
+                .page-container:first-child .doc-element:first-child .element-content p:first-child {
+                    margin-top: 0 !important;
+                    padding-top: 0 !important;
+                    line-height: 1.2 !important;
+                }
 </style>
 
     </style>

@@ -42,32 +42,46 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ ADD: New function to fix first page spacing
+    // ✅ AGGRESSIVE FIX: Remove all top spacing on first page
     const fixFirstPageSpacing = () => {
         const $firstPage = $('.page-container:first');
 
-        // Remove excessive padding/margin
+        // ✅ Remove ALL top padding and margin from page
         $firstPage.css({
-            'padding-top': '20px',
-            'margin-top': '0'
+            'padding-top': '0 !important',
+            'margin-top': '0 !important'
         });
 
-        // Fix first element spacing
+        // ✅ Remove spacing from first element
         const $firstElement = $firstPage.find('.doc-element:first');
         if ($firstElement.length) {
-            $firstElement.css('margin-top', '0');
+            $firstElement.css({
+                'margin-top': '0 !important',
+                'padding-top': '0 !important'
+            });
 
-            // Fix content spacing
+            // ✅ Remove spacing from element content
             const $firstContent = $firstElement.find('.element-content');
-            $firstContent.css('padding-top', '0');
+            $firstContent.css({
+                'padding-top': '0 !important',
+                'margin-top': '0 !important'
+            });
 
-            // Fix heading/paragraph spacing
+            // ✅ CRITICAL: Remove spacing from ALL child text elements (h1, h2, p, etc.)
+            $firstContent.find('h1, h2, h3, h4, h5, h6, p, div').each(function () {
+                $(this).css({
+                    'margin-top': '0 !important',
+                    'padding-top': '0 !important'
+                });
+            });
+
+            // ✅ ALSO force line-height to prevent extra space
             $firstContent.find('h1:first-child, h2:first-child, h3:first-child, p:first-child').css({
-                'margin-top': '0',
-                'padding-top': '0'
+                'line-height': '1.2'
             });
         }
 
-        console.log('✅ First page spacing fixed');
+        console.log('✅ First page spacing aggressively fixed');
     };
 
     // ✅ IMPROVED: Save current state to undo stack
@@ -189,49 +203,50 @@ const TemplateDesigner = (() => {
             }
 
             pageData.elements.forEach(elementData => {
-                // ✅ CRITICAL FIX: Create a temporary container to parse the HTML
-                const $tempContainer = $('<div>').html(elementData.html);
-                const $elementToPrepare = $tempContainer.children('.doc-element').first();
+                // ✅ FIX: Parse HTML in a clean container
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = elementData.html;
+                const $elementToPrepare = $(tempDiv.firstElementChild);
 
-                // ✅ STEP 1: If it's a text or table element, CLEAR THE CONTENT FIRST
-                if (elementData.type === 'text' || elementData.type === 'table') {
+                // ✅ For text elements, clean and restore contenteditable
+                if (elementData.type === 'text') {
                     const $content = $elementToPrepare.find('.element-content');
 
-                    // Store the ORIGINAL content HTML BEFORE clearing
-                    const originalContentHtml = $content.html();
+                    // ✅ CRITICAL: Store the ORIGINAL HTML once
+                    const originalHTML = $content.html();
 
-                    // Clear the content to prevent duplication
-                    $content.empty();
+                    // ✅ Clear and restore ONCE (prevents duplication)
+                    $content.empty().html(originalHTML);
 
-                    // Re-add the ORIGINAL content (this prevents duplication)
-                    $content.html(originalContentHtml);
+                    // ✅ Restore contenteditable properly
+                    $content.attr('contenteditable', 'true');
+                    $content[0].contentEditable = 'true';
 
-                    // ✅ STEP 2: Restore contenteditable properly
-                    if (elementData.type === 'text') {
-                        // Make the container itself editable
-                        $content.attr('contenteditable', 'true');
-                        $content[0].contentEditable = 'true';
-
-                        // Remove contenteditable from children to prevent nested editables
-                        $content.find('[contenteditable="true"]').each(function () {
-                            $(this).removeAttr('contenteditable');
-                            this.contentEditable = 'inherit';
-                        });
-                    }
-
-                    // For tables, restore td contenteditable
-                    if (elementData.type === 'table') {
-                        $content.find('td').each(function () {
-                            this.contentEditable = 'true';
-                            $(this).attr('contenteditable', 'true');
-                        });
-                    }
+                    // Remove contenteditable from children
+                    $content.find('[contenteditable="true"]').each(function () {
+                        $(this).removeAttr('contenteditable');
+                        this.contentEditable = 'inherit';
+                    });
                 }
 
-                // ✅ STEP 3: Now append the cleaned element
+                // ✅ For table elements
+                if (elementData.type === 'table') {
+                    const $content = $elementToPrepare.find('.element-content');
+                    const originalHTML = $content.html();
+
+                    $content.empty().html(originalHTML);
+
+                    // Restore td contenteditable
+                    $content.find('td').each(function () {
+                        this.contentEditable = 'true';
+                        $(this).attr('contenteditable', 'true');
+                    });
+                }
+
+                // ✅ Now append the cleaned element
                 $page.append($elementToPrepare[0].outerHTML);
 
-                // ✅ STEP 4: Get the newly appended element and do final cleanup
+                // ✅ Get the newly appended element
                 const $restoredElement = $page.find(`#${elementData.id}`);
 
                 // Handle image elements
@@ -246,16 +261,6 @@ const TemplateDesigner = (() => {
                     fileInput.className = 'image-upload';
 
                     $content.append(fileInput);
-                }
-
-                // ✅ STEP 5: Final verification - ensure NO duplicate content
-                if (elementData.type === 'text') {
-                    const $content = $restoredElement.find('.element-content');
-
-                    // Count paragraphs to detect duplication
-                    const paragraphCount = $content.find('p, h1, h2, h3, h4, h5, h6').length;
-
-                    console.log(`📊 Element ${elementData.id}: ${paragraphCount} text blocks`);
                 }
             });
         });
@@ -1787,13 +1792,12 @@ const TemplateDesigner = (() => {
 
         const pageRect = $page[0].getBoundingClientRect();
 
-        const pagePaddingTop = 40;
-        const pagePaddingBottom = 40;
+        // ✅ FIX: Use actual padding values from CSS
+        const pagePaddingTop = parseFloat($page.css('padding-top')) || 20;
+        const pagePaddingBottom = parseFloat($page.css('padding-bottom')) || 20;
 
-        const availableBottom =
-            pageRect.top +
-            pageRect.height -
-            pagePaddingBottom;
+        // ✅ FIX: Calculate REAL available bottom boundary
+        const availableBottom = pageRect.top + pageRect.height - pagePaddingBottom;
 
         let $nextPage = $page.next('.page-container');
         if (!$nextPage.length) {
@@ -1801,19 +1805,27 @@ const TemplateDesigner = (() => {
             $nextPage = $page.next('.page-container');
         }
 
-        const $elements = $page.find('.doc-element');
+        const $elements = $page.find('.doc-element').filter(function () {
+            return $(this).css('position') !== 'absolute';
+        });
+
+        let hasOverflow = false;
 
         $elements.each(function (index) {
             const $el = $(this);
-            if ($el.css('position') === 'absolute') return true;
-
             const elRect = this.getBoundingClientRect();
 
-            // ✅ REAL overflow check
-            if (elRect.bottom > availableBottom) {
+            // ✅ FIX: More accurate overflow detection with threshold
+            const overflowThreshold = 5; // 5px threshold
+            const isOverflowing = elRect.bottom > (availableBottom + overflowThreshold);
+
+            if (isOverflowing) {
+                hasOverflow = true;
+
                 const remainingSpace = availableBottom - elRect.top;
 
-                if ($el.data('type') === 'text' && remainingSpace > 20) {
+                // ✅ FIX: Only split text if there's reasonable space (at least 50px)
+                if ($el.data('type') === 'text' && remainingSpace > 50) {
                     const split = splitTextElement($el, remainingSpace);
 
                     if (split.overflow) {
@@ -1826,38 +1838,78 @@ const TemplateDesigner = (() => {
                             .html(split.overflowContent)
                             .attr('contenteditable', 'true');
 
-                        $nextPage.append($newEl);
+                        $nextPage.prepend($newEl);
+
+                        // Move rest of elements
+                        $elements.slice(index + 1).each(function () {
+                            if ($(this).css('position') !== 'absolute') {
+                                $(this).detach().appendTo($nextPage);
+                            }
+                        });
                     } else {
-                        $el.detach().appendTo($nextPage);
+                        // Not enough content to split, move entire element
+                        $el.detach().prependTo($nextPage);
+
+                        // Move rest
+                        $elements.slice(index + 1).each(function () {
+                            if ($(this).css('position') !== 'absolute') {
+                                $(this).detach().appendTo($nextPage);
+                            }
+                        });
                     }
                 } else {
-                    $el.detach().appendTo($nextPage);
+                    // Move entire element to next page
+                    $el.detach().prependTo($nextPage);
+
+                    // Move rest
+                    $elements.slice(index + 1).each(function () {
+                        if ($(this).css('position') !== 'absolute') {
+                            $(this).detach().appendTo($nextPage);
+                        }
+                    });
                 }
 
-                // Move rest
-                $elements.slice(index + 1).each(function () {
-                    if ($(this).css('position') !== 'absolute') {
-                        $(this).detach().appendTo($nextPage);
-                    }
-                });
-
-                return false;
+                return false; // Break loop
             }
         });
 
-        requestAnimationFrame(() => {
-            handleTextPagination($nextPage.find('.doc-element').first());
+        if (hasOverflow) {
+            // ✅ CRITICAL: Remove extra space at bottom of first page
+            removePageBottomSpacing($page);
 
-            // ✅ FINAL layout fix — THIS removes the gap
-            normalizePageBottomSpacing($page);
-        });
+            // Recursively check next page
+            setTimeout(() => {
+                const $firstNextPageElement = $nextPage.find('.doc-element').first();
+                if ($firstNextPageElement.length) {
+                    handleTextPagination($firstNextPageElement);
+                }
+            }, 50);
+        }
 
         setTimeout(saveState, 120);
     };
 
 
-    // ✅ IMPROVED: Better text splitting with more aggressive line-by-line splitting
-    // ✅ FIXED: Better text splitting that splits ONLY when needed
+    // ✅ NEW: Function to remove excessive bottom spacing on a page
+    const removePageBottomSpacing = ($page) => {
+        // Find last non-absolute element
+        const $lastElement = $page.find('.doc-element').filter(function () {
+            return $(this).css('position') !== 'absolute';
+        }).last();
+
+        if ($lastElement.length) {
+            // Remove bottom margin from last element
+            const $content = $lastElement.find('.element-content');
+            $content.css('margin-bottom', '0');
+
+            // Remove bottom margin from last child inside content
+            $content.children().last().css('margin-bottom', '0');
+
+            console.log('✅ Removed bottom spacing from page');
+        }
+    };
+
+    // ✅ IMPROVED: Better text splitting with more accurate measurements
     const splitTextElement = ($element, availableSpace) => {
         const $content = $element.find('.element-content');
 
@@ -1866,6 +1918,7 @@ const TemplateDesigner = (() => {
         let currentHeight = 0;
         let splitOccurred = false;
 
+        // ✅ FIX: Create temporary container with EXACT same styles
         const $tempContainer = $('<div>').css({
             position: 'absolute',
             visibility: 'hidden',
@@ -1874,7 +1927,10 @@ const TemplateDesigner = (() => {
             fontSize: $content.css('font-size'),
             lineHeight: $content.css('line-height'),
             padding: $content.css('padding'),
-            boxSizing: 'border-box'
+            margin: $content.css('margin'),
+            boxSizing: 'border-box',
+            whiteSpace: 'pre-wrap',
+            wordWrap: 'break-word'
         }).appendTo('body');
 
         $content.children().each(function () {
@@ -1889,20 +1945,31 @@ const TemplateDesigner = (() => {
             $tempContainer.html($tempChild);
             const childHeight = $tempContainer[0].scrollHeight;
 
-            if (currentHeight + childHeight <= availableSpace) {
+            // ✅ FIX: Account for margins
+            const childMarginTop = parseFloat($child.css('margin-top')) || 0;
+            const childMarginBottom = parseFloat($child.css('margin-bottom')) || 0;
+            const totalChildHeight = childHeight + childMarginTop + childMarginBottom;
+
+            if (currentHeight + totalChildHeight <= availableSpace) {
                 remainingContent += this.outerHTML;
-                currentHeight += childHeight;
+                currentHeight += totalChildHeight;
             } else {
                 const remainingSpace = availableSpace - currentHeight;
 
-                if ($element.data('type') === 'text' && remainingSpace > 20) {
-                    const words = $child.html().split(/\s+/);
+                // ✅ FIX: Only try to split if we have at least 30px space
+                if ($element.data('type') === 'text' && remainingSpace > 30) {
+                    const text = $child.text();
+                    const words = text.split(/\s+/);
                     let fitCount = 0;
 
                     for (let i = 0; i < words.length; i++) {
-                        $tempChild.html(words.slice(0, i + 1).join(' '));
+                        const testText = words.slice(0, i + 1).join(' ');
+                        $tempChild.text(testText);
                         $tempContainer.html($tempChild);
-                        if (currentHeight + $tempContainer[0].scrollHeight <= availableSpace) {
+
+                        const testHeight = $tempContainer[0].scrollHeight + childMarginTop + childMarginBottom;
+
+                        if (currentHeight + testHeight <= availableSpace) {
                             fitCount = i + 1;
                         } else {
                             break;
@@ -1910,12 +1977,18 @@ const TemplateDesigner = (() => {
                     }
 
                     if (fitCount > 0 && fitCount < words.length) {
-                        remainingContent += $child.clone().html(words.slice(0, fitCount).join(' '))[0].outerHTML;
-                        overflowContent += $child.clone().html(words.slice(fitCount).join(' '))[0].outerHTML;
+                        // Split successful
+                        const fittingText = words.slice(0, fitCount).join(' ');
+                        const overflowText = words.slice(fitCount).join(' ');
+
+                        remainingContent += $child.clone().text(fittingText)[0].outerHTML;
+                        overflowContent += $child.clone().text(overflowText)[0].outerHTML;
                     } else {
+                        // Couldn't split, move entire element
                         overflowContent += this.outerHTML;
                     }
                 } else {
+                    // Not enough space to split, move entire element
                     overflowContent += this.outerHTML;
                 }
 
@@ -5267,12 +5340,23 @@ const TemplateDesigner = (() => {
             // ✅ NEW: Handle paste events to ensure pasted content is editable
             // ✅ FIXED: Paste handler that preserves cursor position
             // ✅ NEW: Handle paste events with immediate pagination check
+            // ✅ UPDATE: Improved paste handler
             $(document).on('paste', '[contenteditable="true"]', function (e) {
                 const $element = $(this).closest('.doc-element');
 
-                // Let the paste happen first, then check pagination
+                // Let the paste happen first
                 setTimeout(() => {
                     console.log('📋 Paste detected, checking pagination...');
+
+                    // ✅ NEW: Clean up any empty paragraphs created by paste
+                    $element.find('p').each(function () {
+                        const $p = $(this);
+                        if (!$p.text().trim() && !$p.find('img, br').length) {
+                            $p.remove();
+                        }
+                    });
+
+                    // Check pagination
                     handleTextPagination($element);
                     saveState();
                 }, 100);
