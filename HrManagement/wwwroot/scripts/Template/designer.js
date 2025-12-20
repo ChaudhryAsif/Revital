@@ -1543,7 +1543,7 @@ const TemplateDesigner = (() => {
     }
 
     // ✅ UPDATED: Check content height and add visual page breaks WITHOUT moving content
-    // ✅ OPTIMIZED: More responsive page break detection
+    // ✅ FIXED: Check content height and add visual page breaks WITHOUT moving content
     const checkAndAddPageBreaks = ($element) => {
         const $page = $element.closest('.page-container');
         if (!$page.length) {
@@ -1564,9 +1564,12 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        // ✅ IMPROVED: Get ALL content elements (paragraphs, headings, divs)
+        // ✅ Get the element's position on the page
+        const elementOffsetTop = $element.position().top;
+        console.log('📍 Element starts at:', elementOffsetTop, 'px from page top');
+
+        // ✅ Get ALL content elements (paragraphs, headings, divs)
         const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
-            // Only include elements that have actual text content or child elements
             return $(this).text().trim().length > 0 || $(this).children().length > 0;
         });
 
@@ -1577,7 +1580,8 @@ const TemplateDesigner = (() => {
 
         console.log('📊 Found', $textElements.length, 'text elements to check');
 
-        let currentHeight = 0;
+        // ✅ Start cumulative height from the element's position on the page
+        let currentHeight = elementOffsetTop;
         let separatorCount = 0;
 
         // ✅ Track page breaks to avoid duplicates
@@ -1594,32 +1598,30 @@ const TemplateDesigner = (() => {
 
             console.log(`📏 Element ${index + 1}: height = ${elHeight}px, cumulative = ${elementBottom}px, next page at ${nextPageStart}px`);
 
-            // ✅ If this element crosses the page boundary
-            if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
-                // ✅ Check if we already added a break at this position
+            // ✅ CRITICAL FIX: Only add page break if we're PAST the first page boundary
+            // AND the element crosses a page boundary
+            if (elementBottom > nextPageStart && currentHeight < nextPageStart && nextPageStart > AVAILABLE_HEIGHT) {
                 const breakKey = `${pageNumber}-${nextPageStart}`;
 
                 if (!pageBreaksAdded.has(breakKey)) {
                     console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
 
-                    // ✅ Insert separator
-                    // ✅ UPDATED: Add print styles to force page breaks
                     const separator = `
-    <div class="page-break-separator" data-page-break="true" 
-         style="position: relative; 
-                margin: 0; 
-                padding: 0;
-                border: none;
-                border-top: 2px dashed #ef4444; 
-                height: 0 !important; 
-                line-height: 0;
-                font-size: 0;
-                clear: both;
-                pointer-events: none;
-                overflow: visible;
-                page-break-after: always;">
-    </div>
-`;
+                    <div class="page-break-separator" data-page-break="true" 
+                         style="position: relative; 
+                                margin: 0; 
+                                padding: 0;
+                                border: none;
+                                border-top: 2px dashed #ef4444; 
+                                height: 0 !important; 
+                                line-height: 0;
+                                font-size: 0;
+                                clear: both;
+                                pointer-events: none;
+                                overflow: visible;
+                                page-break-after: always;">
+                    </div>
+                `;
 
                     console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
                     $textEl.before(separator);
