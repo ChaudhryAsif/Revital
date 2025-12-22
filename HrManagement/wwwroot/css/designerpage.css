@@ -1,34 +1,53 @@
-﻿/* ✅ CRITICAL: Ensure page break separators are ALWAYS visible */
+﻿/* ✅ UPDATED: Page break separator - MORE VISIBLE like original website */
 .page-break-separator {
-    position: relative !important;
-    margin: 30px 0 !important;
-    border-top: 3px dashed #ef4444 !important;
-    height: 60px !important;
+    position: absolute !important;
+    left: -20px !important; /* ✅ CHANGED: Closer to page (was -85px) */
+    width: 35px !important; /* Slightly narrower to fit */
+    height: auto !important;
+    background: transparent !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 6px 0 !important;
+    pointer-events: none !important;
+    z-index: 1000 !important;
     display: flex !important;
+    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    background: linear-gradient(to bottom, rgba(239, 68, 68, 0.05) 0%, rgba(239, 68, 68, 0.1) 50%, rgba(239, 68, 68, 0.05) 100%) !important;
-    z-index: 1 !important;
-    pointer-events: none !important;
-    visibility: visible !important;
-    opacity: 1 !important;
+    gap: 5px !important;
 }
 
-    .page-break-separator span {
-        position: absolute !important;
-        background: white !important;
-        padding: 6px 20px !important;
-        border: 2px solid #ef4444 !important;
-        border-radius: 6px !important;
-        font-size: 13px !important;
-        color: #ef4444 !important;
-        font-weight: 700 !important;
-        text-transform: uppercase !important;
-        letter-spacing: 1px !important;
-        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3) !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+    /* ✅ "PDF Page Break" text label - Compact */
+    .page-break-separator::before {
+        content: 'Pg Break';
+        font-size: 10px;
+        color: #6b7280;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+        background: #fff;
+        padding: 3px 8px;
+        border-radius: 3px;
+        border: 1px solid #d1d5db;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
+
+    /* ✅ Horizontal line underneath */
+    .page-break-separator::after {
+        content: '';
+        display: block !important;
+        width: 60px;
+        height: 2px;
+        background: #9ca3af;
+        border-radius: 1px;
+    }
+
+/* ✅ Ensure page container has proper positioning context */
+.page-container {
+    position: relative !important;
+    overflow: visible !important;
+}
 
 /* ✅ IMPROVED: Add Page Button - Better Design */
 #addPageBtn {

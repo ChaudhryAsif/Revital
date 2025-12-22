@@ -1542,7 +1542,7 @@ const TemplateDesigner = (() => {
         });
     }
 
-    // ✅ REAL FIX: Never add page break before or after heading/first content
+    // Around line 2053 - Update the checkAndAddPageBreaks function
     const checkAndAddPageBreaks = ($element) => {
         const $page = $element.closest('.page-container');
         if (!$page.length) {
@@ -1550,95 +1550,54 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        console.log('🔥 checkAndAddPageBreaks CALLED for page:', $page.attr('id'));
+        console.log('🔥 checkAndAddPageBreaks CALLED');
 
         // Remove existing page breaks first
-        const removedCount = $page.find('.page-break-separator').length;
         $page.find('.page-break-separator').remove();
-        console.log('🧹 Removed', removedCount, 'old separators');
 
         const $contentDiv = $element.find('.element-content');
-        if (!$contentDiv.length) {
-            console.error('❌ No element-content found');
-            return;
-        }
+        if (!$contentDiv.length) return;
 
-        // ✅ Get the element's position on the page
         const elementOffsetTop = $element.position().top;
-        console.log('📍 Element starts at:', elementOffsetTop, 'px from page top');
-
-        // ✅ Get ALL content elements (paragraphs, headings, divs)
         const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
             return $(this).text().trim().length > 0 || $(this).children().length > 0;
         });
 
-        if ($textElements.length === 0) {
-            console.log('⚠️ No text elements found');
-            return;
-        }
+        if ($textElements.length === 0) return;
 
-        console.log('📊 Found', $textElements.length, 'text elements to check');
-
-        // ✅ CRITICAL: Start from element's position on page
         let currentHeight = elementOffsetTop;
-        let separatorCount = 0;
         const pageBreaksAdded = new Set();
-
-        // ✅ CRITICAL FIX: Skip first TWO elements (Heading + "Add text to your document")
         const startFromIndex = Math.min(2, $textElements.length - 1);
 
-        console.log(`⏩ Skipping first ${startFromIndex} elements (heading + subtitle)`);
-
-        // ✅ Calculate height of skipped elements
+        // Calculate height of skipped elements
         for (let i = 0; i < startFromIndex; i++) {
             currentHeight += $textElements.eq(i).outerHeight(true);
         }
 
-        console.log(`📏 Starting from height: ${currentHeight}px (after skipping ${startFromIndex} elements)`);
-
-        // ✅ Iterate through remaining text elements
+        // Iterate through remaining text elements
         $textElements.each(function (index) {
-            // Skip first elements
-            if (index < startFromIndex) {
-                return; // Continue to next iteration
-            }
+            if (index < startFromIndex) return;
 
             const $textEl = $(this);
             const elHeight = $textEl.outerHeight(true);
-
             const elementBottom = currentHeight + elHeight;
             const pageNumber = Math.floor(currentHeight / AVAILABLE_HEIGHT);
             const nextPageStart = (pageNumber + 1) * AVAILABLE_HEIGHT;
 
-            console.log(`📏 Element ${index + 1}: height = ${elHeight}px, cumulative = ${elementBottom}px, next page at ${nextPageStart}px`);
-
-            // ✅ Add page break if element crosses a page boundary
+            // Add page break if element crosses a page boundary
             if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
                 const breakKey = `${pageNumber}-${nextPageStart}`;
 
                 if (!pageBreaksAdded.has(breakKey)) {
-                    console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
-
+                    // ✅ Create separator with minimal inline styles
                     const separator = `
                     <div class="page-break-separator" data-page-break="true" 
-                         style="position: relative; 
-                                margin: 0; 
-                                padding: 0;
-                                border: none;
-                                border-top: 2px dashed #ef4444; 
-                                height: 0 !important; 
-                                line-height: 0;
-                                font-size: 0;
-                                clear: both;
-                                pointer-events: none;
-                                overflow: visible;
-                                page-break-after: always;">
+                         style="top: ${nextPageStart - 15}px !important;">
                     </div>
                 `;
 
-                    console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
-                    $textEl.before(separator);
-                    separatorCount++;
+                    console.log('✅ INSERTING SEPARATOR at', nextPageStart, 'px');
+                    $page.append(separator);
                     pageBreaksAdded.add(breakKey);
                 }
             }
@@ -1646,18 +1605,14 @@ const TemplateDesigner = (() => {
             currentHeight += elHeight;
         });
 
-        console.log('✅ FINISHED: Added', separatorCount, 'separators');
-
-        // ✅ Adjust page container height
+        // Adjust page container height
         const totalHeight = $page[0].scrollHeight;
         if (totalHeight > A4_HEIGHT_PX) {
             $page.css('min-height', totalHeight + 'px');
-            console.log('📐 Page height adjusted to:', totalHeight + 'px');
         }
 
-        // ✅ Verification
-        const $separators = $page.find('.page-break-separator');
-        console.log('🔍 VERIFICATION: Found', $separators.length, 'separators in DOM');
+        // Verification
+        console.log('🔍 VERIFICATION: Found', $page.find('.page-break-separator').length, 'separators in DOM');
     };
 
     // Add this function after the showDeletePageConfirmation function
