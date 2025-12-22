@@ -2456,22 +2456,35 @@ const TemplateDesigner = (() => {
         const selection = window.getSelection();
 
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // ✅ FIX: Apply line-height to all block elements in selection
             const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
 
-            const span = document.createElement('span');
-            span.style.lineHeight = lineHeight;
-            span.style.display = 'inline-block';
+            // Get the parent element if container is a text node
+            const parentElement = container.nodeType === 3 ? container.parentElement : container;
 
-            const selectedContent = range.extractContents();
-            span.appendChild(selectedContent);
+            // Find all block-level elements in the selection
+            const $parent = $(parentElement).closest('.element-content');
+            const $blockElements = $parent.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
+                // Check if this element intersects with the selection
+                const elementRange = document.createRange();
+                elementRange.selectNode(this);
 
-            range.insertNode(span);
+                return range.compareBoundaryPoints(Range.START_TO_END, elementRange) > 0 &&
+                    range.compareBoundaryPoints(Range.END_TO_START, elementRange) < 0;
+            });
 
-            selection.removeAllRanges();
-            const newRange = document.createRange();
-            newRange.selectNodeContents(span);
-            selection.addRange(newRange);
+            // Apply line-height to each block element
+            $blockElements.each(function () {
+                $(this).css('line-height', lineHeight);
+            });
+
+            // Save the selection
+            if (selection.rangeCount > 0) {
+                savedSelection = selection.getRangeAt(0).cloneRange();
+            }
         } else {
+            // No selection - apply to focused element
             const focusedElement = document.activeElement;
             if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
                 $(focusedElement).css('line-height', lineHeight);
