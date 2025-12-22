@@ -7314,12 +7314,47 @@ const TemplateDesigner = (() => {
 
                         // Restore elements
                         pageData.Elements.forEach(elementData => {
-                            // Reconstruct element HTML
+                            // ✅ FIX: Reconstruct COMPLETE element HTML including toolbar
+                            let toolbarHtml = '';
+
+                            // Add toolbar based on element type
+                            if (['text', 'image', 'table', 'video'].includes(elementData.Type)) {
+                                toolbarHtml = `
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                    <i class="far fa-copy"></i>
+                </button>
+                <button class="element-toolbar-btn" data-action="move" title="Move">
+                    <i class="fas fa-arrows-alt"></i>
+                </button>
+                <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                    <i class="far fa-trash-alt"></i>
+                </button>
+            </div>
+            <div class="element-drag-handle">
+                <i class="fas fa-grip-vertical"></i>
+            </div>
+        `;
+                            } else if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.Type)) {
+                                // Fillable fields toolbar
+                                toolbarHtml = `
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+        `;
+                            }
+
+                            // Reconstruct element HTML with toolbar
                             const elementHtml = `
-                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
-                                ${elementData.Content}
-                            </div>
-                        `;
+        <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
+            ${toolbarHtml}
+            ${elementData.Content}
+        </div>
+    `;
+
                             $page.append(elementHtml);
 
                             // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
