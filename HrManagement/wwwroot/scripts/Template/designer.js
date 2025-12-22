@@ -7269,12 +7269,47 @@ const TemplateDesigner = (() => {
                         if (index === 0) {
                             $page = $('.page-container:first');
                         } else {
+                            const newPageId = `page-${pageData.PageNumber}`;
                             const newPage = `
-                            <div class="page-container" id="page-${pageData.PageNumber}" data-page="${pageData.PageNumber}">
-                            </div>
-                        `;
+        <div class="page-container" id="${newPageId}" data-page="${pageData.PageNumber}" 
+             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+            <!-- Three-dot menu for page deletion -->
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${newPageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${newPageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${newPageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
                             $('#addPageBtn').before(newPage);
-                            $page = $(`#page-${pageData.PageNumber}`);
+                            $page = $(`#${newPageId}`);
+
+                            // ✅ ADD: Attach drag/drop handlers
+                            const pageEl = document.getElementById(newPageId);
+                            pageEl.addEventListener('dragover', handleDragOver);
+                            pageEl.addEventListener('drop', handleDrop);
                         }
 
                         // Restore elements
@@ -7329,6 +7364,9 @@ const TemplateDesigner = (() => {
             } else {
                 throw new Error(result.Message || 'Failed to load template');
             }
+
+            reinitializePageMenuHandlers();
+
         } catch (error) {
             //hideSpinner();
             console.error('Load error:', error);
