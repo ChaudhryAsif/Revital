@@ -91,11 +91,11 @@ namespace HrManagement.Service
                             LastSeen =  GETDATE()
                             WHERE UserId = @UserId";
 
-                await connection.ExecuteAsync(sql, new
-                {
-                    UserId = userIdInt,
-                    IsOnline = isOnline
-                });
+                //await connection.ExecuteAsync(sql, new
+                //{
+                //    UserId = userIdInt,
+                //    IsOnline = isOnline
+                //});
             }
         }
         private async Task<List<string>> GetUserGroupIdsAsync(string userId)

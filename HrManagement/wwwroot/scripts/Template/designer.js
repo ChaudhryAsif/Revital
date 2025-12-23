@@ -1542,7 +1542,7 @@ const TemplateDesigner = (() => {
         });
     }
 
-    // ✅ REAL FIX: Never add page break before or after heading/first content
+    // Around line 2053 - Update the checkAndAddPageBreaks function
     const checkAndAddPageBreaks = ($element) => {
         const $page = $element.closest('.page-container');
         if (!$page.length) {
@@ -1550,95 +1550,54 @@ const TemplateDesigner = (() => {
             return;
         }
 
-        console.log('🔥 checkAndAddPageBreaks CALLED for page:', $page.attr('id'));
+        console.log('🔥 checkAndAddPageBreaks CALLED');
 
         // Remove existing page breaks first
-        const removedCount = $page.find('.page-break-separator').length;
         $page.find('.page-break-separator').remove();
-        console.log('🧹 Removed', removedCount, 'old separators');
 
         const $contentDiv = $element.find('.element-content');
-        if (!$contentDiv.length) {
-            console.error('❌ No element-content found');
-            return;
-        }
+        if (!$contentDiv.length) return;
 
-        // ✅ Get the element's position on the page
         const elementOffsetTop = $element.position().top;
-        console.log('📍 Element starts at:', elementOffsetTop, 'px from page top');
-
-        // ✅ Get ALL content elements (paragraphs, headings, divs)
         const $textElements = $contentDiv.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
             return $(this).text().trim().length > 0 || $(this).children().length > 0;
         });
 
-        if ($textElements.length === 0) {
-            console.log('⚠️ No text elements found');
-            return;
-        }
+        if ($textElements.length === 0) return;
 
-        console.log('📊 Found', $textElements.length, 'text elements to check');
-
-        // ✅ CRITICAL: Start from element's position on page
         let currentHeight = elementOffsetTop;
-        let separatorCount = 0;
         const pageBreaksAdded = new Set();
-
-        // ✅ CRITICAL FIX: Skip first TWO elements (Heading + "Add text to your document")
         const startFromIndex = Math.min(2, $textElements.length - 1);
 
-        console.log(`⏩ Skipping first ${startFromIndex} elements (heading + subtitle)`);
-
-        // ✅ Calculate height of skipped elements
+        // Calculate height of skipped elements
         for (let i = 0; i < startFromIndex; i++) {
             currentHeight += $textElements.eq(i).outerHeight(true);
         }
 
-        console.log(`📏 Starting from height: ${currentHeight}px (after skipping ${startFromIndex} elements)`);
-
-        // ✅ Iterate through remaining text elements
+        // Iterate through remaining text elements
         $textElements.each(function (index) {
-            // Skip first elements
-            if (index < startFromIndex) {
-                return; // Continue to next iteration
-            }
+            if (index < startFromIndex) return;
 
             const $textEl = $(this);
             const elHeight = $textEl.outerHeight(true);
-
             const elementBottom = currentHeight + elHeight;
             const pageNumber = Math.floor(currentHeight / AVAILABLE_HEIGHT);
             const nextPageStart = (pageNumber + 1) * AVAILABLE_HEIGHT;
 
-            console.log(`📏 Element ${index + 1}: height = ${elHeight}px, cumulative = ${elementBottom}px, next page at ${nextPageStart}px`);
-
-            // ✅ Add page break if element crosses a page boundary
+            // Add page break if element crosses a page boundary
             if (elementBottom > nextPageStart && currentHeight < nextPageStart) {
                 const breakKey = `${pageNumber}-${nextPageStart}`;
 
                 if (!pageBreaksAdded.has(breakKey)) {
-                    console.log(`🔴 Page break needed at ${nextPageStart}px (before element ${index + 1})`);
-
+                    // ✅ Create separator with minimal inline styles
                     const separator = `
                     <div class="page-break-separator" data-page-break="true" 
-                         style="position: relative; 
-                                margin: 0; 
-                                padding: 0;
-                                border: none;
-                                border-top: 2px dashed #ef4444; 
-                                height: 0 !important; 
-                                line-height: 0;
-                                font-size: 0;
-                                clear: both;
-                                pointer-events: none;
-                                overflow: visible;
-                                page-break-after: always;">
+                         style="top: ${nextPageStart - 15}px !important;">
                     </div>
                 `;
 
-                    console.log('🔴 INSERTING SEPARATOR before text element', index + 1);
-                    $textEl.before(separator);
-                    separatorCount++;
+                    console.log('✅ INSERTING SEPARATOR at', nextPageStart, 'px');
+                    $page.append(separator);
                     pageBreaksAdded.add(breakKey);
                 }
             }
@@ -1646,18 +1605,14 @@ const TemplateDesigner = (() => {
             currentHeight += elHeight;
         });
 
-        console.log('✅ FINISHED: Added', separatorCount, 'separators');
-
-        // ✅ Adjust page container height
+        // Adjust page container height
         const totalHeight = $page[0].scrollHeight;
         if (totalHeight > A4_HEIGHT_PX) {
             $page.css('min-height', totalHeight + 'px');
-            console.log('📐 Page height adjusted to:', totalHeight + 'px');
         }
 
-        // ✅ Verification
-        const $separators = $page.find('.page-break-separator');
-        console.log('🔍 VERIFICATION: Found', $separators.length, 'separators in DOM');
+        // Verification
+        console.log('🔍 VERIFICATION: Found', $page.find('.page-break-separator').length, 'separators in DOM');
     };
 
     // Add this function after the showDeletePageConfirmation function
@@ -2501,22 +2456,35 @@ const TemplateDesigner = (() => {
         const selection = window.getSelection();
 
         if (selection.rangeCount > 0 && !selection.isCollapsed) {
+            // ✅ FIX: Apply line-height to all block elements in selection
             const range = selection.getRangeAt(0);
+            const container = range.commonAncestorContainer;
 
-            const span = document.createElement('span');
-            span.style.lineHeight = lineHeight;
-            span.style.display = 'inline-block';
+            // Get the parent element if container is a text node
+            const parentElement = container.nodeType === 3 ? container.parentElement : container;
 
-            const selectedContent = range.extractContents();
-            span.appendChild(selectedContent);
+            // Find all block-level elements in the selection
+            const $parent = $(parentElement).closest('.element-content');
+            const $blockElements = $parent.find('h1, h2, h3, h4, h5, h6, p, div').filter(function () {
+                // Check if this element intersects with the selection
+                const elementRange = document.createRange();
+                elementRange.selectNode(this);
 
-            range.insertNode(span);
+                return range.compareBoundaryPoints(Range.START_TO_END, elementRange) > 0 &&
+                    range.compareBoundaryPoints(Range.END_TO_START, elementRange) < 0;
+            });
 
-            selection.removeAllRanges();
-            const newRange = document.createRange();
-            newRange.selectNodeContents(span);
-            selection.addRange(newRange);
+            // Apply line-height to each block element
+            $blockElements.each(function () {
+                $(this).css('line-height', lineHeight);
+            });
+
+            // Save the selection
+            if (selection.rangeCount > 0) {
+                savedSelection = selection.getRangeAt(0).cloneRange();
+            }
         } else {
+            // No selection - apply to focused element
             const focusedElement = document.activeElement;
             if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
                 $(focusedElement).css('line-height', lineHeight);
@@ -7032,8 +7000,18 @@ const TemplateDesigner = (() => {
 
             const pageData = {
                 PageNumber: pageNumber,
-                Elements: []
+                Elements: [],
+                PageBreaks: [] // ✅ ADD THIS
             };
+
+            // ✅ ADD: Collect page break separators
+            $page.find('.page-break-separator').each(function () {
+                const $separator = $(this);
+                pageData.PageBreaks.push({
+                    Top: $separator.css('top'),
+                    PageBreak: $separator.data('page-break')
+                });
+            });
 
             // Collect all elements in this page
             $page.find('.doc-element').each(function () {
@@ -7102,7 +7080,7 @@ const TemplateDesigner = (() => {
             pages.push(pageData);
         });
 
-        //console.log('📄 Collected pages:', pages.length);
+        console.log('📄 Collected pages with page breaks:', pages.length);
         return pages;
     };
 
@@ -7284,24 +7262,107 @@ const TemplateDesigner = (() => {
                         if (index === 0) {
                             $page = $('.page-container:first');
                         } else {
+                            const newPageId = `page-${pageData.PageNumber}`;
                             const newPage = `
-                            <div class="page-container" id="page-${pageData.PageNumber}" data-page="${pageData.PageNumber}">
-                            </div>
-                        `;
+        <div class="page-container" id="${newPageId}" data-page="${pageData.PageNumber}" 
+             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+            <!-- Three-dot menu for page deletion -->
+            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                <button class="page-menu-btn" 
+                        data-page-id="${newPageId}"
+                        title="Page options"
+                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                               display: flex; align-items: center; justify-content: center;
+                               transition: all 0.2s; font-size: 18px; font-weight: bold;
+                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
+                    ⋮
+                </button>
+                <div class="page-dropdown-menu" 
+                     data-page-id="${newPageId}"
+                     style="display: none; position: absolute; right: 0; top: 100%;
+                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                            min-width: 150px; margin-top: 4px;">
+                    <button class="page-delete-option" 
+                            data-page-id="${newPageId}"
+                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
+                        Delete Page
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
                             $('#addPageBtn').before(newPage);
-                            $page = $(`#page-${pageData.PageNumber}`);
+                            $page = $(`#${newPageId}`);
+
+                            // ✅ ADD: Attach drag/drop handlers
+                            const pageEl = document.getElementById(newPageId);
+                            pageEl.addEventListener('dragover', handleDragOver);
+                            pageEl.addEventListener('drop', handleDrop);
                         }
 
                         // Restore elements
                         pageData.Elements.forEach(elementData => {
-                            // Reconstruct element HTML
+                            // ✅ FIX: Reconstruct COMPLETE element HTML including toolbar
+                            let toolbarHtml = '';
+
+                            // Add toolbar based on element type
+                            if (['text', 'image', 'table', 'video'].includes(elementData.Type)) {
+                                toolbarHtml = `
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                    <i class="far fa-copy"></i>
+                </button>
+                <button class="element-toolbar-btn" data-action="move" title="Move">
+                    <i class="fas fa-arrows-alt"></i>
+                </button>
+                <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                    <i class="far fa-trash-alt"></i>
+                </button>
+            </div>
+            <div class="element-drag-handle">
+                <i class="fas fa-grip-vertical"></i>
+            </div>
+        `;
+                            } else if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.Type)) {
+                                // Fillable fields toolbar
+                                toolbarHtml = `
+            <div class="element-toolbar">
+                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+            </div>
+            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+        `;
+                            }
+
+                            // Reconstruct element HTML with toolbar
                             const elementHtml = `
-                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" data-signer="${elementData.Email}"  data-signer-name="${elementData.Name}" style="${elementData.Styles}">
-                                ${elementData.Content}
-                            </div>
-                        `;
+        <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
+            ${toolbarHtml}
+            ${elementData.Content}
+        </div>
+    `;
+
                             $page.append(elementHtml);
 
+                            // ✅ ADD: Restore page break separators
+                            if (pageData.PageBreaks && pageData.PageBreaks.length > 0) {
+                                pageData.PageBreaks.forEach(breakData => {
+                                                            const separator = `
+                                    <div class="page-break-separator" data-page-break="true" 
+                                         style="top: ${breakData.Top} !important;">
+                                    </div>
+                                `;
+                                    $page.append(separator);
+                                });
+
+                                console.log(`✅ Restored ${pageData.PageBreaks.length} page breaks for page ${pageData.PageNumber}`);
+                            }
                             // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
                             const $restoredElement = $page.find(`#${elementData.Id}`);
 
@@ -7344,6 +7405,30 @@ const TemplateDesigner = (() => {
             } else {
                 throw new Error(result.Message || 'Failed to load template');
             }
+
+            reinitializePageMenuHandlers();
+
+            // ✅ NEW: Recalculate page breaks after loading
+            setTimeout(() => {
+                console.log('📏 Recalculating page breaks for loaded template...');
+
+                let textElementsFound = 0;
+
+                $('.page-container').each(function () {
+                    const $page = $(this);
+
+                    $page.find('.doc-element[data-type="text"]').each(function () {
+                        const $textElement = $(this);
+                        textElementsFound++;
+
+                        console.log(`🔍 Checking pagination for: ${$textElement.attr('id')}`);
+                        checkAndAddPageBreaks($textElement);
+                    });
+                });
+
+                console.log(`✅ Page breaks recalculated for ${textElementsFound} text elements`);
+            }, 500);
+
         } catch (error) {
             //hideSpinner();
             console.error('Load error:', error);
