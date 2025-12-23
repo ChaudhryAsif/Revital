@@ -1161,12 +1161,22 @@ const TemplateDesigner = (() => {
         // Add these to initEventListeners function
 
         // ✅ Text field signer dropdown change
+        // ✅ UPDATED: Text field signer dropdown change with status badges
         $(document).on('change', '#textFieldSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
-            const signer = $(this).val();
-            $(selectedElement).data('signer', signer);
-            updateTextFieldLabel(signer);
+            const signerEmail = $(this).val();
+            $(selectedElement).data('signer', signerEmail);
+
+            // Get the recipient name from the selected option
+            const selectedOption = $(this).find('option:selected');
+            const recipientName = selectedOption.data('name') || selectedOption.text();
+
+            // Update label with actual recipient name
+            $(selectedElement).find('.textfield-label').text(recipientName);
+
+            // ✅ NEW: Update status badges dynamically
+            updateTextFieldStatusBadges(signerEmail);
 
             setTimeout(() => saveState(), 100);
         });
@@ -6148,17 +6158,16 @@ const TemplateDesigner = (() => {
         };
     })();
 
-    // ✅ NEW: Load text field properties
+    // ✅ UPDATED: Load text field properties with recipient list
     const loadTextFieldProperties = (element) => {
         const $element = $(element);
-        const userId = $element.data('signer') || '';
+        const signerEmail = $element.data('signer') || '';
         const required = $element.data('required') === 'true' || $element.data('required') === true;
         const placeholder = $element.find('.textfield-placeholder').text() || 'Enter value';
 
         // ✅ CRITICAL FIX: Get custom values from BOTH sources
         let customValues = $element.data('custom-values');
 
-        // If jQuery data() returns undefined, try parsing from attribute
         if (!customValues || !Array.isArray(customValues)) {
             const customValuesAttr = $element.attr('data-custom-values');
             console.log('📋 Attempting to load from attribute:', customValuesAttr);
@@ -6167,7 +6176,6 @@ const TemplateDesigner = (() => {
                 try {
                     customValues = JSON.parse(customValuesAttr);
 
-                    // ✅ CRITICAL: Re-set as jQuery data for future access
                     if (Array.isArray(customValues)) {
                         $element.data('custom-values', customValues);
                         console.log('✅ Successfully parsed and restored custom values:', customValues);
@@ -6185,13 +6193,14 @@ const TemplateDesigner = (() => {
 
         console.log('📋 Final custom values:', customValues);
 
-        // Load users if not already loaded
-        if (!usersCache) {
-            loadUsers();
-        }
+        // ✅ NEW: Populate dropdown from recipients instead of all users
+        populateTextFieldRecipientDropdown();
 
         // Update dropdown
-        $('#textFieldSigner').val(userId);
+        $('#textFieldSigner').val(signerEmail);
+
+        // ✅ NEW: Update status badges dynamically
+        updateTextFieldStatusBadges(signerEmail);
 
         // Update placeholder (only show raw placeholder if no custom values)
         if (customValues.length === 0) {
@@ -6240,13 +6249,52 @@ const TemplateDesigner = (() => {
         }
 
         // Update signer label
-        updateTextFieldLabel(userId);
+        updateTextFieldLabel(signerEmail);
 
         // Update required badge
         if (required) {
             $element.find('.required-badge').show();
         } else {
             $element.find('.required-badge').hide();
+        }
+    };
+
+    // ✅ NEW: Populate text field dropdown from recipient list
+    const populateTextFieldRecipientDropdown = () => {
+        const $dropdown = $('#textFieldSigner');
+
+        // Clear existing options
+        $dropdown.empty();
+
+        // Add default option
+        $dropdown.append('<option value="">-- Select Recipient --</option>');
+
+        // Get recipients from RecipientsModule
+        if (window.RecipientsModule && typeof window.RecipientsModule.getRecipients === 'function') {
+            const recipients = window.RecipientsModule.getRecipients();
+
+            if (recipients && recipients.length > 0) {
+                console.log('✅ Populating text field dropdown with', recipients.length, 'recipients');
+
+                recipients.forEach(recipient => {
+                    const displayName = recipient.Name || recipient.Email;
+                    const email = recipient.Email || '';
+
+                    $dropdown.append(`
+                    <option value="${email}" 
+                            data-name="${displayName}"
+                            data-email="${email}">
+                        ${displayName} (${email})
+                    </option>
+                `);
+                });
+            } else {
+                console.warn('⚠️ No recipients found');
+                $dropdown.append('<option value="" disabled>No recipients added yet</option>');
+            }
+        } else {
+            console.error('❌ RecipientsModule not available');
+            $dropdown.append('<option value="" disabled>Recipient module not loaded</option>');
         }
     };
 
@@ -6266,19 +6314,21 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ NEW: Update text field label based on signer
-    const updateTextFieldLabel = (userIdOrName) => {
+    // ✅ UPDATED: Update text field label based on signer email
+    const updateTextFieldLabel = (signerEmail) => {
         if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
         let labelText = 'Contact';
 
-        // If it's a user ID, get the name from cache
-        if (usersCache && !isNaN(userIdOrName)) {
-            const user = usersCache.find(u => u.UserId == userIdOrName);
-            if (user) {
-                labelText = user.FullName || user.UserName || user.Email;
+        // Get recipient from RecipientsModule
+        if (window.RecipientsModule && window.RecipientsModule.getRecipients) {
+            const recipients = window.RecipientsModule.getRecipients();
+            const recipient = recipients.find(r => r.Email === signerEmail);
+
+            if (recipient) {
+                labelText = recipient.Name || recipient.Email;
+                console.log('✅ Updated text field label with recipient name:', labelText);
             }
-        } else if (userIdOrName) {
-            labelText = userIdOrName;
         }
 
         $(selectedElement).find('.textfield-label').text(labelText);
@@ -6794,6 +6844,58 @@ const TemplateDesigner = (() => {
         $badgesContainer.html(badgesHtml);
 
         //console.log('✅ Status badges updated:', { signerEmail, isPrimary });
+    };
+
+    // ✅ NEW: Function to update text field status badges
+    const updateTextFieldStatusBadges = (signerEmail) => {
+        // Get recipients from RecipientsModule
+        const recipients = window.RecipientsModule?.getRecipients() || [];
+
+        // Find the selected recipient by email
+        const selectedRecipient = recipients.find(r => r.Email === signerEmail);
+
+        // Get the container for status badges
+        const $badgesContainer = $('.textfield-status-badges');
+
+        // Clear existing badges
+        $badgesContainer.empty();
+
+        if (!selectedRecipient) {
+            // No recipient selected - show default "Contact" badge
+            $badgesContainer.html(`
+            <span class="status-badge status-contact" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500;">
+                Contact
+            </span>
+        `);
+            return;
+        }
+
+        // ✅ Check if this recipient is primary
+        const isPrimary = selectedRecipient.IsPrimary === true ||
+            selectedRecipient.Email === window.RecipientsModule.getPrimaryEmail?.();
+
+        // Build badges HTML
+        let badgesHtml = '';
+
+        if (isPrimary) {
+            badgesHtml += `
+            <span class="status-badge status-primary" style="padding: 2px 8px; background: #dbeafe; border: 1px solid #93c5fd; border-radius: 10px; font-size: 11px; color: #1e40af; font-weight: 500;">
+                Primary
+            </span>
+        `;
+        }
+
+        // All recipients are signers
+        badgesHtml += `
+        <span class="status-badge status-signer" style="padding: 2px 8px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; font-size: 11px; color: #92400e; font-weight: 500;">
+            Signer
+        </span>
+    `;
+
+        // Apply badges
+        $badgesContainer.html(badgesHtml);
+
+        console.log('✅ Text field status badges updated:', { signerEmail, isPrimary });
     };
 
     // ✅ NEW: Update signer label in the element
@@ -7583,71 +7685,71 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ ADD: Load users from database
-    const loadUsers = async (forceRefresh = false) => {
-        try {
-            // Use cache if available and not forcing refresh
-            if (usersCache && !forceRefresh) {
-                populateUserDropdown(usersCache);
-                return usersCache;
-            }
+    //const loadUsers = async (forceRefresh = false) => {
+    //    try {
+    //        // Use cache if available and not forcing refresh
+    //        if (usersCache && !forceRefresh) {
+    //            populateUserDropdown(usersCache);
+    //            return usersCache;
+    //        }
 
-            console.log('📡 Fetching users from database...');
+    //        console.log('📡 Fetching users from database...');
 
-            const response = await fetch('/api/UserAPI/GetUsers');
-            const result = await response.json();
+    //        const response = await fetch('/api/UserAPI/GetUsers');
+    //        const result = await response.json();
 
-            if (response.ok && result.StatusCode === 200) {
-                usersCache = result.Users;
-                console.log('✅ Users loaded:', usersCache.length);
+    //        if (response.ok && result.StatusCode === 200) {
+    //            usersCache = result.Users;
+    //            console.log('✅ Users loaded:', usersCache.length);
 
-                populateUserDropdown(usersCache);
-                return usersCache;
-            } else {
-                throw new Error(result.Message || 'Failed to load users');
-            }
-        } catch (error) {
-            console.error('❌ Error loading users:', error);
+    //            populateUserDropdown(usersCache);
+    //            return usersCache;
+    //        } else {
+    //            throw new Error(result.Message || 'Failed to load users');
+    //        }
+    //    } catch (error) {
+    //        console.error('❌ Error loading users:', error);
 
-            if (typeof toastr !== 'undefined') {
-                toastr.error('Failed to load users from database');
-            }
+    //        if (typeof toastr !== 'undefined') {
+    //            toastr.error('Failed to load users from database');
+    //        }
 
-            return [];
-        }
-    };
+    //        return [];
+    //    }
+    //};
 
     // ✅ ADD: Populate user dropdown
-    const populateUserDropdown = (users) => {
-        const $dropdown = $('#textFieldSigner');
+    //const populateUserDropdown = (users) => {
+    //    const $dropdown = $('#textFieldSigner');
 
-        // Clear existing options except the first one
-        $dropdown.find('option:not(:first)').remove();
+    //    // Clear existing options except the first one
+    //    $dropdown.find('option:not(:first)').remove();
 
-        if (!users || users.length === 0) {
-            $dropdown.append('<option value="" disabled>No users available</option>');
-            return;
-        }
+    //    if (!users || users.length === 0) {
+    //        $dropdown.append('<option value="" disabled>No users available</option>');
+    //        return;
+    //    }
 
-        // Add users to dropdown
-        users.forEach(user => {
-            const displayName = user.FullName || user.UserName || user.Email;
+    //    // Add users to dropdown
+    //    users.forEach(user => {
+    //        const displayName = user.FullName || user.UserName || user.Email;
 
-            $dropdown.append(`
-            <option value="${user.UserId}" 
-                    data-email="${user.Email || ''}"
-                    data-username="${user.UserName || ''}"
-                    data-fullname="${user.FullName || ''}"
-                    data-firstname="${user.FirstName || ''}"
-                    data-lastname="${user.LastName || ''}"
-                    data-phone="${user.Phone || ''}"
-                    data-department="${user.Department || ''}">
-                ${displayName} ${user.Email ? '(' + user.Email + ')' : ''}
-            </option>
-        `);
-        });
+    //        $dropdown.append(`
+    //        <option value="${user.UserId}" 
+    //                data-email="${user.Email || ''}"
+    //                data-username="${user.UserName || ''}"
+    //                data-fullname="${user.FullName || ''}"
+    //                data-firstname="${user.FirstName || ''}"
+    //                data-lastname="${user.LastName || ''}"
+    //                data-phone="${user.Phone || ''}"
+    //                data-department="${user.Department || ''}">
+    //            ${displayName} ${user.Email ? '(' + user.Email + ')' : ''}
+    //        </option>
+    //    `);
+    //    });
 
-        console.log('✅ User dropdown populated with', users.length, 'users');
-    };
+    //    console.log('✅ User dropdown populated with', users.length, 'users');
+    //};
 
     // ✅ ADD: Load custom fields from database
     const loadCustomFields = async () => {
@@ -7765,17 +7867,19 @@ const TemplateDesigner = (() => {
         });
 
         // Text field signer dropdown change
+        // ✅ UPDATED: Text field signer dropdown change
         $(document).off('change.textFieldSigner').on('change.textFieldSigner', '#textFieldSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
-            const userId = $(this).val();
-            const $option = $(this).find('option:selected');
-            const userName = $option.data('username') || $option.text();
+            const signerEmail = $(this).val();
+            $(selectedElement).data('signer', signerEmail);
 
-            $(selectedElement).data('signer', userId);
-            $(selectedElement).data('signer-name', userName);
+            // Get the recipient name from the selected option
+            const selectedOption = $(this).find('option:selected');
+            const recipientName = selectedOption.data('name') || selectedOption.text();
 
-            updateTextFieldLabel(userName);
+            // Update label with actual recipient name
+            $(selectedElement).find('.textfield-label').text(recipientName);
 
             setTimeout(() => saveState(), 100);
         });
@@ -7988,8 +8092,8 @@ const TemplateDesigner = (() => {
         // Initialize text field event handlers
         initTextFieldEventHandlers();
 
-        // Load users on page load
-        loadUsers();
+        //// Load users on page load
+        //loadUsers();
     });
 
     // Update publish button handler
