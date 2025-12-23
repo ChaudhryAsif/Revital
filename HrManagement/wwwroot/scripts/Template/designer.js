@@ -7497,32 +7497,32 @@ const TemplateDesigner = (() => {
                                 });
                             }
 
-                            // ✅ CRITICAL FIX: Restore text-field specific data
-                            if (elementData.Type === 'text-field' && elementData.Data) {
+                            // ✅ FIXED: Around line 7391 in designer.js - Update loadTemplate function
+                            if (elementData.Type === 'text-field' && elementData.Properties) {
                                 // ✅ 1. Restore signer
-                                if (elementData.Data.signer) {
-                                    $restoredElement.data('signer', elementData.Data.signer);
-                                    $restoredElement.attr('data-signer', elementData.Data.signer);
+                                if (elementData.Properties.signer) {
+                                    $restoredElement.data('signer', elementData.Properties.signer);
+                                    $restoredElement.attr('data-signer', elementData.Properties.signer);
                                 }
 
                                 // ✅ 2. Restore required
-                                if (elementData.Data.required !== undefined) {
-                                    $restoredElement.data('required', elementData.Data.required);
-                                    $restoredElement.attr('data-required', elementData.Data.required);
+                                if (elementData.Properties.required !== undefined) {
+                                    $restoredElement.data('required', elementData.Properties.required);
+                                    $restoredElement.attr('data-required', elementData.Properties.required);
                                 }
 
                                 // ✅ 3. CRITICAL: Restore custom-values with BOTH methods
-                                if (elementData.Data.customValues && Array.isArray(elementData.Data.customValues) && elementData.Data.customValues.length > 0) {
+                                if (elementData.Properties.customValues && Array.isArray(elementData.Properties.customValues) && elementData.Properties.customValues.length > 0) {
                                     // Method 1: Set as jQuery data
-                                    $restoredElement.data('custom-values', elementData.Data.customValues);
+                                    $restoredElement.data('custom-values', elementData.Properties.customValues);
 
                                     // Method 2: Set as HTML attribute
-                                    $restoredElement.attr('data-custom-values', JSON.stringify(elementData.Data.customValues));
+                                    $restoredElement.attr('data-custom-values', JSON.stringify(elementData.Properties.customValues));
 
-                                    console.log('✅ Restored linked fields for:', elementData.Id, elementData.Data.customValues);
+                                    console.log('✅ Restored linked fields for:', elementData.Id, elementData.Properties.customValues);
 
                                     // ✅ 4. Update the placeholder to show linked fields
-                                    const placeholderText = elementData.Data.customValues.map(v => `{{${v}}}`).join(', ');
+                                    const placeholderText = elementData.Properties.customValues.map(v => `{{${v}}}`).join(', ');
                                     $restoredElement.find('.textfield-placeholder')
                                         .text(placeholderText)
                                         .css({
@@ -7530,10 +7530,10 @@ const TemplateDesigner = (() => {
                                             'font-size': '10px',
                                             'color': '#1e40af'
                                         });
-                                } else if (elementData.Data.placeholder) {
+                                } else if (elementData.Properties.placeholder) {
                                     // No custom values - show normal placeholder
                                     $restoredElement.find('.textfield-placeholder')
-                                        .text(elementData.Data.placeholder)
+                                        .text(elementData.Properties.placeholder)
                                         .css({
                                             'font-style': 'normal',
                                             'font-size': '11px'

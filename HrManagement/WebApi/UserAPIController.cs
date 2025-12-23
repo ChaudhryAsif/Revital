@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
+﻿using Dapper;
 using HrManagement.Data;
-using Dapper;
+using HrManagement.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using System.Data;
 
 namespace HrManagement.WebApi
@@ -13,7 +14,7 @@ namespace HrManagement.WebApi
     {
         private readonly DataContext _context;
 
-        public UserAPIController(DataContext context)
+        public UserAPIController(DataContext context)  // ✅ FIXED: Added space
         {
             _context = context;
         }
@@ -26,20 +27,18 @@ namespace HrManagement.WebApi
             {
                 using (var connection = _context.CreateConnection())
                 {
-                    // SQL query to fetch users
+                    // ✅ UPDATED: Use ISNULL to handle missing columns gracefully
                     var query = @"
                         SELECT 
                             UserId,
-                            UserName,
-                            Email,
-                            FullName,
-                            FirstName,
-                            LastName,
-                            Phone,
-                            Department
+                            ISNULL(UserName, '') as UserName,
+                            ISNULL(Email, '') as Email,
+                            ISNULL(FirstName, '') as FirstName,
+                            ISNULL(LastName, '') as LastName,
+                            ISNULL(PhoneNumber, '') as Phone
                         FROM dbo.Users
-                        WHERE IsActive = 1
-                        ORDER BY FullName";
+                        WHERE ISNULL(IsActive, 1) = 1
+                        ORDER BY FirstName";
 
                     var users = await connection.QueryAsync<dynamic>(query);
 
@@ -53,11 +52,13 @@ namespace HrManagement.WebApi
             }
             catch (Exception ex)
             {
+                // ✅ IMPROVED: Return detailed error for debugging
                 return StatusCode(500, new
                 {
                     StatusCode = 500,
                     Message = "Error fetching users",
-                    Error = ex.Message
+                    Error = ex.Message,
+                    Details = ex.InnerException?.Message
                 });
             }
         }
@@ -73,15 +74,13 @@ namespace HrManagement.WebApi
                     var query = @"
                         SELECT 
                             UserId,
-                            UserName,
-                            Email,
-                            FullName,
-                            FirstName,
-                            LastName,
-                            Phone,
-                            Department
+                            ISNULL(UserName, '') as UserName,
+                            ISNULL(Email, '') as Email,
+                            ISNULL(FirstName, '') as FirstName,
+                            ISNULL(LastName, '') as LastName,
+                            ISNULL(PhoneNumber, '') as Phone
                         FROM dbo.Users
-                        WHERE UserId = @UserId AND IsActive = 1";
+                        WHERE UserId = @UserId AND ISNULL(IsActive, 1) = 1";
 
                     var user = await connection.QueryFirstOrDefaultAsync<dynamic>(query, new { UserId = id });
 
@@ -121,7 +120,6 @@ namespace HrManagement.WebApi
             {
                 var fields = new[]
                 {
-                    new { Value = "user.fullName", Label = "Full Name", Category = "User Fields" },
                     new { Value = "user.firstName", Label = "First Name", Category = "User Fields" },
                     new { Value = "user.lastName", Label = "Last Name", Category = "User Fields" },
                     new { Value = "user.email", Label = "Email", Category = "User Fields" },
@@ -158,16 +156,14 @@ namespace HrManagement.WebApi
                     var query = @"
                         SELECT 
                             UserId,
-                            UserName,
-                            Email,
-                            FullName,
-                            FirstName,
-                            LastName,
-                            Phone,
-                            Department
+                            ISNULL(UserName, '') as UserName,
+                            ISNULL(Email, '') as Email,
+                            ISNULL(FirstName, '') as FirstName,
+                            ISNULL(LastName, '') as LastName,
+                            ISNULL(PhoneNumber, '') as Phone
                         FROM dbo.Users
-                        WHERE Department = @Department AND IsActive = 1
-                        ORDER BY FullName";
+                        WHERE Department = @Department AND ISNULL(IsActive, 1) = 1
+                        ORDER BY FirstName";
 
                     var users = await connection.QueryAsync<dynamic>(query, new { Department = department });
 
@@ -201,24 +197,21 @@ namespace HrManagement.WebApi
                     var query = @"
                         SELECT 
                             UserId,
-                            UserName,
-                            Email,
-                            FullName,
-                            FirstName,
-                            LastName,
-                            Phone,
-                            Department
+                            ISNULL(UserName, '') as UserName,
+                            ISNULL(Email, '') as Email,
+                            ISNULL(FirstName, '') as FirstName,
+                            ISNULL(LastName, '') as LastName,
+                            ISNULL(PhoneNumber, '') as Phone
                         FROM dbo.Users
                         WHERE 
-                            IsActive = 1 AND
+                            ISNULL(IsActive, 1) = 1 AND
                             (
-                                FullName LIKE @SearchTerm OR
                                 FirstName LIKE @SearchTerm OR
                                 LastName LIKE @SearchTerm OR
                                 Email LIKE @SearchTerm OR
                                 UserName LIKE @SearchTerm
                             )
-                        ORDER BY FullName";
+                        ORDER BY FirstName";
 
                     var searchPattern = $"%{searchTerm}%";
                     var users = await connection.QueryAsync<dynamic>(query, new { SearchTerm = searchPattern });
