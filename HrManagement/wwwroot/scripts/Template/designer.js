@@ -7000,8 +7000,18 @@ const TemplateDesigner = (() => {
 
             const pageData = {
                 PageNumber: pageNumber,
-                Elements: []
+                Elements: [],
+                PageBreaks: [] // ✅ ADD THIS
             };
+
+            // ✅ ADD: Collect page break separators
+            $page.find('.page-break-separator').each(function () {
+                const $separator = $(this);
+                pageData.PageBreaks.push({
+                    Top: $separator.css('top'),
+                    PageBreak: $separator.data('page-break')
+                });
+            });
 
             // Collect all elements in this page
             $page.find('.doc-element').each(function () {
@@ -7070,7 +7080,7 @@ const TemplateDesigner = (() => {
             pages.push(pageData);
         });
 
-        //console.log('📄 Collected pages:', pages.length);
+        console.log('📄 Collected pages with page breaks:', pages.length);
         return pages;
     };
 
@@ -7325,6 +7335,19 @@ const TemplateDesigner = (() => {
 
                             $page.append(elementHtml);
 
+                            // ✅ ADD: Restore page break separators
+                            if (pageData.PageBreaks && pageData.PageBreaks.length > 0) {
+                                pageData.PageBreaks.forEach(breakData => {
+                                                            const separator = `
+                                    <div class="page-break-separator" data-page-break="true" 
+                                         style="top: ${breakData.Top} !important;">
+                                    </div>
+                                `;
+                                    $page.append(separator);
+                                });
+
+                                console.log(`✅ Restored ${pageData.PageBreaks.length} page breaks for page ${pageData.PageNumber}`);
+                            }
                             // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
                             const $restoredElement = $page.find(`#${elementData.Id}`);
 
@@ -7369,6 +7392,27 @@ const TemplateDesigner = (() => {
             }
 
             reinitializePageMenuHandlers();
+
+            // ✅ NEW: Recalculate page breaks after loading
+            setTimeout(() => {
+                console.log('📏 Recalculating page breaks for loaded template...');
+
+                let textElementsFound = 0;
+
+                $('.page-container').each(function () {
+                    const $page = $(this);
+
+                    $page.find('.doc-element[data-type="text"]').each(function () {
+                        const $textElement = $(this);
+                        textElementsFound++;
+
+                        console.log(`🔍 Checking pagination for: ${$textElement.attr('id')}`);
+                        checkAndAddPageBreaks($textElement);
+                    });
+                });
+
+                console.log(`✅ Page breaks recalculated for ${textElementsFound} text elements`);
+            }, 500);
 
         } catch (error) {
             //hideSpinner();
