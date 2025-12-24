@@ -562,6 +562,19 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
+                    // ✅ ADD THIS: Update template to published status
+                    var publishTemplateQuery = @"
+                UPDATE Templates 
+                SET IsPublished = 1, 
+                    ModifiedDate = @ModifiedDate 
+                WHERE Id = @TemplateId AND IsActive = 1";
+
+                    await connection.ExecuteAsync(publishTemplateQuery, new
+                    {
+                        TemplateId = templateId,
+                        ModifiedDate = DateTime.Now
+                    });
+
                     // Get template info
                     var templateQuery = "SELECT Name FROM Templates WHERE Id = @TemplateId AND IsActive = 1";
                     var templateName = await connection.QueryFirstOrDefaultAsync<string>(templateQuery, new { TemplateId = templateId });
@@ -643,8 +656,8 @@ namespace HrManagement.Controllers
                     {
                         StatusCode = 200,
                         Message = emailSent
-                            ? $"Signature workflow started. Email sent to {firstRecipient.Name}"
-                            : $"Signature workflow started. Failed to send email to {firstRecipient.Name}",
+                            ? $"Template published and signature workflow started. Email sent to {firstRecipient.Name}"
+                            : $"Template published and signature workflow started. Failed to send email to {firstRecipient.Name}",
                         CurrentRecipient = firstRecipient,
                         EmailSent = emailSent
                     });
