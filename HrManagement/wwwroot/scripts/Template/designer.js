@@ -6159,18 +6159,18 @@ const TemplateDesigner = (() => {
     })();
 
     // ✅ UPDATED: Load text field properties with recipient list
+    // ✅ UPDATED: Load text field properties with auto-linking check
     const loadTextFieldProperties = (element) => {
         const $element = $(element);
         const signerEmail = $element.data('signer') || '';
         const required = $element.data('required') === 'true' || $element.data('required') === true;
         const placeholder = $element.find('.textfield-placeholder').text() || 'Enter value';
 
-        // ✅ CRITICAL FIX: Get custom values from BOTH sources
+        // ✅ Get custom values
         let customValues = $element.data('custom-values');
 
         if (!customValues || !Array.isArray(customValues)) {
             const customValuesAttr = $element.attr('data-custom-values');
-            console.log('📋 Attempting to load from attribute:', customValuesAttr);
 
             if (customValuesAttr && customValuesAttr !== 'undefined') {
                 try {
@@ -6178,7 +6178,6 @@ const TemplateDesigner = (() => {
 
                     if (Array.isArray(customValues)) {
                         $element.data('custom-values', customValues);
-                        console.log('✅ Successfully parsed and restored custom values:', customValues);
                     } else {
                         customValues = [];
                     }
@@ -6191,33 +6190,48 @@ const TemplateDesigner = (() => {
             }
         }
 
-        console.log('📋 Final custom values:', customValues);
+        // ✅ NEW: If custom fields exist but no signer or signer is not primary, auto-link to primary
+        if (customValues.length > 0) {
+            const primaryEmail = window.RecipientsModule?.getPrimaryEmail();
 
-        // ✅ NEW: Populate dropdown from recipients instead of all users
+            if (primaryEmail && signerEmail !== primaryEmail) {
+                console.log('🔄 Auto-linking existing text field to primary recipient');
+                $element.data('signer', primaryEmail);
+                $element.attr('data-signer', primaryEmail);
+
+                // Update label
+                const recipients = window.RecipientsModule.getRecipients();
+                const primaryRecipient = recipients.find(r => r.Email === primaryEmail);
+                if (primaryRecipient) {
+                    $element.find('.textfield-label').text(primaryRecipient.Name || primaryEmail);
+                }
+            }
+        }
+
+        // Populate dropdown from recipients
         populateTextFieldRecipientDropdown();
 
-        // Update dropdown
-        $('#textFieldSigner').val(signerEmail);
+        // Update dropdown with correct signer (potentially updated above)
+        const finalSigner = $element.data('signer') || signerEmail;
+        $('#textFieldSigner').val(finalSigner);
 
-        // ✅ NEW: Update status badges dynamically
-        updateTextFieldStatusBadges(signerEmail);
+        // Update status badges
+        updateTextFieldStatusBadges(finalSigner);
 
-        // Update placeholder (only show raw placeholder if no custom values)
+        // Update placeholder
         if (customValues.length === 0) {
             $('#textFieldPlaceholder').val(placeholder);
         } else {
-            $('#textFieldPlaceholder').val(''); // Clear since we have linked fields
+            $('#textFieldPlaceholder').val('');
         }
 
         // Update checkbox
         $('#textFieldRequired').prop('checked', required);
 
-        // ✅ CRITICAL: Load linked fields UI
+        // Load linked fields UI
         $('#linkedFieldsList').empty();
 
         if (customValues.length > 0) {
-            console.log('✅ Displaying', customValues.length, 'linked fields');
-
             $('#emptyLinkedFieldsState').hide();
             $('#linkedFieldsList').css('display', 'flex');
 
@@ -6241,15 +6255,13 @@ const TemplateDesigner = (() => {
             `;
                 $('#linkedFieldsList').append(badgeHtml);
             });
-
-            console.log('✅ Linked fields badges rendered');
         } else {
             $('#linkedFieldsList').hide();
             $('#emptyLinkedFieldsState').show();
         }
 
         // Update signer label
-        updateTextFieldLabel(signerEmail);
+        updateTextFieldLabel(finalSigner);
 
         // Update required badge
         if (required) {
@@ -7735,7 +7747,7 @@ const TemplateDesigner = (() => {
     //        const displayName = user.FullName || user.UserName || user.Email;
 
     //        $dropdown.append(`
-    //        <option value="${user.UserId}" 
+    //        <option value="${user.UserId}"
     //                data-email="${user.Email || ''}"
     //                data-username="${user.UserName || ''}"
     //                data-fullname="${user.FullName || ''}"
@@ -7750,6 +7762,57 @@ const TemplateDesigner = (() => {
 
     //    console.log('✅ User dropdown populated with', users.length, 'users');
     //};
+
+    // ✅ NEW: Auto-link text field to primary recipient when custom fields are added
+    const autoLinkToPrimaryRecipient = ($element) => {
+        if (!$element || $element.data('type') !== 'text-field') return;
+
+        // Check if custom fields are present
+        const customValues = $element.data('custom-values') || [];
+
+        if (customValues.length > 0) {
+            // Get primary recipient from RecipientsModule
+            if (window.RecipientsModule && window.RecipientsModule.getPrimaryEmail) {
+                const primaryEmail = window.RecipientsModule.getPrimaryEmail();
+
+                if (primaryEmail) {
+                    // Update the element's signer to primary recipient
+                    $element.data('signer', primaryEmail);
+                    $element.attr('data-signer', primaryEmail);
+
+                    // Update the dropdown in properties panel if this element is selected
+                    if (selectedElement && $(selectedElement).attr('id') === $element.attr('id')) {
+                        $('#textFieldSigner').val(primaryEmail);
+                        updateTextFieldStatusBadges(primaryEmail);
+                    }
+
+                    // Update the label with primary recipient name
+                    const recipients = window.RecipientsModule.getRecipients();
+                    const primaryRecipient = recipients.find(r => r.Email === primaryEmail);
+
+                    if (primaryRecipient) {
+                        $element.find('.textfield-label').text(primaryRecipient.Name || primaryEmail);
+                    }
+
+                    console.log('✅ Text field auto-linked to primary recipient:', primaryEmail);
+                    return true;
+                } else {
+                    console.warn('⚠️ No primary recipient found');
+
+                    // Show warning to user
+                    if (typeof toastr !== 'undefined') {
+                        toastr.warning('Please set a primary recipient first');
+                    }
+                    return false;
+                }
+            } else {
+                console.error('❌ RecipientsModule not available');
+                return false;
+            }
+        }
+
+        return false;
+    };
 
     // ✅ ADD: Load custom fields from database
     const loadCustomFields = async () => {
@@ -8019,6 +8082,7 @@ const TemplateDesigner = (() => {
     };
 
     // ✅ ADD: Add linked field badge
+    // ✅ UPDATED: Add linked field badge with auto-linking to primary
     const addLinkedField = (fieldValue, fieldLabel) => {
         if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
@@ -8058,6 +8122,14 @@ const TemplateDesigner = (() => {
         $('#linkedFieldsList').css('display', 'flex').append(badgeHtml);
 
         updateTextFieldPlaceholder($element);
+
+        // ✅ NEW: Auto-link to primary recipient when custom field is added
+        autoLinkToPrimaryRecipient($element);
+
+        // ✅ Show notification to user
+        if (typeof toastr !== 'undefined') {
+            toastr.info('This field is now linked to the Primary recipient');
+        }
     };
 
     // ✅ ADD: Update text field placeholder
