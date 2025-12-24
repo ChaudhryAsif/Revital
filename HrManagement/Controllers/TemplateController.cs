@@ -1,10 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Dapper;
 using HrManagement.Data;
 using HrManagement.Models;
-using Dapper;
-using System.Text.Json;
-using Microsoft.AspNetCore.Authorization;
 using HrManagement.Services;
+using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
 
 namespace HrManagement.Controllers
 {
@@ -563,6 +562,19 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
+                    // ✅ ADD THIS: Update template to published status
+                    var publishTemplateQuery = @"
+                UPDATE Templates 
+                SET IsPublished = 1, 
+                    ModifiedDate = @ModifiedDate 
+                WHERE Id = @TemplateId AND IsActive = 1";
+
+                    await connection.ExecuteAsync(publishTemplateQuery, new
+                    {
+                        TemplateId = templateId,
+                        ModifiedDate = DateTime.Now
+                    });
+
                     // Get template info
                     var templateQuery = "SELECT Name FROM Templates WHERE Id = @TemplateId AND IsActive = 1";
                     var templateName = await connection.QueryFirstOrDefaultAsync<string>(templateQuery, new { TemplateId = templateId });
@@ -644,8 +656,8 @@ namespace HrManagement.Controllers
                     {
                         StatusCode = 200,
                         Message = emailSent
-                            ? $"Signature workflow started. Email sent to {firstRecipient.Name}"
-                            : $"Signature workflow started. Failed to send email to {firstRecipient.Name}",
+                            ? $"Template published and signature workflow started. Email sent to {firstRecipient.Name}"
+                            : $"Template published and signature workflow started. Failed to send email to {firstRecipient.Name}",
                         CurrentRecipient = firstRecipient,
                         EmailSent = emailSent
                     });
@@ -884,8 +896,8 @@ namespace HrManagement.Controllers
 
         // ADD THIS METHOD: View for recipient to sign document
         [HttpGet]
-        [Route("Template/Sign/{templateId}/{recipientEmail}")]
-        public async Task<IActionResult> SignDocument(int templateId, string recipientEmail)
+        [Route("Template/Sign")]
+        public async Task<IActionResult> SignDocumentByQuery(int templateId, string email)
         {
             try
             {
@@ -907,7 +919,7 @@ namespace HrManagement.Controllers
                     var recipient = await connection.QueryFirstOrDefaultAsync<TemplateRecipient>(
                         @"SELECT * FROM TemplateRecipients 
                   WHERE TemplateId = @TemplateId AND RecipientEmail = @Email AND IsActive = 1",
-                        new { TemplateId = templateId, Email = recipientEmail });
+                        new { TemplateId = templateId, Email = email });
 
                     if (recipient == null)
                     {
@@ -954,7 +966,7 @@ namespace HrManagement.Controllers
                     ViewBag.AllRecipients = allRecipients;
                     ViewBag.Workflow = workflow;
 
-                    return View();
+                    return View("SignDocument"); // Reuse the same view
                 }
             }
             catch (Exception ex)

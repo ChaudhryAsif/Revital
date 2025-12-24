@@ -873,20 +873,43 @@ const TemplateDesigner = (() => {
         }
 
         $('#fontSize').on('change', function () {
+            const size = $(this).val();
             const selection = window.getSelection();
-            if (selection.rangeCount > 0 && !selection.isCollapsed) {
-                document.execCommand('fontSize', false, '7');
-                const span = selection.anchorNode.parentElement;
-                if (span && span.tagName === 'FONT') {
-                    span.removeAttribute('size');
-                    span.style.fontSize = $(this).val();
+
+            if (!selection.rangeCount || selection.isCollapsed) {
+                const focused = document.activeElement;
+                if (focused && focused.contentEditable === 'true') {
+                    focused.style.fontSize = size;
                 }
-            } else {
-                const focusedElement = document.activeElement;
-                if (focusedElement && $(focusedElement).attr('contenteditable') === 'true') {
-                    $(focusedElement).css('font-size', $(this).val());
-                }
+                return;
             }
+
+            const range = selection.getRangeAt(0);
+            let container = range.commonAncestorContainer;
+
+            if (container.nodeType === 3) {
+                container = container.parentElement;
+            }
+
+            // ✅ If already wrapped in font-size span → just update it
+            if (container.tagName === 'SPAN' && container.style.fontSize) {
+                container.style.fontSize = size;
+                return;
+            }
+
+            // ✅ Otherwise wrap selection safely
+            const span = document.createElement('span');
+            span.style.fontSize = size;
+
+            const contents = range.extractContents(); // extract ONCE
+            span.appendChild(contents);
+            range.insertNode(span);
+
+            // restore selection
+            selection.removeAllRanges();
+            const newRange = document.createRange();
+            newRange.selectNodeContents(span);
+            selection.addRange(newRange);
 
             setTimeout(() => saveState(), 100);
         });
