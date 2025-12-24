@@ -2191,48 +2191,88 @@
                     </div>
 
                     <!-- Text Field Properties Panel -->
+                    <!-- Text Field Properties -->
                     <div id="propertiesTextField" style="display: none;">
-                        <div style="margin-bottom: 20px;">
-                            <h3 style="margin: 0 0 15px 0; font-size: 14px; font-weight: 600; color: #111827;">To be filled by</h3>
-                            <select id="textFieldSigner" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 15px;">
-                                <option value="contact">Contact</option>
-                                <option value="sender">Sender</option>
-                                <option value="custom">Custom User</option>
+                        <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 20px; color: #111827;">
+                            <i class="fas fa-pen-square" style="margin-right: 8px; color: #3b82f6;"></i>
+                            Text Field Properties
+                        </h3>
+
+                        <!-- ✅ To be filled by -->
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label style="display: flex; align-items: center; margin-bottom: 8px; font-weight: 500; color: #374151;">
+                                <i class="fas fa-user" style="margin-right: 8px; color: #6b7280;"></i>
+                                To be filled by
+                                <button id="refreshTextFieldRecipientsBtn" title="Refresh recipients"
+                                        style="margin-left: auto; background: transparent; border: 1px solid #d1d5db;
+                           padding: 4px 8px; border-radius: 4px; cursor: pointer;">
+                                    <i class="fas fa-sync-alt" style="font-size: 12px; color: #6b7280;"></i>
+                                </button>
+                            </label>
+
+                            <select id="textFieldSigner" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <option value="">-- Select Recipient --</option>
                             </select>
 
-                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                                <div style="width: 40px; height: 40px; background: #fef2f2; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                                    <i class="fas fa-user" style="color: #ef4444; font-size: 18px;"></i>
-                                </div>
-                                <div>
-                                    <p style="margin: 0; font-weight: 600; color: #111827; font-size: 14px;">Contact</p>
-                                    <div style="display: flex; gap: 5px; margin-top: 3px;">
-                                        <span style="background: #dcfce7; color: #16a34a; padding: 2px 8px; border-radius: 10px; font-size: 11px;">Primary</span>
-                                        <span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 10px; font-size: 11px;">Signer</span>
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- ✅ Status badges container BELOW the dropdown -->
+                            <div class="textfield-status-badges" style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;"></div>
                         </div>
 
-                        <div style="margin-bottom: 20px;">
-                            <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #111827;">OPTIONS</h3>
+                        <!-- ✅ Placeholder -->
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151;">
+                                <i class="fas fa-text-width" style="margin-right: 8px; color: #6b7280;"></i>
+                                Placeholder
+                            </label>
+                            <input type="text" id="textFieldPlaceholder" placeholder="Enter placeholder text"
+                                   style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                        </div>
 
-                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #374151; font-size: 13px;">Placeholder</label>
-                            <input type="text" id="textFieldPlaceholder" value="Enter value"
-                                   style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 15px;">
+                        <!-- ✅ UPDATED: Linked Fields with new button design -->
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label style="display: flex; align-items: center; margin-bottom: 8px; font-weight: 500; color: #374151;">
+                                <span style="display: flex; align-items: center; gap: 6px;">
+                                    Linked Fields
+                                    <i class="fas fa-info-circle" style="color: #9ca3af; font-size: 14px; cursor: help;"
+                                       title="Link user profile fields to auto-populate this field"></i>
+                                </span>
+                            </label>
 
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" id="textFieldRequired" style="width: 18px; height: 18px; cursor: pointer;">
-                                <span style="font-size: 14px; color: #374151; font-weight: 500;">Required</span>
+                            <!-- Linked fields badges container -->
+                            <div id="linkedFieldsList" style="display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                                <!-- Badges will be added here dynamically -->
+                            </div>
+
+                            <!-- Empty state -->
+                            <div id="emptyLinkedFieldsState" style="text-align: center; padding: 20px; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 6px; margin-bottom: 12px;">
+                                <i class="fas fa-link" style="font-size: 24px; color: #d1d5db; margin-bottom: 8px;"></i>
+                                <p style="margin: 0; color: #9ca3af; font-size: 13px;">No linked fields yet</p>
+                                <p style="margin: 4px 0 0 0; color: #d1d5db; font-size: 11px;">Click "Add Custom Field" to link user profile data</p>
+                            </div>
+
+                            <!-- ✅ NEW: Add Custom Field button (matching Add Recipient style) -->
+                            <button id="btnAddLinkedField"
+                                    style="width: 100%; padding: 10px 16px; display: flex; align-items: center;
+                       justify-content: center; gap: 8px; border: 2px solid #e5e7eb;
+                       background: white; color: #3b82f6; font-weight: 500; font-size: 14px;
+                       border-radius: 6px; cursor: pointer; transition: all 0.2s;">
+                                <i class="fas fa-plus-circle" style="font-size: 16px;"></i>
+                                <span>Add Custom Fields</span>
+                            </button>
+
+                            <p style="margin: 8px 0 0 0; font-size: 11px; color: #6b7280;">
+                                <i class="fas fa-lightbulb" style="margin-right: 4px;"></i>
+                                Link custom fields to auto-populate values after publishing
+                            </p>
+                        </div>
+
+                        <!-- ✅ Required Field -->
+                        <div class="form-group" style="margin-bottom: 20px;">
+                            <label style="display: flex; align-items: center; cursor: pointer;">
+                                <input type="checkbox" id="textFieldRequired" style="margin-right: 8px; width: 18px; height: 18px; cursor: pointer;">
+                                <span style="font-weight: 500; color: #374151;">Required field</span>
                             </label>
                         </div>
-
-                      @*   <div style="margin-bottom: 20px;">
-                            <h3 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #111827;">LINKED FIELDS</h3>
-                            <button style="width: 100%; padding: 10px; background: transparent; border: 2px dashed #d1d5db; border-radius: 6px; color: #3b82f6; cursor: pointer; font-size: 14px; font-weight: 500;">
-                                + Add custom fields
-                            </button>
-                        </div> *@
                     </div>
 
                     <!-- ✅ ADD: Date Properties Panel (add after propertiesTextField section) -->
@@ -2630,6 +2670,38 @@
             </div>
         </div>
     </div>
+
+    <!-- Custom Field Selection Modal -->
+<div id="customFieldModal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 600px; width: 90%;">
+        <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e5e7eb;">
+            <h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #111827;">
+                <i class="fas fa-link" style="margin-right: 8px; color: #3b82f6;"></i>
+                Select Custom Field
+            </h3>
+            <button id="closeCustomFieldModal" class="btn-close">&times;</button>
+        </div>
+
+        <div class="modal-body" style="padding: 20px;">
+            <!-- Search Box -->
+            <div style="margin-bottom: 16px;">
+                <input type="text" id="customFieldSearch" placeholder="Search fields..."
+                       style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+            </div>
+
+            <!-- Loading State -->
+            <div id="customFieldsLoading" style="display: none; text-align: center; padding: 40px;">
+                <i class="fas fa-spinner fa-spin" style="font-size: 32px; color: #3b82f6;"></i>
+                <p style="margin-top: 10px; color: #6b7280;">Loading fields...</p>
+            </div>
+
+            <!-- Field Categories -->
+            <div id="customFieldsList" style="max-height: 400px; overflow-y: auto;">
+                <!-- Fields will be loaded dynamically from API -->
+            </div>
+        </div>
+    </div>
+</div>
 
     <input type="file" id="hiddenFileInput" accept="image/*" style="display: none;">
 

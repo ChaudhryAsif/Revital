@@ -24,6 +24,10 @@ const TemplateDesigner = (() => {
     const PAGE_PADDING = 80;   // Top and bottom padding
     const AVAILABLE_HEIGHT = A4_HEIGHT_PX - PAGE_PADDING;
 
+    // ✅ ADD: Global variable to store users
+    let usersCache = null;
+    let customFieldsCache = null;
+
     // Initialize
     const init = () => {
         initEventListeners();
@@ -1157,12 +1161,22 @@ const TemplateDesigner = (() => {
         // Add these to initEventListeners function
 
         // ✅ Text field signer dropdown change
+        // ✅ UPDATED: Text field signer dropdown change with status badges
         $(document).on('change', '#textFieldSigner', function () {
             if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
 
-            const signer = $(this).val();
-            $(selectedElement).data('signer', signer);
-            updateTextFieldLabel(signer);
+            const signerEmail = $(this).val();
+            $(selectedElement).data('signer', signerEmail);
+
+            // Get the recipient name from the selected option
+            const selectedOption = $(this).find('option:selected');
+            const recipientName = selectedOption.data('name') || selectedOption.text();
+
+            // Update label with actual recipient name
+            $(selectedElement).find('.textfield-label').text(recipientName);
+
+            // ✅ NEW: Update status badges dynamically
+            updateTextFieldStatusBadges(signerEmail);
 
             setTimeout(() => saveState(), 100);
         });
@@ -6144,26 +6158,112 @@ const TemplateDesigner = (() => {
         };
     })();
 
-    // ✅ NEW: Load text field properties
+    // ✅ UPDATED: Load text field properties with recipient list
+    // ✅ UPDATED: Load text field properties with auto-linking check
     const loadTextFieldProperties = (element) => {
         const $element = $(element);
-        const signer = $element.data('signer') || 'contact';
+        const signerEmail = $element.data('signer') || '';
         const required = $element.data('required') === 'true' || $element.data('required') === true;
         const placeholder = $element.find('.textfield-placeholder').text() || 'Enter value';
 
-        // Update dropdown
-        $('#textFieldSigner').val(signer);
+        // ✅ Get custom values
+        let customValues = $element.data('custom-values');
+
+        if (!customValues || !Array.isArray(customValues)) {
+            const customValuesAttr = $element.attr('data-custom-values');
+
+            if (customValuesAttr && customValuesAttr !== 'undefined') {
+                try {
+                    customValues = JSON.parse(customValuesAttr);
+
+                    if (Array.isArray(customValues)) {
+                        $element.data('custom-values', customValues);
+                    } else {
+                        customValues = [];
+                    }
+                } catch (e) {
+                    console.error('❌ Failed to parse custom-values:', e);
+                    customValues = [];
+                }
+            } else {
+                customValues = [];
+            }
+        }
+
+        // ✅ NEW: If custom fields exist but no signer or signer is not primary, auto-link to primary
+        if (customValues.length > 0) {
+            const primaryEmail = window.RecipientsModule?.getPrimaryEmail();
+
+            if (primaryEmail && signerEmail !== primaryEmail) {
+                console.log('🔄 Auto-linking existing text field to primary recipient');
+                $element.data('signer', primaryEmail);
+                $element.attr('data-signer', primaryEmail);
+
+                // Update label
+                const recipients = window.RecipientsModule.getRecipients();
+                const primaryRecipient = recipients.find(r => r.Email === primaryEmail);
+                if (primaryRecipient) {
+                    $element.find('.textfield-label').text(primaryRecipient.Name || primaryEmail);
+                }
+            }
+        }
+
+        // Populate dropdown from recipients
+        populateTextFieldRecipientDropdown();
+
+        // Update dropdown with correct signer (potentially updated above)
+        const finalSigner = $element.data('signer') || signerEmail;
+        $('#textFieldSigner').val(finalSigner);
+
+        // Update status badges
+        updateTextFieldStatusBadges(finalSigner);
 
         // Update placeholder
-        $('#textFieldPlaceholder').val(placeholder);
+        if (customValues.length === 0) {
+            $('#textFieldPlaceholder').val(placeholder);
+        } else {
+            $('#textFieldPlaceholder').val('');
+        }
 
         // Update checkbox
         $('#textFieldRequired').prop('checked', required);
 
-        // Update signer label preview
-        updateTextFieldLabel(signer);
+        // Load linked fields UI
+        $('#linkedFieldsList').empty();
 
-        // Update required badge visibility
+        if (customValues.length > 0) {
+            $('#emptyLinkedFieldsState').hide();
+            $('#linkedFieldsList').css('display', 'flex');
+
+            customValues.forEach(fieldValue => {
+                const fieldLabel = getFieldLabelFromValue(fieldValue);
+                const badgeHtml = `
+                <div class="linked-field-badge" data-field-value="${fieldValue}"
+                     style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; 
+                            background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; 
+                            font-size: 12px; color: #1e40af; font-weight: 500;">
+                    <span style="display: flex; align-items: center; gap: 4px;">
+                        <i class="fas fa-link" style="font-size: 10px;"></i>
+                        ${fieldLabel}
+                    </span>
+                    <button class="remove-linked-field" title="Remove" type="button"
+                            style="background: transparent; border: none; color: #1e40af; 
+                                   font-size: 18px; line-height: 1; cursor: pointer; padding: 0; 
+                                   width: 20px; height: 20px; display: flex; align-items: center; 
+                                   justify-content: center; border-radius: 50%; transition: all 0.2s;">×</button>
+                </div>
+            `;
+                $('#linkedFieldsList').append(badgeHtml);
+            });
+        } else {
+            $('#linkedFieldsList').hide();
+            $('#emptyLinkedFieldsState').show();
+        }
+
+        // Update signer label
+        updateTextFieldLabel(finalSigner);
+
+        // Update required badge
         if (required) {
             $element.find('.required-badge').show();
         } else {
@@ -6171,18 +6271,79 @@ const TemplateDesigner = (() => {
         }
     };
 
-    // ✅ NEW: Update text field label based on signer
-    const updateTextFieldLabel = (signer) => {
-        if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+    // ✅ NEW: Populate text field dropdown from recipient list
+    const populateTextFieldRecipientDropdown = () => {
+        const $dropdown = $('#textFieldSigner');
 
-        const signerLabels = {
-            'contact': 'Contact',
-            'sender': 'Sender',
-            'custom': 'Custom User'
+        // Clear existing options
+        $dropdown.empty();
+
+        // Add default option
+        $dropdown.append('<option value="">-- Select Recipient --</option>');
+
+        // Get recipients from RecipientsModule
+        if (window.RecipientsModule && typeof window.RecipientsModule.getRecipients === 'function') {
+            const recipients = window.RecipientsModule.getRecipients();
+
+            if (recipients && recipients.length > 0) {
+                console.log('✅ Populating text field dropdown with', recipients.length, 'recipients');
+
+                recipients.forEach(recipient => {
+                    const displayName = recipient.Name || recipient.Email;
+                    const email = recipient.Email || '';
+
+                    $dropdown.append(`
+                    <option value="${email}" 
+                            data-name="${displayName}"
+                            data-email="${email}">
+                        ${displayName} (${email})
+                    </option>
+                `);
+                });
+            } else {
+                console.warn('⚠️ No recipients found');
+                $dropdown.append('<option value="" disabled>No recipients added yet</option>');
+            }
+        } else {
+            console.error('❌ RecipientsModule not available');
+            $dropdown.append('<option value="" disabled>Recipient module not loaded</option>');
+        }
+    };
+
+    // ✅ ADD: Helper function to get field label
+    const getFieldLabelFromValue = (fieldValue) => {
+        const fieldMap = {
+            'user.fullName': 'Full Name',
+            'user.firstName': 'First Name',
+            'user.lastName': 'Last Name',
+            'user.email': 'Email',
+            'user.userName': 'Username',
+            'user.phone': 'Phone',
+            'user.department': 'Department'
         };
 
-        const label = signerLabels[signer] || 'Contact';
-        $(selectedElement).find('.textfield-label').text(label);
+        return fieldMap[fieldValue] || fieldValue;
+    };
+
+    // ✅ NEW: Update text field label based on signer
+    // ✅ UPDATED: Update text field label based on signer email
+    const updateTextFieldLabel = (signerEmail) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+        let labelText = 'Contact';
+
+        // Get recipient from RecipientsModule
+        if (window.RecipientsModule && window.RecipientsModule.getRecipients) {
+            const recipients = window.RecipientsModule.getRecipients();
+            const recipient = recipients.find(r => r.Email === signerEmail);
+
+            if (recipient) {
+                labelText = recipient.Name || recipient.Email;
+                console.log('✅ Updated text field label with recipient name:', labelText);
+            }
+        }
+
+        $(selectedElement).find('.textfield-label').text(labelText);
     };
 
     // Load date properties
@@ -6697,6 +6858,58 @@ const TemplateDesigner = (() => {
         //console.log('✅ Status badges updated:', { signerEmail, isPrimary });
     };
 
+    // ✅ NEW: Function to update text field status badges
+    const updateTextFieldStatusBadges = (signerEmail) => {
+        // Get recipients from RecipientsModule
+        const recipients = window.RecipientsModule?.getRecipients() || [];
+
+        // Find the selected recipient by email
+        const selectedRecipient = recipients.find(r => r.Email === signerEmail);
+
+        // Get the container for status badges
+        const $badgesContainer = $('.textfield-status-badges');
+
+        // Clear existing badges
+        $badgesContainer.empty();
+
+        if (!selectedRecipient) {
+            // No recipient selected - show default "Contact" badge
+            $badgesContainer.html(`
+            <span class="status-badge status-contact" style="padding: 2px 8px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; font-size: 11px; color: #6b7280; font-weight: 500;">
+                Contact
+            </span>
+        `);
+            return;
+        }
+
+        // ✅ Check if this recipient is primary
+        const isPrimary = selectedRecipient.IsPrimary === true ||
+            selectedRecipient.Email === window.RecipientsModule.getPrimaryEmail?.();
+
+        // Build badges HTML
+        let badgesHtml = '';
+
+        if (isPrimary) {
+            badgesHtml += `
+            <span class="status-badge status-primary" style="padding: 2px 8px; background: #dbeafe; border: 1px solid #93c5fd; border-radius: 10px; font-size: 11px; color: #1e40af; font-weight: 500;">
+                Primary
+            </span>
+        `;
+        }
+
+        // All recipients are signers
+        badgesHtml += `
+        <span class="status-badge status-signer" style="padding: 2px 8px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; font-size: 11px; color: #92400e; font-weight: 500;">
+            Signer
+        </span>
+    `;
+
+        // Apply badges
+        $badgesContainer.html(badgesHtml);
+
+        console.log('✅ Text field status badges updated:', { signerEmail, isPrimary });
+    };
+
     // ✅ NEW: Update signer label in the element
     const updateSignerLabel = (signerEmail) => {
         if (!selectedElement || $(selectedElement).data('type') !== 'signature') return;
@@ -7051,6 +7264,13 @@ const TemplateDesigner = (() => {
                     elementData.Data.signer = $element.data('signer') || '';
                     elementData.Data.required = $element.data('required') === true;
                     elementData.Data.placeholder = $element.find('.textfield-placeholder').text() || '';
+
+                    // ✅ ADD: Save linked custom fields
+                    const customValues = $element.data('custom-values');
+                    if (customValues && Array.isArray(customValues) && customValues.length > 0) {
+                        elementData.Data.customValues = customValues;
+                        console.log('💾 Saving linked fields:', customValues);
+                    }
                 }
 
                 // For date elements
@@ -7149,6 +7369,12 @@ const TemplateDesigner = (() => {
                         elementData.properties.signer = $element.data('signer');
                         elementData.properties.required = $element.data('required');
                         elementData.properties.placeholder = $element.find('.textfield-placeholder').text();
+
+                        // ✅ ADD: Include custom values in save
+                        const customValues = $element.data('custom-values');
+                        if (customValues && Array.isArray(customValues) && customValues.length > 0) {
+                            elementData.properties.customValues = customValues;
+                        }
                     } else if ($element.data('type') === 'date') {
                         elementData.properties.signer = $element.data('signer');
                         elementData.properties.required = $element.data('required');
@@ -7399,6 +7625,50 @@ const TemplateDesigner = (() => {
                                     }
                                 });
                             }
+
+                            // ✅ FIXED: Around line 7391 in designer.js - Update loadTemplate function
+                            if (elementData.Type === 'text-field' && elementData.Properties) {
+                                // ✅ 1. Restore signer
+                                if (elementData.Properties.signer) {
+                                    $restoredElement.data('signer', elementData.Properties.signer);
+                                    $restoredElement.attr('data-signer', elementData.Properties.signer);
+                                }
+
+                                // ✅ 2. Restore required
+                                if (elementData.Properties.required !== undefined) {
+                                    $restoredElement.data('required', elementData.Properties.required);
+                                    $restoredElement.attr('data-required', elementData.Properties.required);
+                                }
+
+                                // ✅ 3. CRITICAL: Restore custom-values with BOTH methods
+                                if (elementData.Properties.customValues && Array.isArray(elementData.Properties.customValues) && elementData.Properties.customValues.length > 0) {
+                                    // Method 1: Set as jQuery data
+                                    $restoredElement.data('custom-values', elementData.Properties.customValues);
+
+                                    // Method 2: Set as HTML attribute
+                                    $restoredElement.attr('data-custom-values', JSON.stringify(elementData.Properties.customValues));
+
+                                    console.log('✅ Restored linked fields for:', elementData.Id, elementData.Properties.customValues);
+
+                                    // ✅ 4. Update the placeholder to show linked fields
+                                    const placeholderText = elementData.Properties.customValues.map(v => `{{${v}}}`).join(', ');
+                                    $restoredElement.find('.textfield-placeholder')
+                                        .text(placeholderText)
+                                        .css({
+                                            'font-style': 'italic',
+                                            'font-size': '10px',
+                                            'color': '#1e40af'
+                                        });
+                                } else if (elementData.Properties.placeholder) {
+                                    // No custom values - show normal placeholder
+                                    $restoredElement.find('.textfield-placeholder')
+                                        .text(elementData.Properties.placeholder)
+                                        .css({
+                                            'font-style': 'normal',
+                                            'font-size': '11px'
+                                        });
+                                }
+                            }
                         });
                     });
                 }
@@ -7441,6 +7711,461 @@ const TemplateDesigner = (() => {
         }
     };
 
+    // ✅ ADD: Load users from database
+    //const loadUsers = async (forceRefresh = false) => {
+    //    try {
+    //        // Use cache if available and not forcing refresh
+    //        if (usersCache && !forceRefresh) {
+    //            populateUserDropdown(usersCache);
+    //            return usersCache;
+    //        }
+
+    //        console.log('📡 Fetching users from database...');
+
+    //        const response = await fetch('/api/UserAPI/GetUsers');
+    //        const result = await response.json();
+
+    //        if (response.ok && result.StatusCode === 200) {
+    //            usersCache = result.Users;
+    //            console.log('✅ Users loaded:', usersCache.length);
+
+    //            populateUserDropdown(usersCache);
+    //            return usersCache;
+    //        } else {
+    //            throw new Error(result.Message || 'Failed to load users');
+    //        }
+    //    } catch (error) {
+    //        console.error('❌ Error loading users:', error);
+
+    //        if (typeof toastr !== 'undefined') {
+    //            toastr.error('Failed to load users from database');
+    //        }
+
+    //        return [];
+    //    }
+    //};
+
+    // ✅ ADD: Populate user dropdown
+    //const populateUserDropdown = (users) => {
+    //    const $dropdown = $('#textFieldSigner');
+
+    //    // Clear existing options except the first one
+    //    $dropdown.find('option:not(:first)').remove();
+
+    //    if (!users || users.length === 0) {
+    //        $dropdown.append('<option value="" disabled>No users available</option>');
+    //        return;
+    //    }
+
+    //    // Add users to dropdown
+    //    users.forEach(user => {
+    //        const displayName = user.FullName || user.UserName || user.Email;
+
+    //        $dropdown.append(`
+    //        <option value="${user.UserId}"
+    //                data-email="${user.Email || ''}"
+    //                data-username="${user.UserName || ''}"
+    //                data-fullname="${user.FullName || ''}"
+    //                data-firstname="${user.FirstName || ''}"
+    //                data-lastname="${user.LastName || ''}"
+    //                data-phone="${user.Phone || ''}"
+    //                data-department="${user.Department || ''}">
+    //            ${displayName} ${user.Email ? '(' + user.Email + ')' : ''}
+    //        </option>
+    //    `);
+    //    });
+
+    //    console.log('✅ User dropdown populated with', users.length, 'users');
+    //};
+
+    // ✅ NEW: Auto-link text field to primary recipient when custom fields are added
+    const autoLinkToPrimaryRecipient = ($element) => {
+        if (!$element || $element.data('type') !== 'text-field') return;
+
+        // Check if custom fields are present
+        const customValues = $element.data('custom-values') || [];
+
+        if (customValues.length > 0) {
+            // Get primary recipient from RecipientsModule
+            if (window.RecipientsModule && window.RecipientsModule.getPrimaryEmail) {
+                const primaryEmail = window.RecipientsModule.getPrimaryEmail();
+
+                if (primaryEmail) {
+                    // Update the element's signer to primary recipient
+                    $element.data('signer', primaryEmail);
+                    $element.attr('data-signer', primaryEmail);
+
+                    // Update the dropdown in properties panel if this element is selected
+                    if (selectedElement && $(selectedElement).attr('id') === $element.attr('id')) {
+                        $('#textFieldSigner').val(primaryEmail);
+                        updateTextFieldStatusBadges(primaryEmail);
+                    }
+
+                    // Update the label with primary recipient name
+                    const recipients = window.RecipientsModule.getRecipients();
+                    const primaryRecipient = recipients.find(r => r.Email === primaryEmail);
+
+                    if (primaryRecipient) {
+                        $element.find('.textfield-label').text(primaryRecipient.Name || primaryEmail);
+                    }
+
+                    console.log('✅ Text field auto-linked to primary recipient:', primaryEmail);
+                    return true;
+                } else {
+                    console.warn('⚠️ No primary recipient found');
+
+                    // Show warning to user
+                    if (typeof toastr !== 'undefined') {
+                        toastr.warning('Please set a primary recipient first');
+                    }
+                    return false;
+                }
+            } else {
+                console.error('❌ RecipientsModule not available');
+                return false;
+            }
+        }
+
+        return false;
+    };
+
+    // ✅ ADD: Load custom fields from database
+    const loadCustomFields = async () => {
+        try {
+            // Use cache if available
+            if (customFieldsCache) {
+                renderCustomFields(customFieldsCache);
+                return customFieldsCache;
+            }
+
+            $('#customFieldsLoading').show();
+            $('#customFieldsList').hide();
+
+            console.log('📡 Fetching custom fields from database...');
+
+            const response = await fetch('/api/UserAPI/GetUserFields');
+            const result = await response.json();
+
+            $('#customFieldsLoading').hide();
+
+            if (response.ok && result.StatusCode === 200) {
+                customFieldsCache = result.Fields;
+                console.log('✅ Custom fields loaded:', customFieldsCache.length);
+
+                renderCustomFields(customFieldsCache);
+                return customFieldsCache;
+            } else {
+                throw new Error(result.Message || 'Failed to load custom fields');
+            }
+        } catch (error) {
+            console.error('❌ Error loading custom fields:', error);
+            $('#customFieldsLoading').hide();
+
+            $('#customFieldsList').html(`
+            <div style="text-align: center; padding: 40px; color: #ef4444;">
+                <i class="fas fa-exclamation-triangle" style="font-size: 32px; margin-bottom: 10px;"></i>
+                <p>Failed to load custom fields</p>
+                <button onclick="loadCustomFields()" class="btn-primary" style="margin-top: 10px;">Retry</button>
+            </div>
+        `);
+
+            return [];
+        }
+    };
+
+    // ✅ ADD: Render custom fields in modal
+    const renderCustomFields = (fields) => {
+        const $container = $('#customFieldsList');
+        $container.empty().show();
+
+        if (!fields || fields.length === 0) {
+            $container.html(`
+            <div style="text-align: center; padding: 40px; color: #9ca3af;">
+                <p>No custom fields available</p>
+            </div>
+        `);
+            return;
+        }
+
+        // Group fields by category
+        const grouped = {};
+        fields.forEach(field => {
+            const category = field.Category || 'Other';
+            if (!grouped[category]) {
+                grouped[category] = [];
+            }
+            grouped[category].push(field);
+        });
+
+        // Render grouped fields
+        Object.keys(grouped).forEach(category => {
+            const categoryHtml = `
+            <div class="field-category" style="margin-bottom: 20px;">
+                <h4 style="font-size: 13px; font-weight: 600; color: #6b7280; text-transform: uppercase; 
+                           letter-spacing: 0.5px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
+                    <i class="fas fa-user" style="margin-right: 6px;"></i>
+                    ${category}
+                </h4>
+                <div class="field-items" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                    ${grouped[category].map(field => `
+                        <button class="custom-field-option" 
+                                data-field="${field.Value}" 
+                                data-label="${field.Label}"
+                                style="padding: 10px 12px; background: white; border: 1px solid #e5e7eb; 
+                                       border-radius: 6px; font-size: 13px; color: #374151; cursor: pointer; 
+                                       transition: all 0.2s; text-align: left; display: flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-link" style="font-size: 12px; color: #6b7280;"></i>
+                            ${field.Label}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+
+            $container.append(categoryHtml);
+        });
+
+        console.log('✅ Custom fields rendered');
+    };
+
+    // ✅ ADD: Event handlers in initEventListeners function
+    const initTextFieldEventHandlers = () => {
+        // Refresh users button
+        $(document).off('click.refreshUsers').on('click.refreshUsers', '#refreshUsersBtn', async function (e) {
+            e.preventDefault();
+            const $icon = $(this).find('i');
+
+            $icon.addClass('fa-spin');
+            await loadUsers(true); // Force refresh
+            $icon.removeClass('fa-spin');
+
+            if (typeof toastr !== 'undefined') {
+                toastr.success('Users refreshed successfully');
+            }
+        });
+
+        // Text field signer dropdown change
+        // ✅ UPDATED: Text field signer dropdown change
+        $(document).off('change.textFieldSigner').on('change.textFieldSigner', '#textFieldSigner', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const signerEmail = $(this).val();
+            $(selectedElement).data('signer', signerEmail);
+
+            // Get the recipient name from the selected option
+            const selectedOption = $(this).find('option:selected');
+            const recipientName = selectedOption.data('name') || selectedOption.text();
+
+            // Update label with actual recipient name
+            $(selectedElement).find('.textfield-label').text(recipientName);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Text field placeholder change
+        $(document).off('input.textFieldPlaceholder').on('input.textFieldPlaceholder', '#textFieldPlaceholder', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const placeholder = $(this).val();
+
+            // Only update if no custom fields are linked
+            const customValues = $(selectedElement).data('custom-values') || [];
+            if (customValues.length === 0) {
+                $(selectedElement).find('.textfield-placeholder').text(placeholder || 'Enter value');
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Text field required checkbox
+        $(document).off('change.textFieldRequired').on('change.textFieldRequired', '#textFieldRequired', function () {
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const required = $(this).is(':checked');
+            $(selectedElement).data('required', required);
+
+            if (required) {
+                $(selectedElement).find('.required-badge').show();
+            } else {
+                $(selectedElement).find('.required-badge').hide();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Add Linked Field button click
+        $(document).off('click.btnAddLinkedField').on('click.btnAddLinkedField', '#btnAddLinkedField', async function (e) {
+            e.preventDefault();
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            // Load custom fields and open modal
+            await loadCustomFields();
+            $('#customFieldModal').fadeIn(200);
+        });
+
+        // Close custom field modal
+        $(document).off('click.closeCustomFieldModal').on('click.closeCustomFieldModal', '#closeCustomFieldModal', function () {
+            $('#customFieldModal').fadeOut(200);
+        });
+
+        // Custom field option click
+        $(document).off('click.customFieldOption').on('click.customFieldOption', '.custom-field-option', function (e) {
+            e.preventDefault();
+
+            if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+            const fieldValue = $(this).data('field');
+            const fieldLabel = $(this).data('label');
+
+            addLinkedField(fieldValue, fieldLabel);
+
+            $('#customFieldModal').fadeOut(200);
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Remove linked field
+        $(document).off('click.removeLinkedField').on('click.removeLinkedField', '.remove-linked-field', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const $badge = $(this).closest('.linked-field-badge');
+            const fieldValue = $badge.data('field-value');
+
+            if (selectedElement) {
+                const $element = $(selectedElement);
+                let customValues = $element.data('custom-values') || [];
+                customValues = customValues.filter(v => v !== fieldValue);
+                $element.data('custom-values', customValues);
+                $element.attr('data-custom-values', JSON.stringify(customValues));
+
+                // Update placeholder
+                updateTextFieldPlaceholder($element);
+            }
+
+            $badge.remove();
+
+            if ($('#linkedFieldsList .linked-field-badge').length === 0) {
+                $('#linkedFieldsList').hide();
+                $('#emptyLinkedFieldsState').show();
+            }
+
+            setTimeout(() => saveState(), 100);
+        });
+
+        // Search custom fields
+        $(document).off('input.customFieldSearch').on('input.customFieldSearch', '#customFieldSearch', function () {
+            const searchTerm = $(this).val().toLowerCase();
+
+            $('.custom-field-option').each(function () {
+                const label = $(this).data('label').toLowerCase();
+                const field = $(this).data('field').toLowerCase();
+
+                if (label.includes(searchTerm) || field.includes(searchTerm)) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+        });
+
+        // Click handler for text-field element
+        $(document).off('click.textFieldElement').on('click.textFieldElement', '.doc-element[data-type="text-field"]', function (e) {
+            const $docElement = $(this);
+            const $target = $(e.target);
+
+            if ($target.closest('.element-toolbar-btn').length || $target.hasClass('resize-handle')) {
+                return;
+            }
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const wasSelected = $docElement.hasClass('selected');
+
+            if (wasSelected) {
+                $docElement.removeClass('selected');
+                selectedElement = null;
+                $('#rightPanel').addClass('hidden');
+                $('#textFormattingToolbar').removeClass('show');
+            } else {
+                selectElement($docElement[0]);
+            }
+
+            return false;
+        });
+    };
+
+    // ✅ ADD: Add linked field badge
+    // ✅ UPDATED: Add linked field badge with auto-linking to primary
+    const addLinkedField = (fieldValue, fieldLabel) => {
+        if (!selectedElement || $(selectedElement).data('type') !== 'text-field') return;
+
+        const $element = $(selectedElement);
+
+        let customValues = $element.data('custom-values') || [];
+
+        if (customValues.includes(fieldValue)) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('This field is already linked');
+            }
+            return;
+        }
+
+        customValues.push(fieldValue);
+        $element.data('custom-values', customValues);
+        $element.attr('data-custom-values', JSON.stringify(customValues));
+
+        const badgeHtml = `
+        <div class="linked-field-badge" data-field-value="${fieldValue}"
+             style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; 
+                    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; 
+                    font-size: 12px; color: #1e40af; font-weight: 500;">
+            <span style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-link" style="font-size: 10px;"></i>
+                ${fieldLabel}
+            </span>
+            <button class="remove-linked-field" title="Remove" type="button"
+                    style="background: transparent; border: none; color: #1e40af; 
+                           font-size: 18px; line-height: 1; cursor: pointer; padding: 0; 
+                           width: 20px; height: 20px; display: flex; align-items: center; 
+                           justify-content: center; border-radius: 50%; transition: all 0.2s;">×</button>
+        </div>
+    `;
+
+        $('#emptyLinkedFieldsState').hide();
+        $('#linkedFieldsList').css('display', 'flex').append(badgeHtml);
+
+        updateTextFieldPlaceholder($element);
+
+        // ✅ NEW: Auto-link to primary recipient when custom field is added
+        autoLinkToPrimaryRecipient($element);
+
+        // ✅ Show notification to user
+        if (typeof toastr !== 'undefined') {
+            toastr.info('This field is now linked to the Primary recipient');
+        }
+    };
+
+    // ✅ ADD: Update text field placeholder
+    const updateTextFieldPlaceholder = ($element) => {
+        const customValues = $element.data('custom-values') || [];
+
+        if (customValues.length > 0) {
+            const placeholderText = customValues.map(v => `{{${v}}}`).join(', ');
+            $element.find('.textfield-placeholder')
+                .text(placeholderText)
+                .css('font-style', 'italic')
+                .css('font-size', '10px');
+        } else {
+            const placeholder = $('#textFieldPlaceholder').val() || 'Enter value';
+            $element.find('.textfield-placeholder')
+                .text(placeholder)
+                .css('font-style', 'normal')
+                .css('font-size', '11px');
+        }
+    };
+
     // Initialize: Check if editing existing template
     $(document).ready(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -7450,6 +8175,12 @@ const TemplateDesigner = (() => {
             templateId = parseInt(id);
             loadTemplate(templateId);
         }
+
+        // Initialize text field event handlers
+        initTextFieldEventHandlers();
+
+        //// Load users on page load
+        //loadUsers();
     });
 
     // Update publish button handler
