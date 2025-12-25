@@ -95,7 +95,8 @@ namespace HrManagement.Services
         {
             // Generate signing URL
             var baseUrl = _configuration["AppSettings:BaseUrl"] ?? "https://localhost:7202";
-            var signingUrl = $"{baseUrl}/Template/Sign/{templateId}/{Uri.EscapeDataString(recipientEmail)}";
+            var signingUrl = $"{baseUrl}/Template/Sign?templateId={templateId}&email={recipientEmail}";
+            //var signingUrl = $"{baseUrl}/Template/Sign/{templateId}/{Uri.EscapeDataString(recipientEmail)}";
 
             // Email HTML template (same as before)
             var htmlBody = $@"
