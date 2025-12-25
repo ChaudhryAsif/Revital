@@ -793,6 +793,7 @@ namespace HrManagement.Controllers
         }
 
         // Get all employees for recipient dropdown
+        // Get all employees AND clients for recipient dropdown (UPDATED METHOD)
         [HttpGet]
         [Route("api/template/employees")]
         public async Task<IActionResult> GetEmployeesForRecipients()
@@ -803,21 +804,39 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
-                    var query = @"
+                    // Get employees
+                    var employeeQuery = @"
                 SELECT 
                     E.Id,
                     CONCAT(E.FirstName, ' ', E.LastName) AS Name,
-                    E.Email
+                    E.Email,
+                    'Employee' AS Type
                 FROM Employee E
                 WHERE E.Status = 1 AND E.Email IS NOT NULL
                 ORDER BY E.FirstName, E.LastName";
 
-                    var employees = await connection.QueryAsync<RecipientViewModel>(query);
+                    var employees = await connection.QueryAsync<dynamic>(employeeQuery);
+
+                    // Get clients
+                    var clientQuery = @"
+                SELECT 
+                    C.Id,
+                    CONCAT(C.FirstName, ' ', C.LastName) AS Name,
+                    C.Email,
+                    'Client' AS Type
+                FROM Clients C
+                WHERE C.IsActive = 1 AND C.Email IS NOT NULL
+                ORDER BY C.FirstName, C.LastName";
+
+                    var clients = await connection.QueryAsync<dynamic>(clientQuery);
+
+                    // Combine both lists
+                    var allRecipients = employees.Concat(clients).ToList();
 
                     return Ok(new
                     {
                         StatusCode = 200,
-                        Employees = employees.ToList()
+                        Employees = allRecipients
                     });
                 }
             }
@@ -826,7 +845,153 @@ namespace HrManagement.Controllers
                 return StatusCode(500, new
                 {
                     StatusCode = 500,
-                    Message = "An error occurred while retrieving employees",
+                    Message = "An error occurred while retrieving recipients",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        // Add new client
+        [HttpPost]
+        [Route("api/template/client/add")]
+        public async Task<IActionResult> AddClient([FromBody] AddClientRequest request)
+        {
+            try
+            {
+                var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+                var loggedinUserFirstName = HttpContext.Session.GetString("FirstName");
+                var loggedinUserLastName = HttpContext.Session.GetString("LastName");
+                var fullName = $"{loggedinUserFirstName} {loggedinUserLastName}";
+
+                if (string.IsNullOrWhiteSpace(request.FirstName) ||
+                    string.IsNullOrWhiteSpace(request.LastName) ||
+                    string.IsNullOrWhiteSpace(request.Email))
+                {
+                    return BadRequest(new
+                    {
+                        StatusCode = 400,
+                        Message = "First Name, Last Name, and Email are required"
+                    });
+                }
+
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Check if email already exists
+                    var checkEmailQuery = @"
+                SELECT COUNT(1) 
+                FROM Clients 
+                WHERE Email = @Email AND IsActive = 1";
+
+                    var emailExists = await connection.ExecuteScalarAsync<int>(
+                        checkEmailQuery,
+                        new { Email = request.Email });
+
+                    if (emailExists > 0)
+                    {
+                        return BadRequest(new
+                        {
+                            StatusCode = 400,
+                            Message = "A client with this email already exists"
+                        });
+                    }
+
+                    // Insert new client
+                    var insertQuery = @"
+                INSERT INTO Clients 
+                (FirstName, LastName, Email, PhoneNumber, Address, City, State, ZipCode, Country,
+                 CreatedById, CreatedBy, CreatedDate, IsActive)
+                VALUES 
+                (@FirstName, @LastName, @Email, @PhoneNumber, @Address, @City, @State, @ZipCode, @Country,
+                 @CreatedById, @CreatedBy, @CreatedDate, 1);
+                SELECT CAST(SCOPE_IDENTITY() as int);";
+
+                    var clientId = await connection.ExecuteScalarAsync<int>(insertQuery, new
+                    {
+                        FirstName = request.FirstName,
+                        LastName = request.LastName,
+                        Email = request.Email,
+                        PhoneNumber = request.PhoneNumber,
+                        Address = request.Address,
+                        City = request.City,
+                        State = request.State,
+                        ZipCode = request.ZipCode,
+                        Country = request.Country,
+                        CreatedById = loggedinUserId,
+                        CreatedBy = fullName,
+                        CreatedDate = DateTime.Now
+                    });
+
+                    return Ok(new
+                    {
+                        StatusCode = 200,
+                        Message = "Client added successfully",
+                        Client = new
+                        {
+                            Id = clientId,
+                            Name = $"{request.FirstName} {request.LastName}",
+                            Email = request.Email,
+                            Type = "Client"
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while adding the client",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        // Get all clients
+        [HttpGet]
+        [Route("api/template/clients")]
+        public async Task<IActionResult> GetClients()
+        {
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    var query = @"
+                SELECT 
+                    Id,
+                    FirstName,
+                    LastName,
+                    CONCAT(FirstName, ' ', LastName) AS FullName,
+                    Email,
+                    PhoneNumber,
+                    Address,
+                    City,
+                    State,
+                    ZipCode,
+                    Country,
+                    CreatedDate
+                FROM Clients
+                WHERE IsActive = 1
+                ORDER BY FirstName, LastName";
+
+                    var clients = await connection.QueryAsync<dynamic>(query);
+
+                    return Ok(new
+                    {
+                        StatusCode = 200,
+                        Clients = clients.ToList()
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while retrieving clients",
                     Error = ex.Message
                 });
             }
@@ -1091,5 +1256,18 @@ namespace HrManagement.Controllers
         public int? PositionX { get; set; }
         public int? PositionY { get; set; }
         public int PageNumber { get; set; }
+    }
+
+    public class AddClientRequest
+    {
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Email { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? Address { get; set; }
+        public string? City { get; set; }
+        public string? State { get; set; }
+        public string? ZipCode { get; set; }
+        public string? Country { get; set; }
     }
 }

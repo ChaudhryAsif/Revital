@@ -678,6 +678,124 @@ async function startSignatureWorkflow(templateId) {
     }
 }
 
+// Add this at the beginning of your RecipientsModule
+const openAddClientModal = () => {
+    $('#addClientModal').fadeIn(200);
+    // Clear form
+    $('#clientFirstName').val('');
+    $('#clientLastName').val('');
+    $('#clientEmail').val('');
+    $('#clientPhone').val('');
+    $('#clientAddress').val('');
+    $('#clientCity').val('');
+    $('#clientState').val('United States');
+    $('#clientZipCode').val('');
+};
+
+const closeAddClientModal = () => {
+    $('#addClientModal').fadeOut(200);
+};
+
+const saveNewClient = async () => {
+    const clientData = {
+        FirstName: $('#clientFirstName').val().trim(),
+        LastName: $('#clientLastName').val().trim(),
+        Email: $('#clientEmail').val().trim(),
+        PhoneNumber: $('#clientPhone').val().trim(),
+        Address: $('#clientAddress').val().trim(),
+        City: $('#clientCity').val().trim(),
+        State: $('#clientState').val(),
+        ZipCode: $('#clientZipCode').val().trim(),
+        Country: 'United States'
+    };
+
+    // Validation
+    if (!clientData.FirstName || !clientData.LastName || !clientData.Email) {
+        if (typeof toastr !== 'undefined') {
+            toastr.error('First Name, Last Name, and Email are required');
+        } else {
+            alert('First Name, Last Name, and Email are required');
+        }
+        return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(clientData.Email)) {
+        if (typeof toastr !== 'undefined') {
+            toastr.error('Please enter a valid email address');
+        } else {
+            alert('Please enter a valid email address');
+        }
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/template/client/add', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(clientData)
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.StatusCode === 200) {
+            if (typeof toastr !== 'undefined') {
+                toastr.success('Client added successfully!');
+            }
+
+            closeAddClientModal();
+
+            // Reload employees list to include the new client
+            await loadEmployees();
+
+            // Optionally, add the new client to the recipients list
+            //if (result.Client) {
+            //    addRecipient(result.Client.Email, result.Client.Name);
+            //}
+        } else {
+            throw new Error(result.Message || 'Failed to add client');
+        }
+    } catch (error) {
+        console.error('Error adding client:', error);
+        if (typeof toastr !== 'undefined') {
+            toastr.error(error.message || 'Failed to add client');
+        } else {
+            alert(error.message || 'Failed to add client');
+        }
+    }
+};
+
+// Add event listeners in your init function
+$(document).ready(() => {
+    // Add New Client button click
+    $(document).on('click', '#btnAddNewClient', function (e) {
+        e.preventDefault();
+        openAddClientModal();
+    });
+
+    // Close modal
+    $(document).on('click', '#closeAddClientModal, #cancelClientBtn', function (e) {
+        e.preventDefault();
+        closeAddClientModal();
+    });
+
+    // Save client
+    $(document).on('click', '#saveClientBtn', async function (e) {
+        e.preventDefault();
+        await saveNewClient();
+    });
+
+    // Close modal on background click
+    $(document).on('click', '#addClientModal', function (e) {
+        if ($(e.target).is('#addClientModal')) {
+            closeAddClientModal();
+        }
+    });
+});
+
 // Export for use in designer.js
 window.RecipientsModule = {
     init: initRecipients,
