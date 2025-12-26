@@ -595,9 +595,9 @@
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
 
     @* signature pad *@
-    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+@*     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Aguafina+Script&family=Dancing+Script:wght@400;700&family=Pacifico&family=Great+Vibes&family=Allura&family=Sacramento&display=swap" rel="stylesheet">
-    <script src="~/scripts/template/signature.js"></script>
+    <script src="~/scripts/template/signature.js"></script> *@
 
 @*     // Replace the script section starting around line 731
  *@
@@ -616,6 +616,7 @@
         });
 
         // ✅ UPDATED: Initialize signing view with auto-fill functionality
+        // ✅ UPDATED: Initialize signing view with universal custom field auto-fill
         function initializeSigningView() {
             console.log('🔍 Checking all signature elements on page:');
             $('.doc-element[data-type="signature"]').each(function(index) {
@@ -641,89 +642,88 @@
                 }
             }
 
-            // Find all fillable fields for current recipient
-            const $allFields = $(`.doc-element[data-type="signature"][data-signer="${currentRecipientEmail}"],
-                                   .doc-element[data-type="text-field"][data-signer="${currentRecipientEmail}"],
-                                   .doc-element[data-type="date"][data-signer="${currentRecipientEmail}"],
-                                   .doc-element[data-type="initials"][data-signer="${currentRecipientEmail}"],
-                                   .doc-element[data-type="checkbox"][data-signer="${currentRecipientEmail}"]`);
+            // ✅ STEP 1: Auto-fill ALL custom text fields (regardless of signer)
+            $('.doc-element[data-type="text-field"]').each(function() {
+                const $element = $(this);
+                const elementId = $element.attr('id');
+                const customValues = $element.attr('data-custom-values');
+                const fieldSigner = $element.attr('data-signer');
 
-            console.log(`✅ Found ${$allFields.length} fields for current recipient`);
+                console.log(`🔍 Checking text field: ${elementId}`);
+                console.log(`   Signer: ${fieldSigner}`);
+                console.log(`   Custom values: ${customValues}`);
 
-            $allFields.each(function() {
+                // ✅ Check if this field has custom values
+                if (customValues && customValues !== 'undefined' && customValues !== '[]' && customValues !== '') {
+                    try {
+                        // ✅ Handle HTML entities
+                        const unescapedJson = customValues.replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+                        const customFieldsArray = JSON.parse(unescapedJson);
+
+                        console.log(`   ✅ Parsed custom fields for ${elementId}:`, customFieldsArray);
+
+                        if (customFieldsArray && Array.isArray(customFieldsArray) && customFieldsArray.length > 0) {
+                            // Get values for each custom field
+                            const values = customFieldsArray.map(fieldPath => {
+                                const value = getNestedProperty(userData, fieldPath);
+                                console.log(`     ${fieldPath} => ${value}`);
+                                return value;
+                            }).filter(v => v); // Remove null/undefined values
+
+                            if (values.length > 0) {
+                                const displayValue = values.join(' ');
+                                console.log(`   ✅ Auto-filling ${elementId} with: ${displayValue}`);
+
+                                // Auto-fill and mark as completed
+                                const $field = $element.find('.textfield-field');
+                                $field.addClass('signed').css({
+                                    'border-color': '#10b981',
+                                    'background': '#f0fdf4',
+                                    'padding': '8px 12px'
+                                });
+                                $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${displayValue}</p>`);
+
+                                // ✅ Mark as auto-filled and make read-only (regardless of who it's assigned to)
+                                $element.addClass('is-signed auto-filled').css({
+                                    'pointer-events': 'none',
+                                    'cursor': 'default',
+                                    'opacity': '1',
+                                    'filter': 'none' // ✅ Don't gray out custom fields
+                                });
+
+                                // ✅ Only count towards progress if it belongs to current user
+                                if (fieldSigner === currentRecipientEmail) {
+                                    totalFields++;
+                                    filledFields++;
+                                }
+
+                                console.log(`   ✅ ${elementId} auto-filled successfully`);
+                            } else {
+                                console.warn(`   ⚠️ No values extracted for ${elementId}`);
+                            }
+                        }
+                    } catch (e) {
+                        console.error(`   ❌ Error parsing custom values for ${elementId}:`, e);
+                    }
+                }
+            });
+
+            // ✅ STEP 2: Find fillable fields for current recipient (excluding auto-filled custom fields)
+            const $assignedFields = $(`.doc-element[data-type="signature"][data-signer="${currentRecipientEmail}"],
+                                        .doc-element[data-type="text-field"][data-signer="${currentRecipientEmail}"]:not(.auto-filled),
+                                        .doc-element[data-type="date"][data-signer="${currentRecipientEmail}"],
+                                        .doc-element[data-type="initials"][data-signer="${currentRecipientEmail}"],
+                                        .doc-element[data-type="checkbox"][data-signer="${currentRecipientEmail}"]`);
+
+            console.log(`✅ Found ${$assignedFields.length} editable fields for current recipient`);
+
+            $assignedFields.each(function() {
                 const $element = $(this);
                 const elementType = $element.data('type');
 
                 totalFields++;
 
-                // ✅ AUTO-FILL CUSTOM TEXT FIELDS
-         if (elementType === 'text-field') {
-            // Get the raw HTML to see what attributes exist
-            const elementHtml = $element[0].outerHTML;
-            console.log('🔍 Element HTML:', elementHtml.substring(0, 300));
-
-            // Try to get custom values from attribute
-            const customValues = $element.attr('data-custom-values');
-
-            console.log('🔍 Checking element:', $element.attr('id'));
-            console.log('   Raw data-custom-values:', customValues);
-            console.log('   Type:', typeof customValues);
-
-            if (customValues && customValues !== 'undefined' && customValues !== '[]' && customValues !== '') {
-                try {
-                    // ✅ Handle HTML entities
-                    const unescapedJson = customValues.replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-                    const customFieldsArray = JSON.parse(unescapedJson);
-
-                    console.log('   ✅ Parsed custom fields:', customFieldsArray);
-
-                    if (customFieldsArray && Array.isArray(customFieldsArray) && customFieldsArray.length > 0) {
-                        console.log('🔄 Auto-filling custom field:', customFieldsArray);
-
-                        // Get values for each custom field
-                        const values = customFieldsArray.map(fieldPath => {
-                            const value = getNestedProperty(userData, fieldPath);
-                            console.log(`   ${fieldPath} => ${value}`);
-                            return value;
-                        }).filter(v => v);
-
-                        if (values.length > 0) {
-                            const displayValue = values.join(' ');
-                            console.log('✅ Auto-fill value:', displayValue);
-
-                            // Auto-fill and mark as completed
-                            const $field = $element.find('.textfield-field');
-                            $field.addClass('signed').css({
-                                'border-color': '#10b981',
-                                'background': '#f0fdf4',
-                                'padding': '8px 12px'
-                            });
-                            $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${displayValue}</p>`);
-
-                            // Mark as filled and disable
-                            $element.addClass('is-signed auto-filled').css({
-                                'pointer-events': 'none',
-                                'cursor': 'default',
-                                'opacity': '1'
-                            });
-
-                            filledFields++;
-                            console.log('✅ Field auto-filled successfully');
-                        } else {
-                            console.warn('⚠️ No values extracted from user data');
-                            console.log('   User data:', userData);
-                        }
-                    }
-                } catch (e) {
-                    console.error('❌ Error parsing custom values:', e);
-                    console.error('   Value:', customValues);
-                }
-            } else {
-                console.log('   ℹ️ No custom values for this field');
-            }
-        }
-
-                // Remove disabled state for non-auto-filled fields
+                // Remove disabled state for assigned fields (that aren't auto-filled)
                 if (!$element.hasClass('auto-filled')) {
                     $element.removeClass('disabled').css({
                         'cursor': 'pointer',
@@ -735,9 +735,9 @@
                 console.log(`✓ Initialized ${elementType} field:`, $element.attr('id'));
             });
 
-            // ✅ SECURITY: Disable ALL fields that don't belong to current user
+            // ✅ STEP 3: Disable fields NOT belonging to current user (excluding auto-filled custom fields)
             $(`.doc-element[data-type="signature"]:not([data-signer="${currentRecipientEmail}"]),
-               .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]),
+               .doc-element[data-type="text-field"]:not([data-signer="${currentRecipientEmail}"]):not(.auto-filled),
                .doc-element[data-type="date"]:not([data-signer="${currentRecipientEmail}"]),
                .doc-element[data-type="initials"]:not([data-signer="${currentRecipientEmail}"]),
                .doc-element[data-type="checkbox"]:not([data-signer="${currentRecipientEmail}"])`).each(function() {
@@ -757,11 +757,11 @@
             });
 
             // If no fields found for current user, show warning
-            if ($allFields.length === 0) {
-                console.warn('⚠️ No signature fields assigned to current user:', currentRecipientEmail);
+            if ($assignedFields.length === 0) {
+                console.warn('⚠️ No editable fields assigned to current user:', currentRecipientEmail);
                 Swal.fire({
                     title: 'No Fields Assigned',
-                    text: `No signature fields are assigned to ${currentRecipientEmail} in this document.`,
+                    text: `No editable fields are assigned to ${currentRecipientEmail} in this document.`,
                     icon: 'info',
                     confirmButtonText: 'OK'
                 });
