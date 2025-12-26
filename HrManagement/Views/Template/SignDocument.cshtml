@@ -616,8 +616,7 @@
         });
 
         // ✅ UPDATED: Initialize signing view with auto-fill functionality
-        // ✅ UPDATED: Initialize signing view with universal custom field auto-fill
-        function initializeSigningView() {
+               function initializeSigningView() {
             console.log('🔍 Checking all signature elements on page:');
             $('.doc-element[data-type="signature"]').each(function(index) {
                 const $elem = $(this);
@@ -756,22 +755,96 @@
                 });
             });
 
-            // If no fields found for current user, show warning
-            if ($assignedFields.length === 0) {
-                console.warn('⚠️ No editable fields assigned to current user:', currentRecipientEmail);
-                Swal.fire({
-                    title: 'No Fields Assigned',
-                    text: `No editable fields are assigned to ${currentRecipientEmail} in this document.`,
-                    icon: 'info',
-                    confirmButtonText: 'OK'
-                });
-            }
+            // ✅ STEP 4: Add click handlers for editable text fields (non-custom only) - INLINE EDITING
+            $('.doc-element[data-type="text-field"]').each(function() {
+                const $element = $(this);
+                const fieldSigner = $element.attr('data-signer');
+                const customValues = $element.attr('data-custom-values');
+                const hasCustomValues = customValues && customValues !== 'undefined' && customValues !== '[]' && customValues !== '';
 
+                // ✅ Only make NON-CUSTOM fields belonging to current user clickable
+                if (fieldSigner === currentRecipientEmail && !hasCustomValues && !$element.hasClass('is-signed')) {
+                    $element.css({
+                        'cursor': 'text',
+                        'pointer-events': 'auto'
+                    });
+
+                    const $field = $element.find('.textfield-field');
+
+                    $element.on('click', function(e) {
+                        e.stopPropagation();
+
+                        // Don't create multiple inputs
+                        if ($field.find('input').length > 0) {
+                            $field.find('input').focus();
+                            return;
+                        }
+
+                        console.log('📝 Text field clicked for inline edit:', $element.attr('id'));
+
+                        const placeholder = $field.find('.textfield-placeholder').text() || 'Enter value...';
+
+                        // Replace content with input field
+                        $field.html(`
+                            <input type="text"
+                                   class="inline-text-input"
+                                   placeholder="${placeholder}"
+                                   style="width: 100%;
+                                          border: none;
+                                          background: transparent;
+                                          outline: none;
+                                          font-size: 12px;
+                                          font-weight: 500;
+                                          color: #111827;
+                                          text-align: center;
+                                          padding: 4px;">
+                        `);
+
+                        const $input = $field.find('input');
+                        $input.focus();
+
+                        // Handle Enter key
+                        $input.on('keypress', function(e) {
+                            if (e.which === 13) { // Enter key
+                                e.preventDefault();
+                                const value = $(this).val().trim();
+                                if (value) {
+                                    onTextFieldComplete($element, value);
+                                } else {
+                                    // Restore placeholder if empty
+                                    $field.html(`
+                                        <span class="textfield-label">${$element.attr('data-label') || 'Text Field'}</span>
+                                        <span class="textfield-placeholder">${placeholder}</span>
+                                    `);
+                                }
+                            }
+                        });
+
+                        // Handle blur (click outside)
+                        $input.on('blur', function() {
+                            const value = $(this).val().trim();
+                            if (value) {
+                                onTextFieldComplete($element, value);
+                            } else {
+                                // Restore placeholder if empty
+                                $field.html(`
+                                    <span class="textfield-label">${$element.attr('data-label') || 'Text Field'}</span>
+                                    <span class="textfield-placeholder">${placeholder}</span>
+                                `);
+                            }
+                        });
+                    });
+
+                    console.log('✅ Made text field inline-editable:', $element.attr('id'));
+                }
+            });
+
+            // ✅ CRITICAL: Update progress display
             $('#totalFieldsCount').text(totalFields);
             updateProgress();
 
             console.log(`📊 Total fields: ${totalFields}, Auto-filled: ${filledFields}`);
-        }
+        } // End of initializeSigningView()
 
         // ✅ Helper function to get nested property from object
         function getNestedProperty(obj, path) {
@@ -981,15 +1054,130 @@
             console.log('✓ Signature completed for element:', elementId);
         };
 
-        function onTextFieldComplete($element, value) {
-            const $field = $element.find('.textfield-field');
+function onTextFieldComplete($element, value) {
+    const $field = $element.find('.textfield-field');
+    
+    // ✅ Check if this field was already counted
+    const wasAlreadyFilled = $element.hasClass('is-signed');
 
-            $field.addClass('signed');
-            $field.html(`<p style="color: #111827; font-weight: 500;">${value}</p>`);
+    // Mark as signed and display value with EDIT ICON
+    $field.addClass('signed').css({
+        'border-color': '#10b981',
+        'background': '#f0fdf4',
+        'cursor': 'pointer',
+        'position': 'relative'
+    });
+    
+    $field.html(`
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
+            <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
+            <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
+        </div>
+    `);
 
-            filledFields++;
-            updateProgress();
-        }
+    // ✅ Keep element clickable for editing
+    $element.addClass('is-signed').css({
+        'pointer-events': 'auto',
+        'cursor': 'pointer'
+    });
+
+    // ✅ Show edit icon on hover
+    $field.on('mouseenter', function() {
+        $(this).find('.fa-edit').css('opacity', '1');
+    }).on('mouseleave', function() {
+        $(this).find('.fa-edit').css('opacity', '0');
+    });
+
+    // ✅ Re-attach click handler for editing
+    $element.off('click'); // Remove old handler
+    $element.on('click', function(e) {
+        e.stopPropagation();
+        
+        console.log('✏️ Editing text field:', $element.attr('id'));
+
+        const currentValue = $field.find('p').text();
+        const placeholder = 'Enter value...';
+        
+        // Replace with input field (pre-filled with current value)
+        $field.html(`
+            <input type="text" 
+                   class="inline-text-input" 
+                   value="${currentValue}"
+                   placeholder="${placeholder}"
+                   style="width: 100%; 
+                          border: none; 
+                          background: transparent; 
+                          outline: none; 
+                          font-size: 12px; 
+                          font-weight: 500;
+                          color: #111827;
+                          text-align: center;
+                          padding: 4px;">
+        `);
+
+        const $input = $field.find('input');
+        $input.focus();
+        $input.select(); // Select all text for easy editing
+
+        // Handle Enter key
+        $input.on('keypress', function(e) {
+            if (e.which === 13) { // Enter key
+                e.preventDefault();
+                const newValue = $(this).val().trim();
+                if (newValue) {
+                    // Update WITHOUT incrementing filledFields again
+                    updateTextFieldValue($element, newValue);
+                } else {
+                    // Restore previous value if empty
+                    updateTextFieldValue($element, currentValue);
+                }
+            }
+        });
+
+        // Handle blur (click outside)
+        $input.on('blur', function() {
+            const newValue = $(this).val().trim();
+            if (newValue) {
+                updateTextFieldValue($element, newValue);
+            } else {
+                // Restore previous value if empty
+                updateTextFieldValue($element, currentValue);
+            }
+        });
+    });
+
+    // ✅ CRITICAL FIX: Only increment counter if this is a NEW completion
+    if (!wasAlreadyFilled) {
+        filledFields++;
+        console.log('✅ Text field completed (NEW):', $element.attr('id'), 'Value:', value, `Progress: ${filledFields}/${totalFields}`);
+    } else {
+        console.log('✏️ Text field updated (EXISTING):', $element.attr('id'), 'Value:', value);
+    }
+    
+    updateProgress();
+}
+
+// ✅ NEW: Helper function to update text field without incrementing counter
+function updateTextFieldValue($element, value) {
+    const $field = $element.find('.textfield-field');
+
+    $field.html(`
+        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
+            <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
+            <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
+        </div>
+    `);
+
+    // Re-attach hover effect for edit icon
+    $field.off('mouseenter mouseleave'); // Remove old handlers
+    $field.on('mouseenter', function() {
+        $(this).find('.fa-edit').css('opacity', '1');
+    }).on('mouseleave', function() {
+        $(this).find('.fa-edit').css('opacity', '0');
+    });
+
+    console.log('✏️ Text field updated:', $element.attr('id'), 'New value:', value);
+}
 
         function onDateComplete($element, dateValue) {
             const $field = $element.find('.date-field');
