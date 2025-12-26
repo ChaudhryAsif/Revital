@@ -7866,7 +7866,7 @@ const TemplateDesigner = (() => {
 
             console.log('📡 Fetching custom fields from database...');
 
-            const response = await fetch('/api/UserAPI/GetUserFields');
+            const response = await fetch('/api/template/GetUserFields');
             const result = await response.json();
 
             $('#customFieldsLoading').hide();

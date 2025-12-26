@@ -1203,6 +1203,40 @@ namespace HrManagement.Controllers
             }
         }
 
+        [HttpGet("api/template/GetUserFields")]
+        public IActionResult GetUserFields()
+        {
+            try
+            {
+                var fields = new[]
+                {
+                    new { Value = "user.firstName", Label = "First Name", Category = "User Fields" },
+                    new { Value = "user.lastName", Label = "Last Name", Category = "User Fields" },
+                    new { Value = "user.fullName", Label = "Full Name", Category = "User Fields" },
+                    new { Value = "user.email", Label = "Email", Category = "User Fields" },
+                    new { Value = "user.userName", Label = "Username", Category = "User Fields" },
+                    new { Value = "user.phone", Label = "Phone", Category = "User Fields" },
+                    new { Value = "user.location", Label = "Location", Category = "User Fields" }
+                };
+
+                return Ok(new
+                {
+                    StatusCode = 200,
+                    Message = "User fields fetched successfully",
+                    Fields = fields
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "Error fetching user fields",
+                    Error = ex.Message
+                });
+            }
+        }
+
         private string GenerateHtmlFromPages(List<TemplatePage> pages)
         {
             var htmlBuilder = new StringBuilder();

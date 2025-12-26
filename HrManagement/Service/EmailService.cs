@@ -94,7 +94,7 @@ namespace HrManagement.Services
         public async Task<bool> SendSignatureRequestEmailAsync(int templateId, string recipientName, string recipientEmail, string templateName)
         {
             // Generate signing URL
-            var baseUrl = _configuration["AppSettings:BaseUrl"] ?? "https://localhost:7202";
+            var baseUrl = _configuration["AppSettings:BaseUrl"] ?? "https://hrms.chestermerephysio.ca";
             var signingUrl = $"{baseUrl}/Template/Sign?templateId={templateId}&email={recipientEmail}";
             //var signingUrl = $"{baseUrl}/Template/Sign/{templateId}/{Uri.EscapeDataString(recipientEmail)}";
 
