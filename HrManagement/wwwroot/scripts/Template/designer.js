@@ -7227,6 +7227,7 @@ const TemplateDesigner = (() => {
     /**
      * Collect all pages and their elements with proper serialization
      */
+    // Find the collectPages function (around line 7110) and UPDATE the text-field section:
     const collectPages = () => {
         const pages = [];
 
@@ -7237,10 +7238,10 @@ const TemplateDesigner = (() => {
             const pageData = {
                 PageNumber: pageNumber,
                 Elements: [],
-                PageBreaks: [] // ✅ ADD THIS
+                PageBreaks: []
             };
 
-            // ✅ ADD: Collect page break separators
+            // Collect page break separators
             $page.find('.page-break-separator').each(function () {
                 const $separator = $(this);
                 pageData.PageBreaks.push({
@@ -7262,7 +7263,7 @@ const TemplateDesigner = (() => {
                     content = $content[0].outerHTML;
                 }
 
-                // Get element styles (for positioned elements like signature, text-field, etc.)
+                // Get element styles (for positioned elements)
                 const styles = $element.attr('style') || '';
 
                 // Collect element data
@@ -7271,50 +7272,66 @@ const TemplateDesigner = (() => {
                     Type: elementType,
                     Content: content,
                     Styles: styles,
-                    // Collect data attributes for fillable fields
-                    Data: {}
+                    Properties: {}
                 };
 
                 // For signature elements
                 if (elementType === 'signature') {
-                    elementData.Data.signer = $element.data('signer') || '';
-                    elementData.Data.showName = $element.data('show-name') !== false;
-                    elementData.Data.signatureData = $element.data('signature-data') || '';
+                    elementData.Properties.signer = $element.data('signer') || $element.attr('data-signer') || '';
+                    elementData.Properties.showName = $element.data('show-name') !== false;
+                    elementData.Properties.signatureData = $element.data('signature-data') || '';
                 }
 
-                // For text-field elements
+                // ✅ CRITICAL FIX: For text-field elements - properly save custom values
                 if (elementType === 'text-field') {
-                    elementData.Data.signer = $element.data('signer') || '';
-                    elementData.Data.required = $element.data('required') === true;
-                    elementData.Data.placeholder = $element.find('.textfield-placeholder').text() || '';
+                    elementData.Properties.signer = $element.data('signer') || $element.attr('data-signer') || '';
+                    elementData.Properties.required = $element.data('required') === true;
+                    elementData.Properties.placeholder = $element.find('.textfield-placeholder').text() || '';
 
-                    // ✅ ADD: Save linked custom fields
-                    const customValues = $element.data('custom-values');
+                    // ✅ NEW: Get custom values from BOTH data attribute AND jQuery data
+                    let customValues = $element.data('custom-values');
+
+                    // If not in jQuery data, try to get from HTML attribute
+                    if (!customValues || !Array.isArray(customValues)) {
+                        const customValuesAttr = $element.attr('data-custom-values');
+                        if (customValuesAttr && customValuesAttr !== 'undefined' && customValuesAttr !== '[]') {
+                            try {
+                                customValues = JSON.parse(customValuesAttr);
+                            } catch (e) {
+                                console.error('❌ Failed to parse custom-values from attribute:', e);
+                                customValues = [];
+                            }
+                        } else {
+                            customValues = [];
+                        }
+                    }
+
+                    // Save custom values if they exist
                     if (customValues && Array.isArray(customValues) && customValues.length > 0) {
-                        elementData.Data.customValues = customValues;
-                        console.log('💾 Saving linked fields:', customValues);
+                        elementData.Properties.customValues = customValues;
+                        console.log('💾 Saving custom values for element:', $element.attr('id'), customValues);
                     }
                 }
 
                 // For date elements
                 if (elementType === 'date') {
-                    elementData.Data.signer = $element.data('signer') || '';
-                    elementData.Data.required = $element.data('required') === true;
-                    elementData.Data.dateFormat = $element.data('date-format') || 'YYYY-MM-DD';
-                    elementData.Data.availableDates = $element.data('available-dates') || 'any';
+                    elementData.Properties.signer = $element.data('signer') || $element.attr('data-signer') || '';
+                    elementData.Properties.required = $element.data('required') === true;
+                    elementData.Properties.dateFormat = $element.data('date-format') || 'YYYY-MM-DD';
+                    elementData.Properties.availableDates = $element.data('available-dates') || 'any';
                 }
 
                 // For initials elements
                 if (elementType === 'initials') {
-                    elementData.Data.signer = $element.data('signer') || '';
-                    elementData.Data.required = $element.data('required') === true;
+                    elementData.Properties.signer = $element.data('signer') || $element.attr('data-signer') || '';
+                    elementData.Properties.required = $element.data('required') === true;
                 }
 
                 // For checkbox elements
                 if (elementType === 'checkbox') {
-                    elementData.Data.signer = $element.data('signer') || '';
-                    elementData.Data.required = $element.data('required') === true;
-                    elementData.Data.preChecked = $element.data('pre-checked') === true;
+                    elementData.Properties.signer = $element.data('signer') || $element.attr('data-signer') || '';
+                    elementData.Properties.required = $element.data('required') === true;
+                    elementData.Properties.preChecked = $element.data('pre-checked') === true;
                 }
 
                 pageData.Elements.push(elementData);
@@ -7323,7 +7340,7 @@ const TemplateDesigner = (() => {
             pages.push(pageData);
         });
 
-        console.log('📄 Collected pages with page breaks:', pages.length);
+        console.log('📄 Collected pages:', pages.length);
         return pages;
     };
 

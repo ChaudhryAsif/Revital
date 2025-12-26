@@ -117,8 +117,8 @@ namespace HrManagement.Controllers
                 {
                     connection.Open();
 
-                    // ✅ FIXED: Generate HTML content from pages with FULL positioning info
-                    var htmlContent = GenerateHtmlFromPages(templateData.Pages);
+                    // ✅ CRITICAL FIX: Generate HTML with custom values properly included
+                    var htmlContent = GenerateHtmlFromPagesWithCustomValues(templateData.Pages);
 
                     // Serialize template data to JSON
                     var jsonData = JsonSerializer.Serialize(templateData.Pages);
@@ -188,7 +188,6 @@ namespace HrManagement.Controllers
             }
             catch (Exception ex)
             {
-                // Log exception here
                 return StatusCode(500, new
                 {
                     StatusCode = 500,
@@ -1060,6 +1059,7 @@ namespace HrManagement.Controllers
         }
 
         // ADD THIS METHOD: View for recipient to sign document
+        // ADD THIS METHOD: Update your SignDocumentByQuery action (around line 650)
         [HttpGet]
         [Route("Template/Sign")]
         public async Task<IActionResult> SignDocumentByQuery(int templateId, string email)
@@ -1126,12 +1126,87 @@ namespace HrManagement.Controllers
                   ORDER BY SigningOrder",
                         new { TemplateId = templateId });
 
+                    // ✅ NEW: Fetch user data from Employee or Client table
+                    var userDataQuery = @"
+    SELECT 
+        CONCAT(E.FirstName, ' ', E.LastName) AS FullName,
+        E.FirstName,
+        E.LastName,
+        E.Email,
+        E.PhoneNumber AS Phone,
+        E.SiteName AS Location
+    FROM Employee E
+    WHERE E.Email = @Email AND E.Status = 1
+    
+    UNION ALL
+    
+    SELECT 
+        CONCAT(C.FirstName, ' ', C.LastName) AS FullName,
+        C.FirstName,
+        C.LastName,
+        C.Email,
+        C.PhoneNumber AS Phone,
+        NULL AS Location
+    FROM Clients C
+    WHERE C.Email = @Email AND C.IsActive = 1
+";
+
+                    var userDataRaw = await connection.QueryFirstOrDefaultAsync<dynamic>(userDataQuery, new { Email = email });
+
+                    // ✅ NEW: Process the Location JSON to extract site names
+                    string locationNames = null;
+                    if (userDataRaw != null && userDataRaw.Location != null)
+                    {
+                        try
+                        {
+                            var locationJson = userDataRaw.Location.ToString();
+
+                            // Parse the JSON array: [{"id":19,"name":"Chestermere"}]
+                            using (JsonDocument doc = JsonDocument.Parse(locationJson))
+                            {
+                                var root = doc.RootElement;
+
+                                if (root.ValueKind == JsonValueKind.Array)
+                                {
+                                    var siteNames = new List<string>();
+
+                                    foreach (var site in root.EnumerateArray())
+                                    {
+                                        if (site.TryGetProperty("name", out JsonElement nameElement))
+                                        {
+                                            siteNames.Add(nameElement.GetString());
+                                        }
+                                    }
+
+                                    locationNames = string.Join(", ", siteNames);
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"❌ Error parsing location JSON: {ex.Message}");
+                            locationNames = null;
+                        }
+                    }
+
+                    // ✅ Build the final user data object
+                    var userData = new
+                    {
+                        FullName = userDataRaw?.FullName,
+                        FirstName = userDataRaw?.FirstName,
+                        LastName = userDataRaw?.LastName,
+                        Email = userDataRaw?.Email,
+                        Phone = userDataRaw?.Phone,
+                        Location = locationNames // Site names as comma-separated string
+                    };
+
                     ViewBag.Template = template;
                     ViewBag.CurrentRecipient = recipient;
                     ViewBag.AllRecipients = allRecipients;
                     ViewBag.Workflow = workflow;
+                    ViewBag.UserData = userData; // ✅ Pass processed user data to view
 
-                    return View("SignDocument"); // Reuse the same view
+                    return View("SignDocument");
                 }
             }
             catch (Exception ex)
@@ -1210,11 +1285,10 @@ namespace HrManagement.Controllers
             {
                 var fields = new[]
                 {
+                    new { Value = "user.fullName", Label = "Full Name", Category = "User Fields" },
                     new { Value = "user.firstName", Label = "First Name", Category = "User Fields" },
                     new { Value = "user.lastName", Label = "Last Name", Category = "User Fields" },
-                    new { Value = "user.fullName", Label = "Full Name", Category = "User Fields" },
                     new { Value = "user.email", Label = "Email", Category = "User Fields" },
-                    new { Value = "user.userName", Label = "Username", Category = "User Fields" },
                     new { Value = "user.phone", Label = "Phone", Category = "User Fields" },
                     new { Value = "user.location", Label = "Location", Category = "User Fields" }
                 };
@@ -1237,6 +1311,7 @@ namespace HrManagement.Controllers
             }
         }
 
+        // Find the GenerateHtmlFromPages method (around line 1070) and UPDATE it:
         private string GenerateHtmlFromPages(List<TemplatePage> pages)
         {
             var htmlBuilder = new StringBuilder();
@@ -1260,15 +1335,144 @@ namespace HrManagement.Controllers
 
                 foreach (var element in page.Elements)
                 {
-                    // ✅ FIXED: Extract signer from Properties dictionary
+                    // Extract signer from Properties dictionary
                     var signer = "";
                     if (element.Properties != null && element.Properties.ContainsKey("signer"))
                     {
                         signer = element.Properties["signer"]?.ToString() ?? "";
                     }
 
-                    // ✅ CRITICAL FIX: Include FULL doc-element wrapper with positioning
-                    htmlBuilder.AppendLine($"<div class='doc-element' id='{element.Id}' data-type='{element.Type}' data-signer='{signer}' style='{element.Styles}'>");
+                    // ✅ NEW: Extract custom values for text fields
+                    var customValuesAttr = "";
+                    if (element.Type == "text-field" && element.Properties != null && element.Properties.ContainsKey("customValues"))
+                    {
+                        var customValues = element.Properties["customValues"];
+                        if (customValues != null)
+                        {
+                            try
+                            {
+                                var json = System.Text.Json.JsonSerializer.Serialize(customValues);
+                                // ✅ Escape quotes for HTML attribute
+                                customValuesAttr = $" data-custom-values='{json.Replace("'", "&apos;")}'";
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"❌ Error serializing custom values: {ex.Message}");
+                            }
+                        }
+                    }
+
+                    // ✅ Include custom-values attribute in the HTML
+                    htmlBuilder.AppendLine($"<div class='doc-element' id='{element.Id}' data-type='{element.Type}' data-signer='{signer}'{customValuesAttr} style='{element.Styles}'>");
+                    htmlBuilder.AppendLine(element.Content); // Inner content
+                    htmlBuilder.AppendLine("</div>");
+                }
+
+                htmlBuilder.AppendLine("</div>");
+            }
+
+            htmlBuilder.AppendLine("</body>");
+            htmlBuilder.AppendLine("</html>");
+
+            return htmlBuilder.ToString();
+        }
+
+        // ✅ NEW METHOD: Generate HTML with proper data-custom-values attributes
+        private string GenerateHtmlFromPagesWithCustomValues(List<TemplatePage> pages)
+        {
+            var htmlBuilder = new StringBuilder();
+
+            htmlBuilder.AppendLine("<!DOCTYPE html>");
+            htmlBuilder.AppendLine("<html lang='en'>");
+            htmlBuilder.AppendLine("<head>");
+            htmlBuilder.AppendLine("<meta charset='UTF-8'>");
+            htmlBuilder.AppendLine("<meta name='viewport' content='width=device-width, initial-scale=1.0'>");
+            htmlBuilder.AppendLine("<title>Template Document</title>");
+            htmlBuilder.AppendLine("<style>");
+            htmlBuilder.AppendLine("body { font-family: 'Open Sans', Arial, sans-serif; margin: 0; padding: 0; }");
+            htmlBuilder.AppendLine(".page-container { background: #fff; padding: 60px; margin: 20px auto; width: 794px; min-height: 1123px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; }");
+            htmlBuilder.AppendLine("</style>");
+            htmlBuilder.AppendLine("</head>");
+            htmlBuilder.AppendLine("<body>");
+
+            foreach (var page in pages)
+            {
+                htmlBuilder.AppendLine($"<div class='page-container' data-page='{page.PageNumber}'>");
+
+                foreach (var element in page.Elements)
+                {
+                    // ✅ Extract signer from Properties dictionary
+                    var signer = "";
+                    if (element.Properties != null && element.Properties.ContainsKey("signer"))
+                    {
+                        signer = element.Properties["signer"]?.ToString() ?? "";
+                    }
+
+                    // ✅ Build data attributes string
+                    var dataAttributesBuilder = new StringBuilder();
+                    dataAttributesBuilder.Append($" data-signer=\"{signer}\"");
+
+                    // ✅ CRITICAL FIX: Add data-custom-values for text fields
+                    if (element.Type == "text-field" && element.Properties != null && element.Properties.ContainsKey("customValues"))
+                    {
+                        try
+                        {
+                            var customValuesObj = element.Properties["customValues"];
+                            string customValuesJson = null;
+
+                            // ✅ Handle JsonElement type (from deserialization)
+                            if (customValuesObj is System.Text.Json.JsonElement jsonElement)
+                            {
+                                if (jsonElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+                                {
+                                    customValuesJson = System.Text.Json.JsonSerializer.Serialize(jsonElement);
+                                }
+                            }
+                            // ✅ Handle List or Array types
+                            else if (customValuesObj != null)
+                            {
+                                customValuesJson = System.Text.Json.JsonSerializer.Serialize(customValuesObj);
+                            }
+
+                            // ✅ Add attribute if we have valid data
+                            if (!string.IsNullOrEmpty(customValuesJson) && customValuesJson != "[]" && customValuesJson != "null")
+                            {
+                                // Escape double quotes for HTML attribute
+                                var escapedJson = customValuesJson.Replace("\"", "&quot;");
+                                dataAttributesBuilder.Append($" data-custom-values=\"{escapedJson}\"");
+
+                                Console.WriteLine($"✅ Added custom-values to {element.Id}: {customValuesJson}");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"❌ Error adding custom values for {element.Id}: {ex.Message}");
+                        }
+                    }
+
+                    // ✅ Add required attribute for text fields
+                    if (element.Type == "text-field" && element.Properties != null && element.Properties.ContainsKey("required"))
+                    {
+                        var required = element.Properties["required"]?.ToString()?.ToLower() ?? "false";
+                        dataAttributesBuilder.Append($" data-required=\"{required}\"");
+                    }
+
+                    // ✅ Add date-specific attributes
+                    if (element.Type == "date" && element.Properties != null)
+                    {
+                        if (element.Properties.ContainsKey("dateFormat"))
+                        {
+                            dataAttributesBuilder.Append($" data-date-format=\"{element.Properties["dateFormat"]}\"");
+                        }
+                        if (element.Properties.ContainsKey("required"))
+                        {
+                            var required = element.Properties["required"]?.ToString()?.ToLower() ?? "false";
+                            dataAttributesBuilder.Append($" data-required=\"{required}\"");
+                        }
+                    }
+
+                    // ✅ CRITICAL FIX: Include data attributes in the element HTML
+                    htmlBuilder.AppendLine($"<div class='doc-element' id='{element.Id}' data-type='{element.Type}'{dataAttributesBuilder} style='{element.Styles}'>");
                     htmlBuilder.AppendLine(element.Content); // Inner content
                     htmlBuilder.AppendLine("</div>");
                 }

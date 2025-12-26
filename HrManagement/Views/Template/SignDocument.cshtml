@@ -5,6 +5,7 @@
     var currentRecipient = ViewBag.CurrentRecipient as HrManagement.Models.TemplateRecipient;
     var allRecipients = ViewBag.AllRecipients as IEnumerable<HrManagement.Models.TemplateRecipient>;
     var workflow = ViewBag.Workflow as HrManagement.Models.TemplateSignatureWorkflow;
+    var userData = ViewBag.UserData; // ✅ Get user data
 
     // Parse JSON to get pages
     var pages = string.IsNullOrEmpty(template?.JsonData)
@@ -492,6 +493,11 @@
     <input type="hidden" id="currentRecipientEmail" value="@currentRecipient?.RecipientEmail" />
     <input type="hidden" id="currentRecipientId" value="@currentRecipient?.Id" />
 
+    @if (userData != null)
+    {
+        <input type="hidden" id="userData" value='@System.Text.Json.JsonSerializer.Serialize(userData)' />
+    }
+
     <!-- Signature Modal with Draw and Type tabs -->
     <div id="signatureModal" class="modal" style="display: none;">
         <div class="modal-content" style="max-width: 800px; width: 90%;">
@@ -595,7 +601,7 @@
 
 @*     // Replace the script section starting around line 731
  *@
- <script>
+    <script>
         const templateId = parseInt($('#templateId').val());
         const currentRecipientEmail = $('#currentRecipientEmail').val();
         const currentRecipientId = parseInt($('#currentRecipientId').val());
@@ -609,10 +615,8 @@
             initializeSigningView();
         });
 
-                // Find the initializeSigningView function around line 705 and update the click handler section:
-
-                function initializeSigningView() {
-            // ✅ DIAGNOSTIC: Log all signature elements and their data-signer values
+        // ✅ UPDATED: Initialize signing view with auto-fill functionality
+        function initializeSigningView() {
             console.log('🔍 Checking all signature elements on page:');
             $('.doc-element[data-type="signature"]').each(function(index) {
                 const $elem = $(this);
@@ -625,7 +629,19 @@
             });
             console.log('🔍 Current recipient email:', currentRecipientEmail);
 
-            // ✅ Find all fillable fields for current recipient
+            // ✅ Parse user data for auto-population
+            let userData = {};
+            const userDataElement = $('#userData');
+            if (userDataElement.length > 0 && userDataElement.val()) {
+                try {
+                    userData = JSON.parse(userDataElement.val());
+                    console.log('👤 User data loaded:', userData);
+                } catch (e) {
+                    console.error('❌ Failed to parse user data:', e);
+                }
+            }
+
+            // Find all fillable fields for current recipient
             const $allFields = $(`.doc-element[data-type="signature"][data-signer="${currentRecipientEmail}"],
                                    .doc-element[data-type="text-field"][data-signer="${currentRecipientEmail}"],
                                    .doc-element[data-type="date"][data-signer="${currentRecipientEmail}"],
@@ -634,19 +650,82 @@
 
             console.log(`✅ Found ${$allFields.length} fields for current recipient`);
 
-            // ✅ SECURITY: Only enable fields that belong to the current user
             $allFields.each(function() {
                 const $element = $(this);
                 const elementType = $element.data('type');
 
                 totalFields++;
 
-                // Remove disabled state
-                $element.removeClass('disabled');
+                // ✅ AUTO-FILL CUSTOM TEXT FIELDS
+         if (elementType === 'text-field') {
+            // Get the raw HTML to see what attributes exist
+            const elementHtml = $element[0].outerHTML;
+            console.log('🔍 Element HTML:', elementHtml.substring(0, 300));
 
-                // Add clickable styling if not signed
-                if (!$element.hasClass('is-signed')) {
-                    $element.css({
+            // Try to get custom values from attribute
+            const customValues = $element.attr('data-custom-values');
+
+            console.log('🔍 Checking element:', $element.attr('id'));
+            console.log('   Raw data-custom-values:', customValues);
+            console.log('   Type:', typeof customValues);
+
+            if (customValues && customValues !== 'undefined' && customValues !== '[]' && customValues !== '') {
+                try {
+                    // ✅ Handle HTML entities
+                    const unescapedJson = customValues.replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+                    const customFieldsArray = JSON.parse(unescapedJson);
+
+                    console.log('   ✅ Parsed custom fields:', customFieldsArray);
+
+                    if (customFieldsArray && Array.isArray(customFieldsArray) && customFieldsArray.length > 0) {
+                        console.log('🔄 Auto-filling custom field:', customFieldsArray);
+
+                        // Get values for each custom field
+                        const values = customFieldsArray.map(fieldPath => {
+                            const value = getNestedProperty(userData, fieldPath);
+                            console.log(`   ${fieldPath} => ${value}`);
+                            return value;
+                        }).filter(v => v);
+
+                        if (values.length > 0) {
+                            const displayValue = values.join(' ');
+                            console.log('✅ Auto-fill value:', displayValue);
+
+                            // Auto-fill and mark as completed
+                            const $field = $element.find('.textfield-field');
+                            $field.addClass('signed').css({
+                                'border-color': '#10b981',
+                                'background': '#f0fdf4',
+                                'padding': '8px 12px'
+                            });
+                            $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${displayValue}</p>`);
+
+                            // Mark as filled and disable
+                            $element.addClass('is-signed auto-filled').css({
+                                'pointer-events': 'none',
+                                'cursor': 'default',
+                                'opacity': '1'
+                            });
+
+                            filledFields++;
+                            console.log('✅ Field auto-filled successfully');
+                        } else {
+                            console.warn('⚠️ No values extracted from user data');
+                            console.log('   User data:', userData);
+                        }
+                    }
+                } catch (e) {
+                    console.error('❌ Error parsing custom values:', e);
+                    console.error('   Value:', customValues);
+                }
+            } else {
+                console.log('   ℹ️ No custom values for this field');
+            }
+        }
+
+                // Remove disabled state for non-auto-filled fields
+                if (!$element.hasClass('auto-filled')) {
+                    $element.removeClass('disabled').css({
                         'cursor': 'pointer',
                         'pointer-events': 'auto',
                         'opacity': '1'
@@ -677,7 +756,7 @@
                 });
             });
 
-            // ✅ If no fields found for current user, show warning
+            // If no fields found for current user, show warning
             if ($allFields.length === 0) {
                 console.warn('⚠️ No signature fields assigned to current user:', currentRecipientEmail);
                 Swal.fire({
@@ -691,10 +770,51 @@
             $('#totalFieldsCount').text(totalFields);
             updateProgress();
 
-            console.log(`📊 Total fields to fill: ${totalFields}`);
+            console.log(`📊 Total fields: ${totalFields}, Auto-filled: ${filledFields}`);
         }
 
-                function openSignatureModal($element, type) {
+        // ✅ Helper function to get nested property from object
+        function getNestedProperty(obj, path) {
+            if (!obj || !path) return null;
+
+            // Remove "user." or "signer." prefix if present
+            const cleanPath = path.replace(/^(user\.|signer\.)/, '');
+
+            // Handle both camelCase and PascalCase
+            const keys = cleanPath.split('.');
+            let result = obj;
+
+            for (let key of keys) {
+                if (!result) return null;
+
+                // Try exact match first
+                if (result[key] !== undefined) {
+                    result = result[key];
+                    continue;
+                }
+
+                // Try PascalCase (FirstName)
+                const pascalKey = key.charAt(0).toUpperCase() + key.slice(1);
+                if (result[pascalKey] !== undefined) {
+                    result = result[pascalKey];
+                    continue;
+                }
+
+                // Try camelCase (firstName)
+                const camelKey = key.charAt(0).toLowerCase() + key.slice(1);
+                if (result[camelKey] !== undefined) {
+                    result = result[camelKey];
+                    continue;
+                }
+
+                // Not found
+                return null;
+            }
+
+            return result;
+        }
+
+        function openSignatureModal($element, type) {
             console.log('🖊️ Opening signature modal...', { type, element: $element });
 
             // ✅ Ensure $element is a jQuery object
