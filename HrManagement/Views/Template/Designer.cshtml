@@ -1475,6 +1475,102 @@
                 padding: 10px;
                 background: #fafafa;
             }
+
+        /* Add these styles for better visual feedback */
+        .doc-element.is-dragging {
+            opacity: 0.8;
+            cursor: grabbing !important;
+            z-index: 1000;
+        }
+
+        .doc-element.is-resizing {
+            opacity: 0.9;
+        }
+
+        .resize-handle {
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .doc-element.selected .resize-handle {
+            opacity: 1;
+        }
+
+        .resize-handle:hover {
+            transform: scale(1.2);
+        }
+
+        wroot/css/designer.css
+        /* Add these styles to your designer.css file */
+        /* ✅ RESIZE HANDLES - Make them visible and functional */
+        .doc-element[data-type="signature"] .resize-handle,
+        .doc-element[data-type="text-field"] .resize-handle,
+        .doc-element[data-type="date"] .resize-handle,
+        .doc-element[data-type="initials"] .resize-handle,
+        .doc-element[data-type="checkbox"] .resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ef4444;
+            border: 2px solid white;
+            border-radius: 50%;
+            z-index: 15;
+            opacity: 0; /* Hide by default */
+            transition: opacity 0.15s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Show handles when element is selected */
+        .doc-element.selected .resize-handle {
+            opacity: 1 !important;
+            pointer-events: all !important;
+        }
+
+        /* Corner handles */
+        .resize-handle-se {
+            bottom: -5px;
+            right: -5px;
+            cursor: se-resize !important;
+        }
+
+        .resize-handle-sw {
+            bottom: -5px;
+            left: -5px;
+            cursor: sw-resize !important;
+        }
+
+        .resize-handle-ne {
+            top: -5px;
+            right: -5px;
+            cursor: ne-resize !important;
+        }
+
+        .resize-handle-nw {
+            top: -5px;
+            left: -5px;
+            cursor: nw-resize !important;
+        }
+
+        /* ✅ Make sure the elements are position: absolute */
+        .doc-element[data-type="signature"],
+        .doc-element[data-type="text-field"],
+        .doc-element[data-type="date"],
+        .doc-element[data-type="initials"],
+        .doc-element[data-type="checkbox"] {
+            position: absolute !important;
+        }
+
+        /* ✅ Ensure dragging works smoothly */
+        .doc-element.is-dragging {
+            cursor: grabbing !important;
+            opacity: 0.9;
+            z-index: 1000;
+        }
+
+        .doc-element.is-resizing {
+            user-select: none;
+            opacity: 0.9;
+        }
     </style>
 </head>
 <body>

@@ -2967,16 +2967,31 @@ const TemplateDesigner = (() => {
             case 'signature':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="signature" data-signer="contact" data-show-name="true" 
-             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 180px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 180px; height: 80px; display: flex; flex-direction: column; box-sizing: border-box;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="cursor: move;">
-                <label class="signature-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
-                <div class="signature-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; text-align: center; background: #fef2f2; position: relative; min-height: 35px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: move;">
+            <div class="element-content" style="cursor: move; flex: 1; display: flex; flex-direction: column; padding: 0; box-sizing: border-box; min-height: 0;">
+                <label class="signature-label" style="display: block; margin: 0; padding: 4px 8px 2px 8px; font-weight: 500; color: #374151; font-size: 9px; cursor: move; line-height: 1; flex-shrink: 0; box-sizing: border-box;">Contact</label>
+                <div class="signature-field" style="flex: 1 1 auto;
+                                                     padding: 8px 12px; 
+                                                     border: 2px dashed #ef4444; 
+                                                     border-radius: 4px; 
+                                                     text-align: center; 
+                                                     background: #fef2f2; 
+                                                     position: relative; 
+                                                     display: flex; 
+                                                     flex-direction: column; 
+                                                     align-items: center; 
+                                                     justify-content: center; 
+                                                     cursor: move;
+                                                     box-sizing: border-box;
+                                                     overflow: hidden;
+                                                     min-height: 0;
+                                                     margin: 0 8px 4px 8px;">
                     <i class="fas fa-signature" style="font-size: 14px; color: #ef4444; margin-bottom: 2px;"></i>
                     <p class="signature-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 9px;">Signature</p>
                     <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
@@ -2990,25 +3005,36 @@ const TemplateDesigner = (() => {
     `;
                 break;
 
-            // Update the text-field case in createElement function (around line 1850)
             case 'text-field':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="text-field" data-signer="contact" data-required="false"
-             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 250px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 250px; height: 60px; display: flex; flex-direction: column; box-sizing: border-box;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="cursor: move;">
-                <label class="textfield-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
-                <div class="textfield-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; background: #fef2f2; position: relative; min-height: 35px; display: flex; align-items: center; cursor: move;">
+            <div class="element-content" style="cursor: move; flex: 1; display: flex; flex-direction: column; padding: 0; box-sizing: border-box; min-height: 0;">
+                <label class="textfield-label" style="display: block; margin: 0; padding: 4px 8px 2px 8px; font-weight: 500; color: #374151; font-size: 9px; cursor: move; line-height: 1; flex-shrink: 0; box-sizing: border-box;">Contact</label>
+                <div class="textfield-field" style="flex: 1 1 auto;
+                                                     padding: 6px 8px; 
+                                                     border: 2px dashed #ef4444; 
+                                                     border-radius: 4px; 
+                                                     background: #fef2f2; 
+                                                     position: relative; 
+                                                     display: flex; 
+                                                     align-items: center;
+                                                     justify-content: center;
+                                                     cursor: move;
+                                                     box-sizing: border-box;
+                                                     overflow: hidden;
+                                                     min-height: 0;
+                                                     margin: 0 8px 4px 8px;">
                     <p class="textfield-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 11px;">Enter value</p>
                     <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px; display: none;">*</span>
                 </div>
             </div>
-            <!-- Resize handles -->
             <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
@@ -3021,22 +3047,34 @@ const TemplateDesigner = (() => {
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="date" data-signer="contact" data-required="true" 
              data-date-format="YYYY-MM-DD" data-available-dates="any"
-             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 200px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 200px; height: 60px; display: flex; flex-direction: column; box-sizing: border-box;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="cursor: move;">
-                <label class="date-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
-                <div class="date-field" style="padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; background: #fef2f2; position: relative; min-height: 35px; display: flex; align-items: center; justify-content: center; cursor: move;">
+            <div class="element-content" style="cursor: move; flex: 1; display: flex; flex-direction: column; padding: 0; box-sizing: border-box; min-height: 0;">
+                <label class="date-label" style="display: block; margin: 0; padding: 4px 8px 2px 8px; font-weight: 500; color: #374151; font-size: 9px; cursor: move; line-height: 1; flex-shrink: 0; box-sizing: border-box;">Contact</label>
+                <div class="date-field" style="flex: 1 1 auto;
+                                               padding: 8px 12px; 
+                                               border: 2px dashed #ef4444; 
+                                               border-radius: 4px; 
+                                               background: #fef2f2; 
+                                               position: relative; 
+                                               display: flex; 
+                                               align-items: center; 
+                                               justify-content: center; 
+                                               cursor: move;
+                                               box-sizing: border-box;
+                                               overflow: hidden;
+                                               min-height: 0;
+                                               margin: 0 8px 4px 8px;">
                     <i class="far fa-calendar-alt" style="font-size: 14px; color: #ef4444; margin-right: 8px;"></i>
                     <p class="date-placeholder" style="color: #ef4444; font-weight: 500; margin: 0; font-size: 11px;">Select date</p>
                     <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
                 </div>
             </div>
-            <!-- Resize handles -->
             <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
@@ -3110,22 +3148,36 @@ const TemplateDesigner = (() => {
             case 'initials':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="initials" data-signer="contact" data-required="true"
-             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 120px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 120px; height: 70px; display: flex; flex-direction: column; box-sizing: border-box;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
                 <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
             </div>
             <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-            <div class="element-content" style="cursor: move;">
-                <label class="initials-label" style="display: block; margin-bottom: 3px; font-weight: 500; color: #374151; font-size: 9px; cursor: move;">Contact</label>
-                <div class="initials-field" style="padding: 8px 12px; border: 2px dashed #8b5cf6; border-radius: 4px; text-align: center; background: #f5f3ff; position: relative; min-height: 35px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: move;">
+            <div class="element-content" style="cursor: move; flex: 1; display: flex; flex-direction: column; padding: 0; box-sizing: border-box; min-height: 0;">
+                <label class="initials-label" style="display: block; margin: 0; padding: 4px 8px 2px 8px; font-weight: 500; color: #374151; font-size: 9px; cursor: move; line-height: 1; flex-shrink: 0; box-sizing: border-box;">Contact</label>
+                <div class="initials-field" style="flex: 1 1 auto;
+                                                    padding: 8px 12px; 
+                                                    border: 2px dashed #8b5cf6; 
+                                                    border-radius: 4px; 
+                                                    text-align: center; 
+                                                    background: #f5f3ff; 
+                                                    position: relative; 
+                                                    display: flex; 
+                                                    flex-direction: column; 
+                                                    align-items: center; 
+                                                    justify-content: center; 
+                                                    cursor: move;
+                                                    box-sizing: border-box;
+                                                    overflow: hidden;
+                                                    min-height: 0;
+                                                    margin: 0 8px 4px 8px;">
                     <i class="fas fa-user-edit" style="font-size: 14px; color: #8b5cf6; margin-bottom: 2px;"></i>
                     <p class="initials-placeholder" style="color: #8b5cf6; font-weight: 500; margin: 0; font-size: 9px;">Initials</p>
                     <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #8b5cf6; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
                 </div>
             </div>
-            <!-- Resize handles -->
             <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #8b5cf6; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
@@ -5935,7 +5987,9 @@ const TemplateDesigner = (() => {
         };
     })();
 
-    // Replace the entire SignatureInteraction module (around line 3700) with this UPDATED version:
+    // Find and COMPLETELY REPLACE the SignatureInteraction module (around line 3700-3850):
+    // Find the SignatureInteraction module (around line 5675) and REPLACE the init function:
+
     const SignatureInteraction = (() => {
         let isDragging = false;
         let isResizing = false;
@@ -5945,28 +5999,50 @@ const TemplateDesigner = (() => {
         let startX = 0;
         let startY = 0;
         let startWidth = 0;
+        let startHeight = 0;
+        let startLeft = 0;
+        let startTop = 0;
         let resizeDirection = null;
 
         const init = () => {
-            //console.log('✅ SignatureInteraction module initialized');
+            console.log('✅ SignatureInteraction module initialized');
 
+            // ✅ CRITICAL FIX: Use event delegation from document instead of direct binding
+            $(document).on('mousedown', '.resize-handle', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const $handle = $(this);
+                const $element = $handle.closest('.doc-element');
+
+                console.log('🎯 Resize handle clicked!', $handle.attr('class'));
+
+                handleResizeStart.call($element[0], e, $handle);
+                return false;
+            });
+
+            // ✅ Handle mousedown on fillable elements for dragging
             $(document).on('mousedown', '.doc-element[data-type="signature"], .doc-element[data-type="text-field"], .doc-element[data-type="date"], .doc-element[data-type="initials"], .doc-element[data-type="checkbox"]', function (e) {
-                const $target = $(e.target);  // ✅ ADD THIS LINE - Define $target first
+                const $target = $(e.target);
 
+                // ✅ PRIORITY 1: Ignore resize handles
                 if ($target.hasClass('resize-handle') || $target.closest('.resize-handle').length) {
-                    handleResizeStart.call(this, e);
-                    return;
+                    return; // Let the resize handle handler deal with it
                 }
 
+                // ✅ PRIORITY 2: Ignore toolbar clicks
                 if ($target.closest('.element-toolbar-btn').length) {
                     return;
                 }
 
+                // ✅ PRIORITY 3: Start dragging
+                e.preventDefault();
+                e.stopPropagation();
                 handleDragStart.call(this, e);
             });
 
-            // ✅ Global mouse move handler
-            $(document).on('mousemove', function (e) {
+            // Global mousemove
+            $(document).on('mousemove.signatureInteraction', function (e) {
                 if (isDragging) {
                     handleDragMove(e);
                 } else if (isResizing) {
@@ -5974,152 +6050,28 @@ const TemplateDesigner = (() => {
                 }
             });
 
-            // ✅ Global mouse up handler
-            $(document).on('mouseup', function (e) {
+            // Global mouseup
+            $(document).on('mouseup.signatureInteraction', function (e) {
                 if (isDragging) {
                     handleDragEnd(e);
                 } else if (isResizing) {
                     handleResizeEnd(e);
                 }
             });
-
-            //console.log('✅ SignatureInteraction event handlers attached');
         };
 
-        // ✅ Start dragging
-        function handleDragStart(e) {
-            e.preventDefault();
-            e.stopPropagation();
-
+        // ✅ FIXED: handleResizeStart with proper parameter
+        function handleResizeStart(e, $handle) {
             const $element = $(this);
 
-            isDragging = true;
-            draggedElement = $element[0];
-
-            // ✅ Get the current position of the element
-            const rect = $element[0].getBoundingClientRect();
-
-            // ✅ Calculate offset from mouse to element top-left
-            offsetX = e.clientX - rect.left;
-            offsetY = e.clientY - rect.top;
-
-            // ✅ Add dragging class
-            $element.addClass('is-dragging');
-
-            //console.log('🖱️ Started dragging signature element (from anywhere)');
-        };
-
-        // ✅ Handle drag movement
-        function handleDragMove(e) {
-            if (!isDragging || !draggedElement) return;
-
-            e.preventDefault();
-
-            const $element = $(draggedElement);
-            const $container = $element.parent();
-
-            // ✅ Get container dimensions
-            const containerRect = $container[0].getBoundingClientRect();
-            const elementWidth = $element.outerWidth();
-            const elementHeight = $element.outerHeight();
-
-            // ✅ Calculate new position relative to container
-            let newLeft = e.clientX - containerRect.left - offsetX;
-            let newTop = e.clientY - containerRect.top - offsetY;
-
-            // ✅ Constrain to container boundaries
-            newLeft = Math.max(0, Math.min(newLeft, containerRect.width - elementWidth));
-            newTop = Math.max(0, Math.min(newTop, containerRect.height - elementHeight));
-
-            // ✅ Apply new position
-            $element.css({
-                left: newLeft + 'px',
-                top: newTop + 'px',
-                transform: 'none'
-            });
-        };
-
-        // ✅ Create Signature Element (Updated)
-        function createSignatureElement() {
-            const signatureId = 'signature-' + Date.now();
-
-            return `
-        <div class="doc-element" data-type="signature" data-id="${signatureId}" 
-             style="position: relative; padding: 20px; min-height: 120px; border: 2px dashed #3b82f6; 
-                    border-radius: 8px; background: #f0f9ff; margin-bottom: 20px; cursor: pointer;">
-            
-            <!-- Signature Label (shows signer name) -->
-            <div class="signature-label" style="position: absolute; top: 8px; left: 12px; font-size: 11px; 
-                 font-weight: 600; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.5px;">
-                Contact
-            </div>
-            
-            <!-- Status Badge -->
-            <div class="signature-status-badge" style="position: absolute; top: 8px; right: 12px; 
-                 background: #3b82f6; color: white; padding: 2px 8px; border-radius: 10px; 
-                 font-size: 10px; font-weight: 600;">
-                Required
-            </div>
-            
-            <!-- Signature Display Area -->
-            <div class="signature-display" style="min-height: 80px; display: flex; align-items: center; 
-                 justify-content: center; margin-top: 20px;">
-                <!-- Placeholder Icon -->
-                <div class="signature-placeholder" style="text-align: center;">
-                    <i class="fas fa-signature" style="font-size: 32px; color: #3b82f6; margin-bottom: 8px;"></i>
-                    <p style="margin: 0; color: #3b82f6; font-size: 14px; font-weight: 500;">Click to Sign</p>
-                </div>
-            </div>
-            
-            <!-- Delete button -->
-            <div class="element-toolbar">
-                <button class="element-toolbar-btn" data-action="delete" title="Delete">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-            
-            <!-- Drag handle -->
-            <div class="element-drag-handle">
-                <i class="fas fa-grip-vertical"></i>
-            </div>
-        </div>
-    `;
-        }
-
-        // ✅ End dragging
-        function handleDragEnd(e) {
-            if (!isDragging || !draggedElement) return;
-
-            const $element = $(draggedElement);
-
-            // ✅ Remove dragging class
-            $element.removeClass('is-dragging');
-
-            //console.log('✅ Finished dragging');
-
-            // ✅ Save state for undo/redo
-            setTimeout(() => {
-                if (typeof saveState === 'function') {
-                    saveState();
-                }
-            }, 100);
-
-            isDragging = false;
-            draggedElement = null;
-        };
-
-        // ✅ Start resizing
-        function handleResizeStart(e) {
-            e.preventDefault();
-            e.stopPropagation();
-
-            const $element = $(this);
-            const $handle = $(e.target).closest('.resize-handle');
+            if (!$handle) {
+                $handle = $(e.target).closest('.resize-handle');
+            }
 
             isResizing = true;
             draggedElement = $element[0];
 
-            // ✅ Determine resize direction
+            // Determine direction
             if ($handle.hasClass('resize-handle-se')) resizeDirection = 'se';
             else if ($handle.hasClass('resize-handle-sw')) resizeDirection = 'sw';
             else if ($handle.hasClass('resize-handle-ne')) resizeDirection = 'ne';
@@ -6128,63 +6080,162 @@ const TemplateDesigner = (() => {
             startX = e.clientX;
             startY = e.clientY;
             startWidth = $element.outerWidth();
+            startHeight = $element.outerHeight();
+            startLeft = parseInt($element.css('left')) || 0;
+            startTop = parseInt($element.css('top')) || 0;
 
-            //console.log('↔️ Started resizing:', resizeDirection);
-        };
+            $('body').css('user-select', 'none');
+            $element.addClass('is-resizing');
 
-        // ✅ Handle resize movement
-        function handleResizeMove(e) {
-            if (!isResizing || !draggedElement) return;
+            console.log('↔️ Resize started:', resizeDirection, { startWidth, startHeight });
+        }
 
+        // ... rest of the functions remain the same ...
+
+        function handleDragStart(e) {
+            const $element = $(this);
+            isDragging = true;
+            draggedElement = $element[0];
+
+            const rect = $element[0].getBoundingClientRect();
+            offsetX = e.clientX - rect.left;
+            offsetY = e.clientY - rect.top;
+
+            $element.addClass('is-dragging');
+            $('body').css('user-select', 'none');
+        }
+
+        function handleDragMove(e) {
+            if (!isDragging || !draggedElement) return;
             e.preventDefault();
 
             const $element = $(draggedElement);
+            const $container = $element.parent();
+            const containerRect = $container[0].getBoundingClientRect();
+
+            let newLeft = e.clientX - containerRect.left - offsetX;
+            let newTop = e.clientY - containerRect.top - offsetY;
+
+            newLeft = Math.max(0, Math.min(newLeft, containerRect.width - $element.outerWidth()));
+            newTop = Math.max(0, Math.min(newTop, containerRect.height - $element.outerHeight()));
+
+            $element.css({ left: newLeft + 'px', top: newTop + 'px' });
+        }
+
+        function handleDragEnd(e) {
+            if (!isDragging) return;
+            $(draggedElement).removeClass('is-dragging');
+            $('body').css('user-select', '');
+
+            setTimeout(() => saveState && saveState(), 100);
+
+            isDragging = false;
+            draggedElement = null;
+        }
+
+        function handleResizeMove(e) {
+            if (!isResizing || !draggedElement) return;
+            e.preventDefault();
+
+            const $element = $(draggedElement);
+            const elementType = $element.data('type');
             const deltaX = e.clientX - startX;
+            const deltaY = e.clientY - startY;
 
             let newWidth = startWidth;
+            let newHeight = startHeight;
+            let newLeft = startLeft;
+            let newTop = startTop;
 
-            // ✅ Calculate new width based on direction
             switch (resizeDirection) {
                 case 'se':
-                case 'ne':
                     newWidth = startWidth + deltaX;
+                    newHeight = startHeight + deltaY;
                     break;
                 case 'sw':
+                    newWidth = startWidth - deltaX;
+                    newHeight = startHeight + deltaY;
+                    newLeft = startLeft + deltaX;
+                    break;
+                case 'ne':
+                    newWidth = startWidth + deltaX;
+                    newHeight = startHeight - deltaY;
+                    newTop = startTop + deltaY;
+                    break;
                 case 'nw':
                     newWidth = startWidth - deltaX;
+                    newHeight = startHeight - deltaY;
+                    newLeft = startLeft + deltaX;
+                    newTop = startTop + deltaY;
                     break;
             }
 
-            // ✅ Apply constraints - SMALLER minimum
-            const minWidth = 120; // Reduced from 150
-            const maxWidth = $element.parent().width() - 40;
-            newWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
+            // ✅ UPDATED: Much more flexible minimum constraints
+            let minWidth = 50;  // Reduced from 100
+            let minHeight = 20; // Reduced from 35-40
 
-            $element.css('width', newWidth + 'px');
-        };
+            if (elementType === 'signature' || elementType === 'initials') {
+                minWidth = 80;   // Reduced from 120
+                minHeight = 40;  // Reduced from 60
+            } else if (elementType === 'text-field' || elementType === 'date') {
+                minWidth = 100;  // Reduced from 150
+                minHeight = 20;  // ✅ CRITICAL: Changed from 35 to 20 for more flexibility
+            } else if (elementType === 'checkbox') {
+                minWidth = 20;   // Reduced from 30
+                minHeight = 20;  // Reduced from 30
+                const size = Math.max(newWidth, newHeight);
+                newWidth = size;
+                newHeight = size;
+            }
 
-        // ✅ End resizing
+            newWidth = Math.max(minWidth, newWidth);
+            newHeight = Math.max(minHeight, newHeight);
+
+            // Prevent negative positions
+            if (newLeft < 0) {
+                newWidth += newLeft;
+                newLeft = 0;
+            }
+            if (newTop < 0) {
+                newHeight += newTop;
+                newTop = 0;
+            }
+
+            // Apply new dimensions
+            const cssUpdate = {
+                width: newWidth + 'px',
+                left: newLeft + 'px',
+                top: newTop + 'px'
+            };
+
+            // Set height for all fillable elements
+            if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementType)) {
+                cssUpdate.height = newHeight + 'px';
+                // ✅ REMOVED: Don't set minHeight in CSS to allow full flexibility
+                // cssUpdate.minHeight = minHeight + 'px';
+            }
+
+            $element.css(cssUpdate);
+
+            console.log('↔️ Resizing:', { newWidth, newHeight, minHeight, newLeft, newTop });
+        }
+
         function handleResizeEnd(e) {
-            if (!isResizing || !draggedElement) return;
+            if (!isResizing) return;
 
-            //console.log('✅ Finished resizing');
+            $(draggedElement).removeClass('is-resizing');
+            $('body').css('user-select', '');
 
-            // ✅ Save state for undo/redo
-            setTimeout(() => {
-                if (typeof saveState === 'function') {
-                    saveState();
-                }
-            }, 100);
+            console.log('✅ Resize ended');
+
+            setTimeout(() => saveState && saveState(), 100);
 
             isResizing = false;
             draggedElement = null;
             resizeDirection = null;
-        };
+        }
 
-        // ✅ Public API
-        return {
-            init: init
-        };
+        return { init };
     })();
 
     // ✅ UPDATED: Load text field properties with recipient list
