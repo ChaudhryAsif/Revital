@@ -7550,25 +7550,22 @@ const TemplateDesigner = (() => {
     let templateId = null;
 
     // Add this function to load existing template when editing
+    // Replace the entire loadTemplate function (around line 7200)
     const loadTemplate = async (id) => {
         try {
-            //showSpinner();
-
             const response = await fetch(`/api/template/load/${id}`);
             const result = await response.json();
-
-            //hideSpinner();
 
             if (response.ok && result.StatusCode === 200) {
                 const template = result.Template;
 
-                // ✅ Set template name
+                // Set template name
                 $('#templateName').val(template.Name || 'New Template');
 
                 // Set template ID
                 templateId = template.Id;
 
-                // ✅ NEW: Initialize TemplateActions with loaded template data
+                // Initialize TemplateActions
                 if (window.TemplateActions) {
                     window.TemplateActions.init(template.Id, template.IsTemplateEnabled || false);
                 }
@@ -7587,42 +7584,33 @@ const TemplateDesigner = (() => {
                         } else {
                             const newPageId = `page-${pageData.PageNumber}`;
                             const newPage = `
-        <div class="page-container" id="${newPageId}" data-page="${pageData.PageNumber}" 
-             style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
-            <!-- Three-dot menu for page deletion -->
-            <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
-                <button class="page-menu-btn" 
-                        data-page-id="${newPageId}"
-                        title="Page options"
-                        style="background: white; border: 1px solid #d1d5db; color: #374151; 
-                               cursor: pointer; padding: 6px 10px; border-radius: 6px;
-                               display: flex; align-items: center; justify-content: center;
-                               transition: all 0.2s; font-size: 18px; font-weight: bold;
-                               box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">
-                    ⋮
-                </button>
-                <div class="page-dropdown-menu" 
-                     data-page-id="${newPageId}"
-                     style="display: none; position: absolute; right: 0; top: 100%;
-                            background: white; border: 1px solid #e5e7eb; border-radius: 6px;
-                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
-                            min-width: 150px; margin-top: 4px;">
-                    <button class="page-delete-option" 
-                            data-page-id="${newPageId}"
-                            style="width: 100%; padding: 10px 16px; border: none; background: transparent;
-                                   text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
-                                   transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
-                        <i class="fas fa-trash-alt" style="width: 16px;"></i>
-                        Delete Page
-                    </button>
-                </div>
-            </div>
-        </div>
-    `;
+                            <div class="page-container" id="${newPageId}" data-page="${pageData.PageNumber}" 
+                                 style="min-height: 1123px; max-height: 1123px; overflow: visible; position: relative;">
+                                <div class="page-menu-container" style="position: absolute; top: 10px; right: 10px; z-index: 100;">
+                                    <button class="page-menu-btn" data-page-id="${newPageId}" title="Page options"
+                                            style="background: white; border: 1px solid #d1d5db; color: #374151; 
+                                                   cursor: pointer; padding: 6px 10px; border-radius: 6px;
+                                                   display: flex; align-items: center; justify-content: center;
+                                                   transition: all 0.2s; font-size: 18px; font-weight: bold;
+                                                   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);">⋮</button>
+                                    <div class="page-dropdown-menu" data-page-id="${newPageId}"
+                                         style="display: none; position: absolute; right: 0; top: 100%;
+                                                background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+                                                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 1000;
+                                                min-width: 150px; margin-top: 4px;">
+                                        <button class="page-delete-option" data-page-id="${newPageId}"
+                                                style="width: 100%; padding: 10px 16px; border: none; background: transparent;
+                                                       text-align: left; cursor: pointer; color: #ef4444; font-size: 14px;
+                                                       transition: background 0.2s; display: flex; align-items: center; gap: 10px;">
+                                            <i class="fas fa-trash-alt" style="width: 16px;"></i>Delete Page
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
                             $('#addPageBtn').before(newPage);
                             $page = $(`#${newPageId}`);
 
-                            // ✅ ADD: Attach drag/drop handlers
                             const pageEl = document.getElementById(newPageId);
                             pageEl.addEventListener('dragover', handleDragOver);
                             pageEl.addEventListener('drop', handleDrop);
@@ -7630,124 +7618,87 @@ const TemplateDesigner = (() => {
 
                         // Restore elements
                         pageData.Elements.forEach(elementData => {
-                            // ✅ FIX: Reconstruct COMPLETE element HTML including toolbar
                             let toolbarHtml = '';
 
-                            // Add toolbar based on element type
                             if (['text', 'image', 'table', 'video'].includes(elementData.Type)) {
                                 toolbarHtml = `
-            <div class="element-toolbar">
-                <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
-                    <i class="far fa-copy"></i>
-                </button>
-                <button class="element-toolbar-btn" data-action="move" title="Move">
-                    <i class="fas fa-arrows-alt"></i>
-                </button>
-                <button class="element-toolbar-btn" data-action="delete" title="Delete">
-                    <i class="far fa-trash-alt"></i>
-                </button>
-            </div>
-            <div class="element-drag-handle">
-                <i class="fas fa-grip-vertical"></i>
-            </div>
-        `;
+                                <div class="element-toolbar">
+                                    <button class="element-toolbar-btn" data-action="duplicate" title="Duplicate">
+                                        <i class="far fa-copy"></i>
+                                    </button>
+                                    <button class="element-toolbar-btn" data-action="move" title="Move">
+                                        <i class="fas fa-arrows-alt"></i>
+                                    </button>
+                                    <button class="element-toolbar-btn" data-action="delete" title="Delete">
+                                        <i class="far fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                                <div class="element-drag-handle">
+                                    <i class="fas fa-grip-vertical"></i>
+                                </div>
+                            `;
                             } else if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.Type)) {
-                                // Fillable fields toolbar
                                 toolbarHtml = `
-            <div class="element-toolbar">
-                <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
-                <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
-                <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
-            </div>
-            <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
-        `;
+                                <div class="element-toolbar">
+                                    <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
+                                    <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
+                                    <button class="element-toolbar-btn" data-action="delete"><i class="far fa-trash-alt"></i></button>
+                                </div>
+                                <div class="element-drag-handle"><i class="fas fa-grip-vertical"></i></div>
+                            `;
                             }
 
-                            // Reconstruct element HTML with toolbar
                             const elementHtml = `
-        <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
-            ${toolbarHtml}
-            ${elementData.Content}
-        </div>
-    `;
+                            <div class="doc-element" id="${elementData.Id}" data-type="${elementData.Type}" style="${elementData.Styles}">
+                                ${toolbarHtml}
+                                ${elementData.Content}
+                            </div>
+                        `;
 
                             $page.append(elementHtml);
 
-                            // ✅ ADD: Restore page break separators
-                            if (pageData.PageBreaks && pageData.PageBreaks.length > 0) {
-                                pageData.PageBreaks.forEach(breakData => {
-                                                            const separator = `
-                                    <div class="page-break-separator" data-page-break="true" 
-                                         style="top: ${breakData.Top} !important;">
-                                    </div>
-                                `;
-                                    $page.append(separator);
-                                });
-
-                                console.log(`✅ Restored ${pageData.PageBreaks.length} page breaks for page ${pageData.PageNumber}`);
-                            }
-                            // ✅ COMPREHENSIVE FIX: Force contenteditable on ALL nested text elements
                             const $restoredElement = $page.find(`#${elementData.Id}`);
 
+                            // ✅ CRITICAL FIX: Add resize handles for fillable fields
+                            if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.Type)) {
+                                const resizeHandles = `
+                                <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+                                <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+                                <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+                                <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+                            `;
+
+                                $restoredElement.append(resizeHandles);
+                            }
+
+                            // Restore contenteditable
                             if (elementData.Type === 'text' || elementData.Type === 'table') {
-                                // ✅ CRITICAL: Use .find() WITHOUT .addBack() to get ALL descendants
-                                // Then manually check each element
                                 $restoredElement.find('*').each(function () {
                                     const tagName = this.tagName.toLowerCase();
-
-                                    // Make text containers editable
                                     if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'td'].includes(tagName)) {
-                                        // ✅ FORCE contenteditable THREE ways for maximum compatibility
                                         this.contentEditable = 'true';
                                         this.setAttribute('contenteditable', 'true');
                                         $(this).attr('contenteditable', 'true').attr('tabindex', '0');
-
-                                        //console.log(`✅ Restored contenteditable on ${tagName} (${$(this).text().substring(0, 30)}...)`);
-                                    }
-                                });
-
-                                // ✅ ALSO check direct children of element-content
-                                $restoredElement.find('.element-content').children().each(function () {
-                                    const tagName = this.tagName.toLowerCase();
-
-                                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'].includes(tagName)) {
-                                        // Check if this element contains text
-                                        if ($(this).children().length === 0 || $(this).find('h1, h2, h3, h4, h5, h6, p').length === 0) {
-                                            this.contentEditable = 'true';
-                                            this.setAttribute('contenteditable', 'true');
-                                            $(this).attr('contenteditable', 'true').attr('tabindex', '0');
-
-                                            //console.log(`✅ Restored contenteditable on root ${tagName}`);
-                                        }
                                     }
                                 });
                             }
 
-                            // ✅ FIXED: Around line 7391 in designer.js - Update loadTemplate function
+                            // Restore text-field properties
                             if (elementData.Type === 'text-field' && elementData.Properties) {
-                                // ✅ 1. Restore signer
                                 if (elementData.Properties.signer) {
                                     $restoredElement.data('signer', elementData.Properties.signer);
                                     $restoredElement.attr('data-signer', elementData.Properties.signer);
                                 }
 
-                                // ✅ 2. Restore required
                                 if (elementData.Properties.required !== undefined) {
                                     $restoredElement.data('required', elementData.Properties.required);
                                     $restoredElement.attr('data-required', elementData.Properties.required);
                                 }
 
-                                // ✅ 3. CRITICAL: Restore custom-values with BOTH methods
                                 if (elementData.Properties.customValues && Array.isArray(elementData.Properties.customValues) && elementData.Properties.customValues.length > 0) {
-                                    // Method 1: Set as jQuery data
                                     $restoredElement.data('custom-values', elementData.Properties.customValues);
-
-                                    // Method 2: Set as HTML attribute
                                     $restoredElement.attr('data-custom-values', JSON.stringify(elementData.Properties.customValues));
 
-                                    console.log('✅ Restored linked fields for:', elementData.Id, elementData.Properties.customValues);
-
-                                    // ✅ 4. Update the placeholder to show linked fields
                                     const placeholderText = elementData.Properties.customValues.map(v => `{{${v}}}`).join(', ');
                                     $restoredElement.find('.textfield-placeholder')
                                         .text(placeholderText)
@@ -7757,7 +7708,6 @@ const TemplateDesigner = (() => {
                                             'color': '#1e40af'
                                         });
                                 } else if (elementData.Properties.placeholder) {
-                                    // No custom values - show normal placeholder
                                     $restoredElement.find('.textfield-placeholder')
                                         .text(elementData.Properties.placeholder)
                                         .css({
@@ -7775,29 +7725,7 @@ const TemplateDesigner = (() => {
 
             reinitializePageMenuHandlers();
 
-            // ✅ NEW: Recalculate page breaks after loading
-            setTimeout(() => {
-                console.log('📏 Recalculating page breaks for loaded template...');
-
-                let textElementsFound = 0;
-
-                $('.page-container').each(function () {
-                    const $page = $(this);
-
-                    $page.find('.doc-element[data-type="text"]').each(function () {
-                        const $textElement = $(this);
-                        textElementsFound++;
-
-                        console.log(`🔍 Checking pagination for: ${$textElement.attr('id')}`);
-                        checkAndAddPageBreaks($textElement);
-                    });
-                });
-
-                console.log(`✅ Page breaks recalculated for ${textElementsFound} text elements`);
-            }, 500);
-
         } catch (error) {
-            //hideSpinner();
             console.error('Load error:', error);
 
             Swal.fire({
