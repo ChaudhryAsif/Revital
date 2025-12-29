@@ -2875,14 +2875,21 @@ const TemplateDesigner = (() => {
         if (!draggedType) return;
 
         const pageContainer = e.currentTarget;
-        createElement(draggedType, pageContainer);
+
+        // ✅ NEW: Calculate drop position relative to page container
+        const rect = pageContainer.getBoundingClientRect();
+        const dropX = e.clientX - rect.left;
+        const dropY = e.clientY - rect.top;
+
+        // ✅ Pass coordinates to createElement
+        createElement(draggedType, pageContainer, dropX, dropY);
 
         draggedType = null;
     };
 
     let paginationTimer;
 
-    const createElement = (type, container) => {
+    const createElement = (type, container, dropX = 100, dropY = 100) => {
         elementCounter++;
         const elementId = `element-${elementCounter}`;
 
@@ -2960,7 +2967,7 @@ const TemplateDesigner = (() => {
             case 'signature':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="signature" data-signer="contact" data-show-name="true" 
-             style="position: absolute; left: 100px; top: 100px; width: 180px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 180px;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
@@ -2975,7 +2982,6 @@ const TemplateDesigner = (() => {
                     <span class="required-badge" style="position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; padding: 0px 4px; border-radius: 6px; font-size: 8px;">*</span>
                 </div>
             </div>
-            <!-- Smaller resize handles -->
             <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
             <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
@@ -2988,7 +2994,7 @@ const TemplateDesigner = (() => {
             case 'text-field':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="text-field" data-signer="contact" data-required="false"
-             style="position: absolute; left: 100px; top: 100px; width: 250px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 250px;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
@@ -3015,7 +3021,7 @@ const TemplateDesigner = (() => {
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="date" data-signer="contact" data-required="true" 
              data-date-format="YYYY-MM-DD" data-available-dates="any"
-             style="position: absolute; left: 100px; top: 100px; width: 200px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 200px;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
@@ -3085,7 +3091,7 @@ const TemplateDesigner = (() => {
             case 'checkbox':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="checkbox" data-signer="contact" data-required="true" data-pre-checked="false"
-             style="position: absolute; left: 100px; top: 100px; width: 40px; height: 40px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 40px; height: 40px;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
@@ -3104,7 +3110,7 @@ const TemplateDesigner = (() => {
             case 'initials':
                 elementHTML = `
         <div class="doc-element" id="${elementId}" data-type="initials" data-signer="contact" data-required="true"
-             style="position: absolute; left: 100px; top: 100px; width: 120px;">
+             style="position: absolute; left: ${dropX}px; top: ${dropY}px; width: 120px;">
             <div class="element-toolbar">
                 <button class="element-toolbar-btn" data-action="duplicate"><i class="far fa-copy"></i></button>
                 <button class="element-toolbar-btn" data-action="move"><i class="fas fa-arrows-alt"></i></button>
