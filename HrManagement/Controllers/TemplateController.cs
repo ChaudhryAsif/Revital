@@ -1290,7 +1290,9 @@ namespace HrManagement.Controllers
                     new { Value = "user.lastName", Label = "Last Name", Category = "User Fields" },
                     new { Value = "user.email", Label = "Email", Category = "User Fields" },
                     new { Value = "user.phone", Label = "Phone", Category = "User Fields" },
-                    new { Value = "user.location", Label = "Location", Category = "User Fields" }
+                    new { Value = "user.location", Label = "Location", Category = "User Fields" },
+                    new { Value = "contact.applying_for", Label = "Applying For", Category = "Contact Fields" },
+                    new { Value = "contact.date_of_acceptance", Label = "Date of Acceptance", Category = "Contact Fields" }
                 };
 
                 return Ok(new
