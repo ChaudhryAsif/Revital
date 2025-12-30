@@ -4053,6 +4053,7 @@ const TemplateDesigner = (() => {
             $('#propertiesCheckbox').hide();
             $('#propertiesVideo').show();
             loadVideoProperties(element);
+            // Around line 3970 in selectElement function
         } else if (type === 'signature') {
             $('#rightPanel').removeClass('hidden');
             $('#propertiesGeneral').hide();
@@ -4064,6 +4065,18 @@ const TemplateDesigner = (() => {
             $('#propertiesCheckbox').hide();
             $('#propertiesSignature').show();
             loadSignatureProperties(element);
+
+            // ✅ NEW: Ensure resize handles are visible
+            const $element = $(element);
+            if ($element.find('.resize-handle').length === 0) {
+                const resizeHandles = `
+            <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
+            <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
+        `;
+                $element.append(resizeHandles);
+            }
         } else if (type === 'text-field') {
             // ✅ NEW: Show properties panel for text field
             $('#rightPanel').removeClass('hidden');
@@ -7660,15 +7673,35 @@ const TemplateDesigner = (() => {
                             const $restoredElement = $page.find(`#${elementData.Id}`);
 
                             // ✅ CRITICAL FIX: Add resize handles for fillable fields
+                            // Find this section in loadTemplate function (around line 7270)
+                            // ✅ CRITICAL FIX: Add resize handles for fillable fields
                             if (['signature', 'text-field', 'date', 'initials', 'checkbox'].includes(elementData.Type)) {
-                                const resizeHandles = `
-                                <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10;"></div>
-                                <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10;"></div>
-                                <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10;"></div>
-                                <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: #ef4444; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10;"></div>
-                            `;
+                                // ✅ Ensure the element has proper positioning context
+                                $restoredElement.css({
+                                    'position': 'absolute',
+                                    'display': 'flex',
+                                    'flex-direction': 'column'
+                                });
 
+                                // ✅ Create resize handles with proper z-index
+                                const handleColor = elementData.Type === 'signature' ? '#ef4444' :
+                                    elementData.Type === 'date' ? '#ef4444' :
+                                        elementData.Type === 'initials' ? '#8b5cf6' : '#3b82f6';
+
+                                const resizeHandles = `
+        <div class="resize-handle resize-handle-se" style="position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; background: ${handleColor}; border: 1px solid white; border-radius: 50%; cursor: se-resize; z-index: 10; pointer-events: all;"></div>
+        <div class="resize-handle resize-handle-sw" style="position: absolute; bottom: -4px; left: -4px; width: 8px; height: 8px; background: ${handleColor}; border: 1px solid white; border-radius: 50%; cursor: sw-resize; z-index: 10; pointer-events: all;"></div>
+        <div class="resize-handle resize-handle-ne" style="position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: ${handleColor}; border: 1px solid white; border-radius: 50%; cursor: ne-resize; z-index: 10; pointer-events: all;"></div>
+        <div class="resize-handle resize-handle-nw" style="position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; background: ${handleColor}; border: 1px solid white; border-radius: 50%; cursor: nw-resize; z-index: 10; pointer-events: all;"></div>
+    `;
+
+                                // ✅ Remove any existing handles first
+                                $restoredElement.find('.resize-handle').remove();
+
+                                // ✅ Append new handles
                                 $restoredElement.append(resizeHandles);
+
+                                console.log('✅ Resize handles added for:', elementData.Type, elementData.Id);
                             }
 
                             // Restore contenteditable
