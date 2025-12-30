@@ -31,20 +31,20 @@ namespace HrManagement.Controllers
                     connection.Open();
 
                     var query = @"
-                SELECT 
-                    Id,
-                    Name,
-                    Description,
-                    CreatedDate,
-                    ModifiedDate,
-                    IsPublished
-                FROM Templates
-                WHERE IsActive = 1
-                ORDER BY CreatedDate DESC";
+        SELECT 
+            Id,
+            Name,
+            Description,
+            CreatedDate,
+            ModifiedDate,
+            IsPublished
+        FROM Templates
+        WHERE IsActive = 1
+        ORDER BY CreatedDate DESC";
 
-                    var templates = await connection.QueryAsync<TemplateViewModel>(query);
+                    var templates = (await connection.QueryAsync<TemplateViewModel>(query)).ToList();
 
-                    // Calculate PageCount for each template
+                    // Calculate PageCount and load recipients for each template
                     foreach (var template in templates)
                     {
                         // Count pages from JsonData
@@ -67,9 +67,35 @@ namespace HrManagement.Controllers
                         {
                             template.PageCount = 0;
                         }
+
+                        // Load recipients for this template
+                        var recipientsQuery = @"
+            SELECT 
+                Id,
+                RecipientName AS Name,
+                RecipientEmail AS Email,
+                Status,
+                IsPrimary,
+                SigningOrder
+            FROM TemplateRecipients
+            WHERE TemplateId = @TemplateId AND IsActive = 1
+            ORDER BY SigningOrder";
+
+                        var recipients = await connection.QueryAsync<RecipientSummary>(recipientsQuery, new { TemplateId = template.Id });
+
+                        // Generate initials for each recipient
+                        foreach (var recipient in recipients)
+                        {
+                            var nameParts = recipient.Name?.Split(' ') ?? new[] { "U" };
+                            recipient.Initials = string.Join("", nameParts.Select(n => n.FirstOrDefault())).ToUpper();
+                            if (recipient.Initials.Length > 2)
+                                recipient.Initials = recipient.Initials.Substring(0, 2);
+                        }
+
+                        template.Recipients = recipients.ToList();
                     }
 
-                    return View(templates.ToList());
+                    return View(templates);
                 }
             }
             catch (Exception ex)

@@ -31,6 +31,208 @@
         font-size: 0.875rem;
     }
 
+    /* Recipient Avatars */
+    .recipient-avatars {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        position: relative;
+    }
+
+    .recipient-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: white;
+        border: 2px solid white;
+        cursor: pointer;
+        transition: transform 0.2s, z-index 0s;
+        position: relative;
+    }
+
+        .recipient-avatar:not(:first-child) {
+            margin-left: -8px;
+        }
+
+        .recipient-avatar:hover {
+            transform: translateY(-2px) scale(1.1);
+            z-index: 10 !important;
+        }
+
+    .recipient-avatar-more {
+        background: #6b7280;
+        font-size: 10px;
+    }
+
+    /* Recipient Dropdown */
+    .recipients-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        margin-top: 8px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        min-width: 320px;
+        max-width: 380px;
+        z-index: 1000;
+        display: none;
+        animation: slideDown 0.2s ease-out;
+    }
+
+    @@keyframes slideDown {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .recipients-dropdown-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid #e5e7eb;
+        font-weight: 600;
+        font-size: 13px;
+        color: #374151;
+        background: #f9fafb;
+        border-radius: 8px 8px 0 0;
+    }
+
+    .recipients-dropdown-list {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+
+    .recipient-item {
+        padding: 12px 16px;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        border-bottom: 1px solid #f3f4f6;
+        transition: background 0.15s;
+    }
+
+        .recipient-item:last-child {
+            border-bottom: none;
+        }
+
+        .recipient-item:hover {
+            background: #f9fafb;
+        }
+
+    .recipient-item-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: white;
+        flex-shrink: 0;
+    }
+
+    .recipient-item-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .recipient-item-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 2px;
+    }
+
+    .recipient-item-email {
+        font-size: 12px;
+        color: #6b7280;
+        margin-bottom: 6px;
+        word-break: break-word;
+    }
+
+    .recipient-item-badges {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .recipient-badge {
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 500;
+    }
+
+    .badge-primary {
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        color: #6b7280;
+    }
+
+    .badge-signer {
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        color: #92400e;
+    }
+
+    .badge-pending {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .badge-viewed {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .badge-completed {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    /* Avatar Colors */
+    .avatar-color-1 {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .avatar-color-2 {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    .avatar-color-3 {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+
+    .avatar-color-4 {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    }
+
+    .avatar-color-5 {
+        background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+    }
+
+    .avatar-color-6 {
+        background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+    }
+
+    .avatar-color-7 {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    }
+
+    .avatar-color-8 {
+        background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+    }
 </style>
 
 <div class="d-flex flex-column flex-column-fluid">
@@ -133,7 +335,7 @@
                                 <thead>
                                     <tr class="fw-bold text-muted">
                                         <th class="min-w-200px">Template Name</th>
-                                        @* <th class="min-w-150px">Description</th> *@
+                                        <th class="min-w-150px">Recipients</th>
                                         <th class="min-w-100px text-center">Status</th>
                                         <th class="min-w-100px text-center">Pages</th>
                                         <th class="min-w-120px">Created Date</th>
@@ -162,11 +364,82 @@
                                                     </div>
                                                 </div>
                                             </td>
-                                           @*  <td>
-                                                <span class="text-muted fw-semibold d-block">
-                                                    @(string.IsNullOrEmpty(template.Description) ? "-" : template.Description)
-                                                </span>
-                                            </td> *@
+                                            <td>
+                                                @if (template.Recipients != null && template.Recipients.Any())
+                                                {
+                                                    <div class="recipient-avatars" data-template-id="@template.Id">
+                                                        @{
+                                                            var displayCount = Math.Min(3, template.Recipients.Count);
+                                                            var remainingCount = template.Recipients.Count - displayCount;
+                                                        }
+                                                        @for (int i = 0; i < displayCount; i++)
+                                                        {
+                                                            var recipient = template.Recipients[i];
+                                                            var colorClass = $"avatar-color-{(i % 8) + 1}";
+                                                            <div class="recipient-avatar @colorClass"
+                                                                 title="@recipient.Name"
+                                                                 style="z-index: @(displayCount - i);">
+                                                                @recipient.Initials
+                                                            </div>
+                                                        }
+                                                        @if (remainingCount > 0)
+                                                        {
+                                                            <div class="recipient-avatar recipient-avatar-more"
+                                                                 title="@remainingCount more recipient(s)"
+                                                                 style="z-index: 0;">
+                                                                +@remainingCount
+                                                            </div>
+                                                        }
+
+                                                        <!-- Dropdown -->
+                                                        <div class="recipients-dropdown">
+                                                            <div class="recipients-dropdown-header">
+                                                                <i class="fas fa-users me-2"></i>Recipients (@template.Recipients.Count)
+                                                            </div>
+                                                            <div class="recipients-dropdown-list">
+                                                                @foreach (var recipient in template.Recipients)
+                                                                {
+                                                                    var colorIndex = template.Recipients.IndexOf(recipient) % 8 + 1;
+                                                                    var colorClass = $"avatar-color-{colorIndex}";
+
+                                                                    <div class="recipient-item">
+                                                                        <div class="recipient-item-avatar @colorClass">
+                                                                            @recipient.Initials
+                                                                        </div>
+                                                                        <div class="recipient-item-info">
+                                                                            <div class="recipient-item-name">@recipient.Name</div>
+                                                                            <div class="recipient-item-email">@recipient.Email</div>
+                                                                            <div class="recipient-item-badges">
+                                                                                @if (recipient.IsPrimary)
+                                                                                {
+                                                                                    <span class="recipient-badge badge-primary">Primary</span>
+                                                                                }
+                                                                                <span class="recipient-badge badge-signer">Signer</span>
+                                                                                @if (recipient.Status == "Pending")
+                                                                                {
+                                                                                    <span class="recipient-badge badge-pending">Needs to accept</span>
+                                                                                }
+                                                                                else if (recipient.Status == "Viewed")
+                                                                                {
+                                                                                    <span class="recipient-badge badge-viewed">Viewed</span>
+                                                                                }
+                                                                                else if (recipient.Status == "Completed")
+                                                                                {
+                                                                                    <span class="recipient-badge badge-completed">Completed</span>
+                                                                                }
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted fw-semibold">-</span>
+                                                }
+                                            </td>
                                             <td class="text-center">
                                                 @if (template.IsPublished)
                                                 {
@@ -191,15 +464,6 @@
                                                 </span>
                                             </td>
                                             <td class="text-end">
-                                               @*  <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
-                                                        onclick="previewTemplate(@template.Id)"
-                                                        title="Preview">
-                                                    <i class="ki-duotone ki-eye fs-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                        <span class="path3"></span>
-                                                    </i>
-                                                </button> *@
                                                 <a href="@Url.Action("Designer", "Template")?id=@template.Id"
                                                    class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
                                                    target="_blank"
@@ -209,14 +473,6 @@
                                                         <span class="path2"></span>
                                                     </i>
                                                 </a>
-                            @*                     <button class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
-                                                        onclick="duplicateTemplate(@template.Id)"
-                                                        title="Duplicate">
-                                                    <i class="ki-duotone ki-copy fs-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>
-                                                </button> *@
                                                 <button class="btn btn-icon btn-bg-light btn-active-color-danger btn-sm"
                                                         onclick="deleteTemplate(@template.Id, '@template.Name')"
                                                         title="Delete">
@@ -264,4 +520,32 @@
 
 @section Scripts {
     <script src="~/scripts/Template/list.js"></script>
+    <script>
+        // Recipient dropdown toggle
+        $(document).ready(function() {
+            // Close dropdown when clicking outside
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.recipient-avatars').length) {
+                    $('.recipients-dropdown').hide();
+                }
+            });
+
+            // Toggle dropdown on avatar click
+            $(document).on('click', '.recipient-avatars', function(e) {
+                e.stopPropagation();
+                var $dropdown = $(this).find('.recipients-dropdown');
+
+                // Hide all other dropdowns
+                $('.recipients-dropdown').not($dropdown).hide();
+
+                // Toggle current dropdown
+                $dropdown.toggle();
+            });
+
+            // Prevent dropdown from closing when clicking inside it
+            $(document).on('click', '.recipients-dropdown', function(e) {
+                e.stopPropagation();
+            });
+        });
+    </script>
 }
