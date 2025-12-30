@@ -9,5 +9,19 @@ namespace HrManagement.Models
         public DateTime? ModifiedDate { get; set; }
         public bool IsPublished { get; set; }
         public int PageCount { get; set; }
+
+        // Recipient information
+        public List<RecipientSummary> Recipients { get; set; } = new List<RecipientSummary>();
+    }
+
+    public class RecipientSummary
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string Email { get; set; }
+        public string Status { get; set; }
+        public bool IsPrimary { get; set; }
+        public int SigningOrder { get; set; }
+        public string Initials { get; set; }
     }
 }
