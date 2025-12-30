@@ -612,8 +612,89 @@
         $(document).ready(function() {
             console.log('🚀 Initializing signing view...');
             console.log('Current recipient:', currentRecipientEmail);
+
+            // ✅ Load previously saved values
+            loadPreviouslyFilledValues();
+
             initializeSigningView();
         });
+
+               // ✅ NEW: Load previously filled text fields and signatures
+        function loadPreviouslyFilledValues() {
+            const textFieldValues = @Html.Raw(Json.Serialize(ViewBag.TextFieldValues ?? new List<object>()));
+            const signatures = @Html.Raw(Json.Serialize(ViewBag.Signatures ?? new List<object>()));
+
+            console.log('📥 Loading previously saved values:', {
+                textFields: textFieldValues.length,
+                signatures: signatures.length
+            });
+
+            // Load text field values
+            textFieldValues.forEach(function(saved) {
+                const $element = $(`#${saved.ElementId}`);
+                if ($element.length > 0 && $element.attr('data-type') === 'text-field') {
+                    const fieldSigner = $element.attr('data-signer');
+                    const $field = $element.find('.textfield-field');
+
+                    $field.addClass('signed').css({
+                        'border-color': '#10b981',
+                        'background': '#f0fdf4',
+                        'padding': '8px 12px',
+                        'pointer-events': 'none',
+                        'opacity': '0.8'
+                    });
+
+                    $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${saved.FieldValue}</p>`);
+
+                    $element.addClass('is-signed previously-filled').css({
+                        'pointer-events': 'none',
+                        'cursor': 'default'
+                    });
+
+                    // ✅ Count as filled if it belongs to current recipient
+                    if (fieldSigner === currentRecipientEmail) {
+                        filledFields++;
+                    }
+
+                    console.log(`✅ Loaded text field ${saved.ElementId}: ${saved.FieldValue}`);
+                }
+            });
+
+            // Load signatures
+            signatures.forEach(function(saved) {
+                const $element = $(`#${saved.ElementId}`);
+                if ($element.length > 0 && $element.attr('data-type') === 'signature') {
+                    const fieldSigner = $element.attr('data-signer');
+                    const signerName = $element.attr('data-signer-name') || fieldSigner;
+
+                    $element.addClass('is-signed previously-filled').css({
+                        'border': '2px solid #10b981',
+                        'background': 'white',
+                        'padding': '8px',
+                        'pointer-events': 'none',
+                        'opacity': '0.8'
+                    });
+
+                    $element.html(`
+                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                            <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px;">
+                                ${signerName}
+                            </div>
+                            <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                <img src="${saved.SignatureData}" style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;" alt="Signature">
+                            </div>
+                        </div>
+                    `);
+
+                    // ✅ Count as filled if it belongs to current recipient
+                    if (fieldSigner === currentRecipientEmail) {
+                        filledFields++;
+                    }
+
+                    console.log(`✅ Loaded signature ${saved.ElementId} for ${signerName}`);
+                }
+            });
+        }
 
         // ✅ UPDATED: Initialize signing view with auto-fill functionality
                function initializeSigningView() {
@@ -978,7 +1059,7 @@
         }
 
                 // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
-                        // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
+                               // ✅ CRITICAL FIX: Save signature to database when signed
         window.onSignatureComplete = function($element, signatureDataUrl, type) {
             console.log('✅ onSignatureComplete called', { element: $element, type, dataUrl: signatureDataUrl });
 
@@ -1016,168 +1097,224 @@
             const originalHeight = $element.height();
             const originalTop = $element.css('top');
             const originalLeft = $element.css('left');
+            const pageContainer = $element.closest('.page-container');
+            const pageNumber = pageContainer.length > 0 ? pageContainer.attr('data-page') : 1;
 
-            console.log('📏 Original dimensions:', { width: originalWidth, height: originalHeight });
+            console.log('📏 Original dimensions:', { width: originalWidth, height: originalHeight, page: pageNumber });
 
-            // Update UI immediately with FIXED dimensions
-            $element.addClass('is-signed').css({
-                'border': '2px solid #10b981',
-                'background': 'white',
-                'padding': '8px',
-                'border-radius': '6px',
-                'width': originalWidth + 'px',
-                'height': originalHeight + 'px',
-                'overflow': 'hidden', // ✅ Prevent content from expanding element
-                'box-sizing': 'border-box',
-                'top': originalTop,
-                'left': originalLeft
+            // ✅ SAVE SIGNATURE TO DATABASE FIRST
+            $.ajax({
+                url: '/api/template/signature/save',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    TemplateId: templateId,
+                    ElementId: elementId,
+                    RecipientEmail: currentRecipientEmail,
+                    SignatureData: signatureDataUrl,
+                    Width: Math.round(originalWidth),
+                    Height: Math.round(originalHeight),
+                    PositionX: parseInt(originalLeft) || 0,
+                    PositionY: parseInt(originalTop) || 0,
+                    PageNumber: parseInt(pageNumber) || 1
+                }),
+                success: function(response) {
+                    console.log('✅ Signature saved to database successfully');
+
+                    // Update UI after successful save
+                    $element.addClass('is-signed').css({
+                        'border': '2px solid #10b981',
+                        'background': 'white',
+                        'padding': '8px',
+                        'border-radius': '6px',
+                        'width': originalWidth + 'px',
+                        'height': originalHeight + 'px',
+                        'overflow': 'hidden',
+                        'box-sizing': 'border-box',
+                        'top': originalTop,
+                        'left': originalLeft
+                    });
+
+                    // Display signature with signer name
+                    $element.html(`
+                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                            <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">
+                                ${signerName}
+                            </div>
+                            <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                <img src="${signatureDataUrl}"
+                                     style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;"
+                                     alt="Signature">
+                            </div>
+                        </div>
+                    `);
+
+                    filledFields++;
+                    updateProgress();
+
+                    console.log('✓ Signature completed for element:', elementId);
+                },
+                error: function(error) {
+                    console.error('❌ Failed to save signature:', error);
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Failed to save signature. Please try again.',
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                }
+            });
+        };
+
+        // Update the onTextFieldComplete function to save to database
+        function onTextFieldComplete($element, value) {
+            const $field = $element.find('.textfield-field');
+            const wasAlreadyFilled = $element.hasClass('is-signed');
+
+            // Mark as signed and display value with EDIT ICON
+            $field.addClass('signed').css({
+                'border-color': '#10b981',
+                'background': '#f0fdf4',
+                'cursor': 'pointer',
+                'position': 'relative'
             });
 
-            // ✅ Clear and rebuild element content with constrained dimensions
-            // Display NAME instead of EMAIL
-            $element.html(`
-                <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
-                    <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">
-                        ${signerName}
-                    </div>
-                    <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
-                        <img src="${signatureDataUrl}"
-                             style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;"
-                             alt="Signature">
-                    </div>
+            $field.html(`
+                <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
+                    <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
+                    <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
                 </div>
             `);
 
-            filledFields++;
-            updateProgress();
+            $element.addClass('is-signed').css({
+                'pointer-events': 'auto',
+                'cursor': 'pointer'
+            });
 
-            console.log('✓ Signature completed for element:', elementId);
-        };
+            // Show edit icon on hover
+            $field.on('mouseenter', function() {
+                $(this).find('.fa-edit').css('opacity', '1');
+            }).on('mouseleave', function() {
+                $(this).find('.fa-edit').css('opacity', '0');
+            });
 
-function onTextFieldComplete($element, value) {
-    const $field = $element.find('.textfield-field');
-    
-    // ✅ Check if this field was already counted
-    const wasAlreadyFilled = $element.hasClass('is-signed');
+            // Re-attach click handler for editing
+            $element.off('click');
+            $element.on('click', function(e) {
+                e.stopPropagation();
 
-    // Mark as signed and display value with EDIT ICON
-    $field.addClass('signed').css({
-        'border-color': '#10b981',
-        'background': '#f0fdf4',
-        'cursor': 'pointer',
-        'position': 'relative'
-    });
-    
-    $field.html(`
-        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
-            <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
-            <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
-        </div>
-    `);
+                const currentValue = $field.find('p').text();
+                const placeholder = 'Enter value...';
 
-    // ✅ Keep element clickable for editing
-    $element.addClass('is-signed').css({
-        'pointer-events': 'auto',
-        'cursor': 'pointer'
-    });
+                $field.html(`
+                    <input type="text"
+                           class="inline-text-input"
+                           value="${currentValue}"
+                           placeholder="${placeholder}"
+                           style="width: 100%; border: none; background: transparent; outline: none;
+                                  font-size: 12px; font-weight: 500; color: #111827; text-align: center; padding: 4px;">
+                `);
 
-    // ✅ Show edit icon on hover
-    $field.on('mouseenter', function() {
-        $(this).find('.fa-edit').css('opacity', '1');
-    }).on('mouseleave', function() {
-        $(this).find('.fa-edit').css('opacity', '0');
-    });
+                const $input = $field.find('input');
+                $input.focus();
+                $input.select();
 
-    // ✅ Re-attach click handler for editing
-    $element.off('click'); // Remove old handler
-    $element.on('click', function(e) {
-        e.stopPropagation();
-        
-        console.log('✏️ Editing text field:', $element.attr('id'));
+                $input.on('keypress', function(e) {
+                    if (e.which === 13) {
+                        e.preventDefault();
+                        const newValue = $(this).val().trim();
+                        if (newValue) {
+                            updateTextFieldValue($element, newValue);
+                        } else {
+                            updateTextFieldValue($element, currentValue);
+                        }
+                    }
+                });
 
-        const currentValue = $field.find('p').text();
-        const placeholder = 'Enter value...';
-        
-        // Replace with input field (pre-filled with current value)
-        $field.html(`
-            <input type="text" 
-                   class="inline-text-input" 
-                   value="${currentValue}"
-                   placeholder="${placeholder}"
-                   style="width: 100%; 
-                          border: none; 
-                          background: transparent; 
-                          outline: none; 
-                          font-size: 12px; 
-                          font-weight: 500;
-                          color: #111827;
-                          text-align: center;
-                          padding: 4px;">
-        `);
+                $input.on('blur', function() {
+                    const newValue = $(this).val().trim();
+                    if (newValue) {
+                        updateTextFieldValue($element, newValue);
+                    } else {
+                        updateTextFieldValue($element, currentValue);
+                    }
+                });
+            });
 
-        const $input = $field.find('input');
-        $input.focus();
-        $input.select(); // Select all text for easy editing
-
-        // Handle Enter key
-        $input.on('keypress', function(e) {
-            if (e.which === 13) { // Enter key
-                e.preventDefault();
-                const newValue = $(this).val().trim();
-                if (newValue) {
-                    // Update WITHOUT incrementing filledFields again
-                    updateTextFieldValue($element, newValue);
-                } else {
-                    // Restore previous value if empty
-                    updateTextFieldValue($element, currentValue);
+            // ✅ SAVE TO DATABASE IMMEDIATELY
+            $.ajax({
+                url: '/api/template/textfield/save',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    TemplateId: templateId,
+                    ElementId: $element.attr('id'),
+                    RecipientEmail: currentRecipientEmail,
+                    FieldValue: value
+                }),
+                success: function(response) {
+                    console.log('✅ Text field value saved to database');
+                },
+                error: function(error) {
+                    console.error('❌ Failed to save text field value:', error);
+                    Swal.fire({
+                        title: 'Warning',
+                        text: 'Failed to save field value. Please try again.',
+                        icon: 'warning',
+                        confirmButtonText: 'OK'
+                    });
                 }
-            }
-        });
+            });
 
-        // Handle blur (click outside)
-        $input.on('blur', function() {
-            const newValue = $(this).val().trim();
-            if (newValue) {
-                updateTextFieldValue($element, newValue);
+            if (!wasAlreadyFilled) {
+                filledFields++;
+                console.log('✅ Text field completed (NEW):', $element.attr('id'), 'Value:', value, `Progress: ${filledFields}/${totalFields}`);
             } else {
-                // Restore previous value if empty
-                updateTextFieldValue($element, currentValue);
+                console.log('✏️ Text field updated (EXISTING):', $element.attr('id'), 'Value:', value);
             }
-        });
-    });
 
-    // ✅ CRITICAL FIX: Only increment counter if this is a NEW completion
-    if (!wasAlreadyFilled) {
-        filledFields++;
-        console.log('✅ Text field completed (NEW):', $element.attr('id'), 'Value:', value, `Progress: ${filledFields}/${totalFields}`);
-    } else {
-        console.log('✏️ Text field updated (EXISTING):', $element.attr('id'), 'Value:', value);
-    }
-    
-    updateProgress();
-}
+            updateProgress();
+        }
 
-// ✅ NEW: Helper function to update text field without incrementing counter
-function updateTextFieldValue($element, value) {
-    const $field = $element.find('.textfield-field');
+        // Helper function to update text field without incrementing counter
+        function updateTextFieldValue($element, value) {
+            const $field = $element.find('.textfield-field');
 
-    $field.html(`
-        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
-            <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
-            <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
-        </div>
-    `);
+            $field.html(`
+                <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
+                    <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
+                    <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
+                </div>
+            `);
 
-    // Re-attach hover effect for edit icon
-    $field.off('mouseenter mouseleave'); // Remove old handlers
-    $field.on('mouseenter', function() {
-        $(this).find('.fa-edit').css('opacity', '1');
-    }).on('mouseleave', function() {
-        $(this).find('.fa-edit').css('opacity', '0');
-    });
+            $field.off('mouseenter mouseleave');
+            $field.on('mouseenter', function() {
+                $(this).find('.fa-edit').css('opacity', '1');
+            }).on('mouseleave', function() {
+                $(this).find('.fa-edit').css('opacity', '0');
+            });
 
-    console.log('✏️ Text field updated:', $element.attr('id'), 'New value:', value);
-}
+            // ✅ SAVE UPDATE TO DATABASE
+            $.ajax({
+                url: '/api/template/textfield/save',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    TemplateId: templateId,
+                    ElementId: $element.attr('id'),
+                    RecipientEmail: currentRecipientEmail,
+                    FieldValue: value
+                }),
+                success: function(response) {
+                    console.log('✏️ Text field updated in database');
+                },
+                error: function(error) {
+                    console.error('❌ Failed to update text field:', error);
+                }
+            });
+
+            console.log('✏️ Text field updated:', $element.attr('id'), 'New value:', value);
+        }
 
         function onDateComplete($element, dateValue) {
             const $field = $element.find('.date-field');
@@ -1203,20 +1340,20 @@ function updateTextFieldValue($element, value) {
             }
         }
 
-        // $('#btnFinish').on('click', function() {
-        //     Swal.fire({
-        //         title: 'Complete Signature?',
-        //         text: 'Once completed, you cannot make changes.',
-        //         icon: 'question',
-        //         showCancelButton: true,
-        //         confirmButtonText: 'Yes, Complete',
-        //         cancelButtonText: 'Cancel'
-        //     }).then((result) => {
-        //         if (result.isConfirmed) {
-        //             completeSignature();
-        //         }
-        //     });
-        // });
+        $('#btnFinish').on('click', function() {
+            Swal.fire({
+                title: 'Complete Signature?',
+                text: 'Once completed, you cannot make changes.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Complete',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    completeSignature();
+                }
+            });
+        });
 
         function completeSignature() {
             $.ajax({

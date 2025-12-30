@@ -2,10 +2,8 @@
 using HrManagement.Data;
 using HrManagement.Models;
 using HrManagement.Services;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Text;
-using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 
 namespace HrManagement.Controllers
@@ -1060,6 +1058,7 @@ namespace HrManagement.Controllers
 
         // ADD THIS METHOD: View for recipient to sign document
         // ADD THIS METHOD: Update your SignDocumentByQuery action (around line 650)
+        // Replace your existing SignDocumentByQuery method (around line 900)
         [HttpGet]
         [Route("Template/Sign")]
         public async Task<IActionResult> SignDocumentByQuery(int templateId, string email)
@@ -1126,50 +1125,61 @@ namespace HrManagement.Controllers
                   ORDER BY SigningOrder",
                         new { TemplateId = templateId });
 
-                    // ✅ NEW: Fetch user data from Employee or Client table
+                    // ✅ NEW: Fetch previously saved text field values
+                    var textFieldValuesQuery = @"
+                SELECT ElementId, RecipientEmail, FieldValue 
+                FROM TextFieldResponses 
+                WHERE TemplateId = @TemplateId AND IsActive = 1";
+
+                    var textFieldValues = await connection.QueryAsync<dynamic>(textFieldValuesQuery, new { TemplateId = templateId });
+
+                    // ✅ NEW: Fetch previously saved signatures
+                    var signaturesQuery = @"
+                SELECT ElementId, RecipientEmail, SignatureData 
+                FROM SignatureFields 
+                WHERE TemplateId = @TemplateId AND IsActive = 1";
+
+                    var signatures = await connection.QueryAsync<dynamic>(signaturesQuery, new { TemplateId = templateId });
+
+                    // Fetch user data from Employee or Client table
                     var userDataQuery = @"
-    SELECT 
-        CONCAT(E.FirstName, ' ', E.LastName) AS FullName,
-        E.FirstName,
-        E.LastName,
-        E.Email,
-        E.PhoneNumber AS Phone,
-        E.SiteName AS Location
-    FROM Employee E
-    WHERE E.Email = @Email AND E.Status = 1
-    
-    UNION ALL
-    
-    SELECT 
-        CONCAT(C.FirstName, ' ', C.LastName) AS FullName,
-        C.FirstName,
-        C.LastName,
-        C.Email,
-        C.PhoneNumber AS Phone,
-        NULL AS Location
-    FROM Clients C
-    WHERE C.Email = @Email AND C.IsActive = 1
-";
+                SELECT 
+                    CONCAT(E.FirstName, ' ', E.LastName) AS FullName,
+                    E.FirstName,
+                    E.LastName,
+                    E.Email,
+                    E.PhoneNumber AS Phone,
+                    E.SiteName AS Location
+                FROM Employee E
+                WHERE E.Email = @Email AND E.Status = 1
+                
+                UNION ALL
+                
+                SELECT 
+                    CONCAT(C.FirstName, ' ', C.LastName) AS FullName,
+                    C.FirstName,
+                    C.LastName,
+                    C.Email,
+                    C.PhoneNumber AS Phone,
+                    NULL AS Location
+                FROM Clients C
+                WHERE C.Email = @Email AND C.IsActive = 1";
 
                     var userDataRaw = await connection.QueryFirstOrDefaultAsync<dynamic>(userDataQuery, new { Email = email });
 
-                    // ✅ NEW: Process the Location JSON to extract site names
+                    // Process the Location JSON to extract site names
                     string locationNames = null;
                     if (userDataRaw != null && userDataRaw.Location != null)
                     {
                         try
                         {
                             var locationJson = userDataRaw.Location.ToString();
-
-                            // Parse the JSON array: [{"id":19,"name":"Chestermere"}]
                             using (JsonDocument doc = JsonDocument.Parse(locationJson))
                             {
                                 var root = doc.RootElement;
-
                                 if (root.ValueKind == JsonValueKind.Array)
                                 {
                                     var siteNames = new List<string>();
-
                                     foreach (var site in root.EnumerateArray())
                                     {
                                         if (site.TryGetProperty("name", out JsonElement nameElement))
@@ -1177,7 +1187,6 @@ namespace HrManagement.Controllers
                                             siteNames.Add(nameElement.GetString());
                                         }
                                     }
-
                                     locationNames = string.Join(", ", siteNames);
                                 }
                             }
@@ -1189,7 +1198,6 @@ namespace HrManagement.Controllers
                         }
                     }
 
-                    // ✅ Build the final user data object
                     var userData = new
                     {
                         FullName = userDataRaw?.FullName,
@@ -1197,14 +1205,16 @@ namespace HrManagement.Controllers
                         LastName = userDataRaw?.LastName,
                         Email = userDataRaw?.Email,
                         Phone = userDataRaw?.Phone,
-                        Location = locationNames // Site names as comma-separated string
+                        Location = locationNames
                     };
 
                     ViewBag.Template = template;
                     ViewBag.CurrentRecipient = recipient;
                     ViewBag.AllRecipients = allRecipients;
                     ViewBag.Workflow = workflow;
-                    ViewBag.UserData = userData; // ✅ Pass processed user data to view
+                    ViewBag.UserData = userData;
+                    ViewBag.TextFieldValues = textFieldValues; // ✅ Pass saved text values
+                    ViewBag.Signatures = signatures; // ✅ Pass saved signatures
 
                     return View("SignDocument");
                 }
@@ -1213,6 +1223,93 @@ namespace HrManagement.Controllers
             {
                 return StatusCode(500, $"Error: {ex.Message}");
             }
+        }
+
+        // Add this method after SaveSignature (around line 1050)
+        [HttpPost]
+        [Route("api/template/textfield/save")]
+        public async Task<IActionResult> SaveTextField([FromBody] SaveTextFieldRequest request)
+        {
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Check if this field already has a value for this recipient (for updates)
+                    var checkQuery = @"
+                SELECT Id FROM TextFieldResponses 
+                WHERE TemplateId = @TemplateId 
+                  AND ElementId = @ElementId 
+                  AND RecipientEmail = @RecipientEmail 
+                  AND IsActive = 1";
+
+                    var existingId = await connection.QueryFirstOrDefaultAsync<int?>(checkQuery, new
+                    {
+                        TemplateId = request.TemplateId,
+                        ElementId = request.ElementId,
+                        RecipientEmail = request.RecipientEmail
+                    });
+
+                    if (existingId.HasValue)
+                    {
+                        // Update existing value
+                        var updateQuery = @"
+                    UPDATE TextFieldResponses 
+                    SET FieldValue = @FieldValue,
+                        ModifiedDate = @ModifiedDate
+                    WHERE Id = @Id";
+
+                        await connection.ExecuteAsync(updateQuery, new
+                        {
+                            Id = existingId.Value,
+                            FieldValue = request.FieldValue,
+                            ModifiedDate = DateTime.Now
+                        });
+                    }
+                    else
+                    {
+                        // Insert new value
+                        var insertQuery = @"
+                    INSERT INTO TextFieldResponses 
+                    (TemplateId, ElementId, RecipientEmail, FieldValue, CreatedDate, IsActive)
+                    VALUES 
+                    (@TemplateId, @ElementId, @RecipientEmail, @FieldValue, @CreatedDate, 1)";
+
+                        await connection.ExecuteAsync(insertQuery, new
+                        {
+                            TemplateId = request.TemplateId,
+                            ElementId = request.ElementId,
+                            RecipientEmail = request.RecipientEmail,
+                            FieldValue = request.FieldValue,
+                            CreatedDate = DateTime.Now
+                        });
+                    }
+
+                    return Ok(new
+                    {
+                        StatusCode = 200,
+                        Message = "Text field saved successfully"
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "Error saving text field",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        public class SaveTextFieldRequest
+        {
+            public int TemplateId { get; set; }
+            public string ElementId { get; set; }
+            public string RecipientEmail { get; set; }
+            public string FieldValue { get; set; }
         }
 
         // ADD THIS METHOD: Save signature data
@@ -1489,8 +1586,8 @@ namespace HrManagement.Controllers
         }
     }
 
-        // ADD THIS CLASS: Request model for saving signature
-        public class SaveSignatureRequest
+    // ADD THIS CLASS: Request model for saving signature
+    public class SaveSignatureRequest
     {
         public int TemplateId { get; set; }
         public string ElementId { get; set; }
