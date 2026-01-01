@@ -1328,16 +1328,21 @@
         }
 
         function updateProgress() {
-            const percent = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 0;
+    // When totalFields is 0, treat as 100% complete (review-only recipient)
+        const percent = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 100;
 
             $('#filledCount').text(filledFields);
             $('#progressPercent').text(percent + '%');
             $('#progressFill').css('width', percent + '%');
 
-            // Enable finish button when all fields are filled
-            if (filledFields === totalFields && totalFields > 0) {
+            // Enable finish button when:
+            // 1. All fields are filled (filledFields === totalFields AND totalFields > 0)
+            // 2. OR no fields assigned (totalFields === 0) - review-only mode
+            if ((filledFields === totalFields && totalFields > 0) || totalFields === 0) {
                 $('#btnFinish').prop('disabled', false);
-                console.log('✅ All fields completed!');
+                console.log('✅ All fields completed or review-only mode!');
+            } else {
+                $('#btnFinish').prop('disabled', true);
             }
         }
 
