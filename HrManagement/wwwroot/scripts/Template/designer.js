@@ -7443,7 +7443,7 @@ const TemplateDesigner = (() => {
                 id: templateId || null,
                 name: templateName,
                 description: $('#templateDescription').val() || '',
-                htmlContent: fullHtmlContent, // ✅ Save complete HTML
+                htmlContent: fullHtmlContent,
                 pages: []
             };
 
@@ -7480,7 +7480,6 @@ const TemplateDesigner = (() => {
                         elementData.properties.required = $element.data('required');
                         elementData.properties.placeholder = $element.find('.textfield-placeholder').text();
 
-                        // ✅ ADD: Include custom values in save
                         const customValues = $element.data('custom-values');
                         if (customValues && Array.isArray(customValues) && customValues.length > 0) {
                             elementData.properties.customValues = customValues;
@@ -7513,6 +7512,20 @@ const TemplateDesigner = (() => {
             if (response.ok && result.StatusCode === 200) {
                 templateId = result.TemplateId;
 
+                // ✅ CRITICAL FIX 1: Enable Use Template button IMMEDIATELY
+                $('#btnUseTemplate').prop('disabled', false).css({
+                    'opacity': '1',
+                    'cursor': 'pointer'
+                }).removeAttr('title');
+
+                console.log('✅ Use Template button enabled after save');
+
+                // ✅ CRITICAL FIX 2: Update TemplateActions module state
+                if (window.TemplateActions && typeof window.TemplateActions.updateButtonStates === 'function') {
+                    window.TemplateActions.updateButtonStates();
+                    console.log('✅ TemplateActions button states updated');
+                }
+
                 // ✅ 2. NOW SAVE RECIPIENTS AFTER TEMPLATE IS SAVED
                 const recipientsResult = await window.RecipientsModule.save(templateId);
 
@@ -7537,11 +7550,16 @@ const TemplateDesigner = (() => {
                     });
                 }
 
-                $("#btnUseTemplate").prop("disabled", false);
+                // ✅ CRITICAL FIX 3: Update URL with template ID (if new template)
                 if (templateId && !window.location.href.includes('id=')) {
                     const newUrl = `${window.location.pathname}?id=${templateId}`;
                     window.history.pushState({ path: newUrl }, '', newUrl);
+                    console.log('✅ URL updated with template ID:', templateId);
                 }
+
+                // ✅ CRITICAL FIX 4: Trigger custom event for other modules
+                $(document).trigger('templateSaved', [templateId]);
+
             } else {
                 throw new Error(result.Message || 'Failed to save template');
             }
