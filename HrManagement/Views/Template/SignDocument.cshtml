@@ -582,8 +582,9 @@
                 <!-- Action Buttons -->
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
                     <button id="btnCancelSignature" class="btn btn-secondary" style="padding: 10px 24px;">Cancel</button>
-                    <button id="btnAcceptSignature" class="btn btn-primary" style="padding: 10px 24px;">
-                        <i class="fas fa-check" style="margin-right: 6px;"></i> Accept and sign
+                    <button id="btnAcceptSignature" class="btn btn-primary"
+                            style="padding: 10px 24px; background: #3b82f6 !important; color: white !important;">
+                        <i class="fas fa-check" style="margin-right: 6px; color: #3b82f6 !important;"></i> Accept and sign
                     </button>
                 </div>
             </div>
@@ -1327,18 +1328,23 @@
         }
 
         function updateProgress() {
-            const percent = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 0;
+            // When totalFields is 0, treat as 100% complete (review-only recipient)
+                const percent = totalFields > 0 ? Math.round((filledFields / totalFields) * 100) : 100;
 
-            $('#filledCount').text(filledFields);
-            $('#progressPercent').text(percent + '%');
-            $('#progressFill').css('width', percent + '%');
+                    $('#filledCount').text(filledFields);
+                    $('#progressPercent').text(percent + '%');
+                    $('#progressFill').css('width', percent + '%');
 
-            // Enable finish button when all fields are filled
-            if (filledFields === totalFields && totalFields > 0) {
-                $('#btnFinish').prop('disabled', false);
-                console.log('✅ All fields completed!');
-            }
-        }
+                    // Enable finish button when:
+                    // 1. All fields are filled (filledFields === totalFields AND totalFields > 0)
+                    // 2. OR no fields assigned (totalFields === 0) - review-only mode
+                    if ((filledFields === totalFields && totalFields > 0) || totalFields === 0) {
+                        $('#btnFinish').prop('disabled', false);
+                        console.log('✅ All fields completed or review-only mode!');
+                    } else {
+                        $('#btnFinish').prop('disabled', true);
+                    }
+                }
 
         $('#btnFinish').on('click', function() {
             Swal.fire({
