@@ -5,7 +5,7 @@
 
 const TemplateActions = (() => {
     let templateId = null;
-    let isTemplateEnabled = false; // ✅ NEW: Track if template is enabled
+    let isTemplateEnabled = false; // Track if template is enabled
 
     /**
      * Initialize the module
@@ -18,7 +18,7 @@ const TemplateActions = (() => {
         initEventListeners();
         updateButtonStates();
 
-        // ✅ NEW: Show Recipients tab if template is already enabled (edit mode)
+        // Show Recipients tab if template is already enabled (edit mode)
         if (isTemplateEnabled && templateId) {
             showRecipientsTabButton();
         }
@@ -31,7 +31,7 @@ const TemplateActions = (() => {
         // Use Template button - Shows Recipients tab and saves flag
         $('#btnUseTemplate').off('click').on('click', handleUseTemplate);
 
-        // Publish button - Will handle workflow (to be implemented later)
+        // Publish button - Will handle workflow
         $('#btnPublish').off('click').on('click', handlePublish);
 
         // Update button states when template is saved
@@ -63,16 +63,15 @@ const TemplateActions = (() => {
                 .css('opacity', '1')
                 .attr('title', 'Configure recipients for this template');
 
-            // Publish button - check if recipients exist
-            const recipients = window.RecipientsModule.getRecipients();
-            if (recipients && recipients.length > 0) {
+            // ✅ UPDATED: Enable Publish button if template is enabled (regardless of recipients)
+            if (isTemplateEnabled) {
                 $btnPublish.prop('disabled', false)
                     .css('opacity', '1')
                     .attr('title', 'Publish template and start workflow');
             } else {
                 $btnPublish.prop('disabled', true)
                     .css('opacity', '0.5')
-                    .attr('title', 'Add recipients first using "Use Template"');
+                    .attr('title', 'Click "Use Template" first');
             }
         }
     };
@@ -105,10 +104,15 @@ const TemplateActions = (() => {
 
             if (data.StatusCode === 200) {
                 isTemplateEnabled = true;
-                $("#btnUseTemplate").removeAttr("disabled");
+
+                // ✅ NEW: Reload template data to get fresh state
+                await reloadTemplateData();
 
                 // Show Recipients tab
                 showRecipientsTab();
+
+                // ✅ CRITICAL: Update button states to enable Publish
+                updateButtonStates();
 
                 // Show success message
                 await Swal.fire({
@@ -124,7 +128,7 @@ const TemplateActions = (() => {
                             <div style="background: #f0f9ff; padding: 12px; border-radius: 6px; border-left: 3px solid #3b82f6; margin-top: 12px;">
                                 <p style="margin: 0; font-size: 13px; color: #1e40af;">
                                     <i class="fas fa-info-circle" style="margin-right: 6px;"></i>
-                                    <strong>Note:</strong> Recipients tab will remain visible when you edit this template.
+                                    <strong>Note:</strong> The Publish button is now enabled. You can publish the template anytime.
                                 </p>
                             </div>
                         </div>
@@ -150,6 +154,44 @@ const TemplateActions = (() => {
     };
 
     /**
+     * ✅ NEW: Reload template data to refresh the current state
+     */
+    const reloadTemplateData = async () => {
+        try {
+            console.log('🔄 Reloading template data...');
+
+            const response = await fetch(`/api/template/load/${templateId}`);
+            const result = await response.json();
+
+            if (response.ok && result.StatusCode === 200) {
+                const template = result.Template;
+
+                // Update template name if changed
+                if (template.Name) {
+                    $('#templateName').val(template.Name);
+                }
+
+                // Update isTemplateEnabled flag
+                if (template.IsTemplateEnabled !== undefined) {
+                    isTemplateEnabled = template.IsTemplateEnabled;
+                }
+
+                // Trigger custom event for other modules
+                $(document).trigger('templateDataRefreshed', [template]);
+
+                console.log('✅ Template data refreshed successfully');
+                return template;
+            } else {
+                throw new Error(result.Message || 'Failed to reload template');
+            }
+        } catch (error) {
+            console.error('❌ Error reloading template data:', error);
+            // Don't show error to user - fail silently
+            return null;
+        }
+    };
+
+    /**
     * Handle "Publish" button click - Start the workflow
     */
     const handlePublish = async () => {
@@ -157,6 +199,17 @@ const TemplateActions = (() => {
             await Swal.fire({
                 title: 'Template Not Saved',
                 text: 'Please save the template first.',
+                icon: 'warning',
+                confirmButtonText: 'Ok'
+            });
+            return;
+        }
+
+        // ✅ UPDATED: Check if template is enabled
+        if (!isTemplateEnabled) {
+            await Swal.fire({
+                title: 'Template Not Enabled',
+                text: 'Please click "Use Template" button first.',
                 icon: 'warning',
                 confirmButtonText: 'Ok'
             });
@@ -175,7 +228,7 @@ const TemplateActions = (() => {
             return;
         }
 
-        // ✅ NEW: Confirm publish
+        // Confirm publish
         const result = await Swal.fire({
             title: 'Publish Template?',
             html: `
@@ -209,7 +262,7 @@ const TemplateActions = (() => {
             return;
         }
 
-        // ✅ NEW: Start workflow
+        // Start workflow
         try {
             const response = await fetch(`/api/template/${templateId}/start-workflow`, {
                 method: 'POST',
@@ -259,7 +312,7 @@ const TemplateActions = (() => {
     };
 
     /**
-     * ✅ NEW: Show Recipients Tab Button (make it visible)
+     * Show Recipients Tab Button (make it visible)
      */
     const showRecipientsTabButton = () => {
         const $recipientsTabBtn = $('[data-tab="recipients"]');
@@ -289,7 +342,8 @@ const TemplateActions = (() => {
     return {
         init,
         updateButtonStates,
-        isEnabled: () => isTemplateEnabled // ✅ NEW: Expose enabled state
+        isEnabled: () => isTemplateEnabled,
+        reloadTemplateData // ✅ NEW: Expose reload function
     };
 })();
 
