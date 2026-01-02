@@ -101,6 +101,9 @@ namespace HrManagement.Controllers
             try
             {
                 var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+                var loggedinUserFirstName = HttpContext.Session.GetString("FirstName");
+                var loggedinUserLastName = HttpContext.Session.GetString("LastName");
+                var fullName = $"{loggedinUserFirstName} {loggedinUserLastName}";
 
                 if (templateData == null || templateData.Pages == null || !templateData.Pages.Any())
                 {
@@ -146,7 +149,7 @@ namespace HrManagement.Controllers
                             HtmlContent = htmlContent,
                             JsonData = jsonData,
                             ModifiedById = loggedinUserId,
-                            ModifiedBy = loggedinUserId,
+                            ModifiedBy = fullName,
                             ModifiedDate = DateTime.Now
                         });
 
@@ -169,7 +172,7 @@ namespace HrManagement.Controllers
                             HtmlContent = htmlContent,
                             JsonData = jsonData,
                             CreatedById = loggedinUserId,
-                            CreatedBy = loggedinUserId,
+                            CreatedBy = fullName,
                             CreatedDate = DateTime.Now,
                             IsActive = true,
                             IsPublished = false
