@@ -1,4 +1,4 @@
-@model List<HrManagement.Models.TemplateViewModel>
+﻿@model List<HrManagement.Models.TemplateViewModel>
 @{
     ViewData["Title"] = "Templates";
 }
@@ -464,6 +464,7 @@
                                                 </span>
                                             </td>
                                             <td class="text-end">
+                                                <!-- Edit Button -->
                                                 <a href="@Url.Action("Designer", "Template")?id=@template.Id"
                                                    class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"
                                                    target="_blank"
@@ -473,6 +474,18 @@
                                                         <span class="path2"></span>
                                                     </i>
                                                 </a>
+
+                                                <!-- ✅ NEW: Duplicate Button -->
+                                                <button class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1"
+                                                        onclick="duplicateTemplate(@template.Id, '@template.Name')"
+                                                        title="Duplicate">
+                                                    <i class="ki-duotone ki-copy fs-2">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                    </i>
+                                                </button>
+
+                                                <!-- Delete Button -->
                                                 <button class="btn btn-icon btn-bg-light btn-active-color-danger btn-sm"
                                                         onclick="deleteTemplate(@template.Id, '@template.Name')"
                                                         title="Delete">

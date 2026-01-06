@@ -389,6 +389,9 @@ namespace HrManagement.Controllers
             try
             {
                 var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+                var loggedinUserFirstName = HttpContext.Session.GetString("FirstName");
+                var loggedinUserLastName = HttpContext.Session.GetString("LastName");
+                var fullName = $"{loggedinUserFirstName} {loggedinUserLastName}";
 
                 using (var connection = _context.CreateConnection())
                 {
@@ -403,31 +406,138 @@ namespace HrManagement.Controllers
                         return NotFound(new { StatusCode = 404, Message = "Template not found" });
                     }
 
-                    // Insert duplicate
+                    // ✅ Clean JSON data - Reset fillable fields to defaults
+                    string cleanedJsonData = null;
+                    if (!string.IsNullOrEmpty(original.JsonData))
+                    {
+                        try
+                        {
+                            var pages = JsonSerializer.Deserialize<List<TemplatePage>>(original.JsonData);
+
+                            foreach (var page in pages)
+                            {
+                                foreach (var element in page.Elements)
+                                {
+                                    // Clear signer properties for fillable fields
+                                    if (element.Type == "signature" ||
+                                        element.Type == "text-field" ||
+                                        element.Type == "date" ||
+                                        element.Type == "initials" ||
+                                        element.Type == "checkbox")
+                                    {
+                                        // ✅ STEP 1: Remove signer properties
+                                        if (element.Properties != null)
+                                        {
+                                            element.Properties.Remove("signer");
+                                            element.Properties.Remove("signerName");
+                                            element.Properties.Remove("recipientEmail");
+                                            element.Properties.Remove("showName");
+                                        }
+
+                                        // ✅ STEP 2: Reset Content to default placeholder
+                                        switch (element.Type)
+                                        {
+                                            case "signature":
+                                                element.Content = @"<div class=""element-content"" style=""cursor: move; flex: 1; display: flex; flex-direction: column; padding: 0; box-sizing: border-box; min-height: 0;"">
+    <label class=""signature-label"" style=""display: block; margin: 0; padding: 4px 8px 2px 8px; font-weight: 500; color: #374151; font-size: 9px; cursor: move; line-height: 1; flex-shrink: 0; box-sizing: border-box;"">Contact</label>
+    <div class=""signature-field"" style=""flex: 1 1 auto; padding: 8px 12px; border: 2px dashed #ef4444; border-radius: 4px; text-align: center; background: #fef2f2; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: move; box-sizing: border-box; overflow: hidden; min-height: 0; margin: 0 8px 4px 8px;"">
+        <i class=""fas fa-signature"" style=""font-size: 14px; color: #ef4444; margin-bottom: 2px;""></i>
+        <p class=""signature-placeholder"" style=""color: #ef4444; font-weight: 500; margin: 0; font-size: 9px;"">Signature</p>
+    </div>
+</div>";
+                                                break;
+
+                                            case "text-field":
+                                                element.Content = @"<div class=""textfield-placeholder"">
+    <i class=""fas fa-font""></i>
+    <span class=""textfield-label"">Text Field</span>
+</div>";
+                                                break;
+
+                                            case "date":
+                                                element.Content = @"<div class=""date-placeholder"">
+    <i class=""fas fa-calendar""></i>
+    <span class=""date-label"">Date</span>
+</div>";
+                                                break;
+
+                                            case "initials":
+                                                element.Content = @"<div class=""initials-placeholder"">
+    <i class=""fas fa-pen-nib""></i>
+    <span class=""initials-label"">Initials</span>
+</div>";
+                                                break;
+
+                                            case "checkbox":
+                                                element.Content = @"<div class=""checkbox-placeholder"">
+    <i class=""fas fa-check-square""></i>
+    <span class=""checkbox-label"">Checkbox</span>
+</div>";
+                                                break;
+                                        }
+
+                                        Console.WriteLine($"✅ Reset {element.Type} to default - {element.Id}");
+                                    }
+                                }
+                            }
+
+                            cleanedJsonData = JsonSerializer.Serialize(pages);
+                            Console.WriteLine("✅ JSON data cleaned - all fields reset to defaults");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"❌ Error cleaning JSON data: {ex.Message}");
+                            cleanedJsonData = original.JsonData;
+                        }
+                    }
+
+                    // ✅ Regenerate HTML from cleaned JSON
+                    string cleanedHtmlContent = null;
+                    if (!string.IsNullOrEmpty(cleanedJsonData))
+                    {
+                        try
+                        {
+                            var cleanedPages = JsonSerializer.Deserialize<List<TemplatePage>>(cleanedJsonData);
+                            cleanedHtmlContent = GenerateHtmlFromPagesWithCustomValues(cleanedPages);
+                            Console.WriteLine("✅ HTML regenerated from cleaned JSON");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"❌ HTML generation error: {ex.Message}");
+                            cleanedHtmlContent = original.HtmlContent;
+                        }
+                    }
+                    else
+                    {
+                        cleanedHtmlContent = original.HtmlContent;
+                    }
+
+                    // Insert duplicate with cleaned data
                     var insertQuery = @"
                 INSERT INTO Templates 
-                (Name, Description, HtmlContent, JsonData, CreatedById, CreatedBy, CreatedDate, IsActive, IsPublished)
+                (Name, Description, HtmlContent, JsonData, CreatedById, CreatedBy, CreatedDate, IsActive, IsPublished, IsTemplateEnabled)
                 VALUES 
-                (@Name, @Description, @HtmlContent, @JsonData, @CreatedById, @CreatedBy, @CreatedDate, @IsActive, @IsPublished);
+                (@Name, @Description, @HtmlContent, @JsonData, @CreatedById, @CreatedBy, @CreatedDate, @IsActive, @IsPublished, @IsTemplateEnabled);
                 SELECT CAST(SCOPE_IDENTITY() as int);";
 
                     var newTemplateId = await connection.ExecuteScalarAsync<int>(insertQuery, new
                     {
                         Name = $"{original.Name} (Copy)",
                         Description = original.Description,
-                        HtmlContent = original.HtmlContent,
-                        JsonData = original.JsonData,
+                        HtmlContent = cleanedHtmlContent,
+                        JsonData = cleanedJsonData,
                         CreatedById = loggedinUserId,
-                        CreatedBy = loggedinUserId,
+                        CreatedBy = fullName,
                         CreatedDate = DateTime.Now,
                         IsActive = true,
-                        IsPublished = false
+                        IsPublished = false,
+                        IsTemplateEnabled = false
                     });
 
                     return Ok(new
                     {
                         StatusCode = 200,
-                        Message = "Template duplicated successfully",
+                        Message = "Template duplicated successfully. All fields reset to defaults.",
                         TemplateId = newTemplateId
                     });
                 }
