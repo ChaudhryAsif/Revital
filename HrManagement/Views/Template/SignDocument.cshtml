@@ -102,14 +102,15 @@
         /* ✅ A4 Page Dimensions - MATCH DESIGNER EXACTLY */
         .page-container {
             background: #fff;
-            padding: 60px; /* Match designer padding */
+            padding: 40px !important; /* ✅ CHANGED from 60px to 40px to match designer */
             margin-bottom: 30px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
-            position: relative; /* ✅ CRITICAL: Positioning context for absolute children */
-            width: 794px; /* A4 width at 96 DPI */
-            min-height: 1123px; /* A4 height at 96 DPI */
-            overflow: visible; /* ✅ Allow absolute positioned elements */
+            position: relative !important; /* ✅ Positioning context for absolute children */
+            width: 794px !important; /* A4 width at 96 DPI */
+            min-height: 1123px !important; /* A4 height at 96 DPI */
+            overflow: visible !important; /* ✅ Allow absolute positioned elements */
+            box-sizing: border-box !important;
             color: #000; /* Reset text color for document content */
         }
 
