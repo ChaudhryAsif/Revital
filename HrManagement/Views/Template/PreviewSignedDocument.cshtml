@@ -297,6 +297,45 @@
                 padding: 8px;
                 border: 1px solid #d1d5db;
             }
+
+        /* ✅ NEW: Make ALL content absolutely read-only */
+        * {
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+        }
+
+        /* ✅ Disable all contenteditable elements */
+        [contenteditable="true"],
+        [contenteditable] {
+            contenteditable: false !important;
+            pointer-events: none !important;
+            cursor: default !important;
+        }
+
+        /* ✅ Disable all input fields */
+        input,
+        textarea,
+        select {
+            pointer-events: none !important;
+            cursor: default !important;
+            background: transparent !important;
+            border: none !important;
+        }
+
+        /* ✅ Make document text non-selectable but visible */
+        .page-container * {
+            user-select: none !important;
+            cursor: default !important;
+        }
+
+        /* ✅ CRITICAL: Remove all contenteditable from document elements */
+        .element-content *[contenteditable],
+        .doc-element *[contenteditable] {
+            -webkit-user-modify: read-only !important;
+            contenteditable: false !important;
+        }
     </style>
 </head>
 <body>
@@ -378,8 +417,43 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
-        $(document).ready(function() {
+            $(document).ready(function() {
             console.log('🔍 Preview Mode - Loading saved data...');
+
+            // ✅ CRITICAL: Remove ALL contenteditable attributes from the entire document
+            $('[contenteditable]').each(function() {
+                $(this).removeAttr('contenteditable');
+                $(this).attr('contenteditable', 'false');
+                this.contentEditable = 'false';
+            });
+
+            // ✅ Disable all input elements
+            $('input, textarea, select').each(function() {
+                $(this).prop('disabled', true);
+                $(this).css({
+                    'pointer-events': 'none',
+                    'cursor': 'default',
+                    'opacity': '1'
+                });
+            });
+
+            // ✅ Prevent any text editing on the entire page
+            $(document).on('keydown keypress keyup', function(e) {
+                e.preventDefault();
+                return false;
+            });
+
+            // ✅ Prevent context menu
+            $(document).on('contextmenu', function(e) {
+                e.preventDefault();
+                return false;
+            });
+
+            // ✅ Prevent text selection
+            $(document).on('selectstart', function(e) {
+                e.preventDefault();
+                return false;
+            });
 
             // Load text field values
             const textFieldValues = @Html.Raw(Json.Serialize(textFieldValues ?? new List<object>()));
@@ -396,9 +470,11 @@
                     $field.addClass('signed').css({
                         'border-color': '#10b981',
                         'background': '#f0fdf4',
-                        'padding': '8px 12px'
+                        'padding': '8px 12px',
+                        'pointer-events': 'none',
+                        'cursor': 'default'
                     });
-                    $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${saved.FieldValue}</p>`);
+                    $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0; user-select: none;">${saved.FieldValue}</p>`);
                     $element.addClass('is-signed');
                     console.log(`✅ Loaded text field: ${saved.ElementId}`);
                 }
@@ -412,13 +488,15 @@
                     $element.addClass('is-signed').css({
                         'border': '2px solid #10b981',
                         'background': 'white',
-                        'padding': '8px'
+                        'padding': '8px',
+                        'pointer-events': 'none',
+                        'cursor': 'default'
                     });
                     $element.html(`
-                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%;">
+                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%; user-select: none;">
                             <div class="signature-signer-name">${signerName}</div>
                             <div class="signature-display">
-                                <img src="${saved.SignatureData}" alt="Signature">
+                                <img src="${saved.SignatureData}" alt="Signature" style="user-select: none; pointer-events: none;">
                             </div>
                         </div>
                     `);
@@ -426,7 +504,7 @@
                 }
             });
 
-            console.log('✅ Preview loaded successfully');
+            console.log('✅ Preview loaded successfully - ALL CONTENT IS READ-ONLY');
         });
     </script>
 </body>

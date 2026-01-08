@@ -454,6 +454,46 @@
             .btn-secondary:hover {
                 background: #d1d5db;
             }
+
+        /* ✅ NEW: Make ALL content absolutely read-only */
+        * {
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+        }
+
+        /* ✅ Disable all contenteditable elements */
+        [contenteditable="true"],
+        [contenteditable] {
+            contenteditable: false !important;
+            pointer-events: none !important;
+            cursor: default !important;
+        }
+
+        /* ✅ Disable all input fields */
+        input,
+        textarea,
+        select {
+            pointer-events: none !important;
+            cursor: default !important;
+            background: transparent !important;
+            border: none !important;
+        }
+
+        /* ✅ Make document text non-selectable but visible */
+        .page-container * {
+            user-select: none !important;
+            cursor: default !important;
+        }
+
+        /* ✅ CRITICAL: Remove all contenteditable from document elements */
+        .element-content *[contenteditable],
+        .doc-element *[contenteditable] {
+            -webkit-user-modify: read-only !important;
+            contenteditable: false !important;
+        }
+
     </style>
 </head>
 <body>
@@ -611,15 +651,84 @@
         let totalFields = 0;
         let filledFields = 0;
 
-        $(document).ready(function() {
+                $(document).ready(function() {
             console.log('🚀 Initializing signing view...');
             console.log('Current recipient:', currentRecipientEmail);
+
+            // ✅ NUCLEAR OPTION: Immediately disable ALL contenteditable in document body
+            makeDocumentBodyReadOnly();
 
             // ✅ Load previously saved values
             loadPreviouslyFilledValues();
 
             initializeSigningView();
         });
+
+        // ✅ NEW: Aggressive function to make document body completely read-only
+        function makeDocumentBodyReadOnly() {
+            console.log('🔒 Making document body read-only...');
+
+            // ✅ Step 1: Remove contenteditable from ALL elements
+            $('[contenteditable]').each(function() {
+                // Skip if it's inside a fillable field container
+                if (!$(this).closest('.doc-element[data-type]').length) {
+                    this.contentEditable = 'false';
+                    $(this).removeAttr('contenteditable');
+                    $(this).attr('contenteditable', 'false');
+                    $(this).css({
+                        '-webkit-user-modify': 'read-only',
+                        'user-modify': 'read-only'
+                    });
+                }
+            });
+
+            // ✅ Step 2: Target specific text elements
+            $('.page-container h1, .page-container h2, .page-container h3, .page-container h4, .page-container h5, .page-container h6, .page-container p, .page-container div').each(function() {
+                // Skip fillable field containers
+                if (!$(this).closest('.doc-element[data-type]').length) {
+                    this.contentEditable = 'false';
+                    $(this).removeAttr('contenteditable');
+                    $(this).css({
+                        'pointer-events': 'none',
+                        'user-select': 'none',
+                        '-webkit-user-select': 'none',
+                        'cursor': 'default'
+                    });
+                }
+            });
+
+            // ✅ Step 3: Block keyboard input on document body
+            $('.page-container').on('keydown keypress keyup beforeinput', function(e) {
+                // Allow input ONLY inside fillable field elements
+                const $target = $(e.target);
+                const isInFillableField = $target.closest('.doc-element[data-type]').length > 0;
+                const isInlineInput = $target.hasClass('inline-text-input');
+
+                if (!isInFillableField && !isInlineInput) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            });
+
+            // ✅ Step 4: Prevent paste on document body
+            $('.page-container').on('paste', function(e) {
+                if (!$(e.target).closest('.doc-element[data-type]').length) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
+            // ✅ Step 5: Disable drag and drop on document body
+            $('.page-container').on('drop dragover', function(e) {
+                if (!$(e.target).closest('.doc-element[data-type]').length) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
+            console.log('✅ Document body is now read-only');
+        }
 
                // ✅ NEW: Load previously filled text fields and signatures
         function loadPreviouslyFilledValues() {
