@@ -464,6 +464,20 @@
                                                 </span>
                                             </td>
                                             <td class="text-end">
+                                                <!-- Preview Button (visible only for published templates with at least one signature) -->
+                                                @if (template.IsPublished && template.HasSignatures)
+                                                {
+                                                    <a href="@Url.Action("PreviewSignedDocument", "Template", new { id = template.Id })"
+                                                       class="btn btn-icon btn-bg-light btn-active-color-success btn-sm me-1"
+                                                       target="_blank"
+                                                       title="Preview Signed Document">
+                                                        <i class="ki-duotone ki-eye fs-2">
+                                                            <span class="path1"></span>
+                                                            <span class="path2"></span>
+                                                            <span class="path3"></span>
+                                                        </i>
+                                                    </a>
+                                                }
                                                 <!-- Edit Button -->
                                                 <a href="@Url.Action("Designer", "Template")?id=@template.Id"
                                                    class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1"

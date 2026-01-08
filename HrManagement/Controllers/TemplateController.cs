@@ -22,6 +22,8 @@ namespace HrManagement.Controllers
 
         // GET: /Template/Index - List all templates
         // Replace your existing Index method with this:
+        // Update your Index method (around line 25) to include HasSignatures flag:
+
         public async Task<IActionResult> Index()
         {
             try
@@ -31,20 +33,20 @@ namespace HrManagement.Controllers
                     connection.Open();
 
                     var query = @"
-        SELECT 
-            Id,
-            Name,
-            Description,
-            CreatedDate,
-            ModifiedDate,
-            IsPublished
-        FROM Templates
-        WHERE IsActive = 1
-        ORDER BY CreatedDate DESC";
+SELECT 
+    Id,
+    Name,
+    Description,
+    CreatedDate,
+    ModifiedDate,
+    IsPublished
+FROM Templates
+WHERE IsActive = 1
+ORDER BY CreatedDate DESC";
 
                     var templates = (await connection.QueryAsync<TemplateViewModel>(query)).ToList();
 
-                    // Calculate PageCount and load recipients for each template
+                    // Calculate PageCount, load recipients, and check for signatures
                     foreach (var template in templates)
                     {
                         // Count pages from JsonData
@@ -70,16 +72,16 @@ namespace HrManagement.Controllers
 
                         // Load recipients for this template
                         var recipientsQuery = @"
-            SELECT 
-                Id,
-                RecipientName AS Name,
-                RecipientEmail AS Email,
-                Status,
-                IsPrimary,
-                SigningOrder
-            FROM TemplateRecipients
-            WHERE TemplateId = @TemplateId AND IsActive = 1
-            ORDER BY SigningOrder";
+SELECT 
+    Id,
+    RecipientName AS Name,
+    RecipientEmail AS Email,
+    Status,
+    IsPrimary,
+    SigningOrder
+FROM TemplateRecipients
+WHERE TemplateId = @TemplateId AND IsActive = 1
+ORDER BY SigningOrder";
 
                         var recipients = await connection.QueryAsync<RecipientSummary>(recipientsQuery, new { TemplateId = template.Id });
 
@@ -93,6 +95,18 @@ namespace HrManagement.Controllers
                         }
 
                         template.Recipients = recipients.ToList();
+
+                        // ✅ NEW: Check if template has any signatures or text field responses
+                        var hasSignaturesQuery = @"
+SELECT CASE 
+    WHEN EXISTS (SELECT 1 FROM SignatureFields WHERE TemplateId = @TemplateId AND IsActive = 1)
+         OR EXISTS (SELECT 1 FROM TextFieldResponses WHERE TemplateId = @TemplateId AND IsActive = 1)
+    THEN 1 
+    ELSE 0 
+END";
+
+                        template.HasSignatures = await connection.QueryFirstOrDefaultAsync<bool>(
+                            hasSignaturesQuery, new { TemplateId = template.Id });
                     }
 
                     return View(templates);
@@ -1361,6 +1375,77 @@ namespace HrManagement.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, $"Error: {ex.Message}");
+            }
+        }
+
+        // Add this new action method after the SignDocumentByQuery method (around line 950):
+
+        /// <summary>
+        /// Preview signed document - Read-only view showing all signatures and responses
+        /// </summary>
+        [HttpGet]
+        [Route("Template/Preview/{id}")]
+        public async Task<IActionResult> PreviewSignedDocument(int id)
+        {
+            try
+            {
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+
+                    // Get template
+                    var template = await connection.QueryFirstOrDefaultAsync<Template>(
+                        "SELECT * FROM Templates WHERE Id = @Id AND IsActive = 1",
+                        new { Id = id });
+
+                    if (template == null)
+                    {
+                        return NotFound("Template not found");
+                    }
+
+                    // Get all recipients with their status
+                    var recipients = await connection.QueryAsync<TemplateRecipient>(
+                        @"SELECT * FROM TemplateRecipients 
+                  WHERE TemplateId = @TemplateId AND IsActive = 1 
+                  ORDER BY SigningOrder",
+                        new { TemplateId = id });
+
+                    // Get all saved text field values
+                    var textFieldValuesQuery = @"
+                SELECT ElementId, RecipientEmail, FieldValue 
+                FROM TextFieldResponses 
+                WHERE TemplateId = @TemplateId AND IsActive = 1";
+
+                    var textFieldValues = await connection.QueryAsync<dynamic>(
+                        textFieldValuesQuery, new { TemplateId = id });
+
+                    // Get all saved signatures
+                    var signaturesQuery = @"
+                SELECT ElementId, RecipientEmail, SignatureData 
+                FROM SignatureFields 
+                WHERE TemplateId = @TemplateId AND IsActive = 1";
+
+                    var signatures = await connection.QueryAsync<dynamic>(
+                        signaturesQuery, new { TemplateId = id });
+
+                    // Get workflow status
+                    var workflow = await connection.QueryFirstOrDefaultAsync<TemplateSignatureWorkflow>(
+                        "SELECT * FROM TemplateSignatureWorkflow WHERE TemplateId = @TemplateId AND IsActive = 1",
+                        new { TemplateId = id });
+
+                    ViewBag.Template = template;
+                    ViewBag.AllRecipients = recipients;
+                    ViewBag.TextFieldValues = textFieldValues;
+                    ViewBag.Signatures = signatures;
+                    ViewBag.Workflow = workflow;
+                    ViewBag.IsPreviewMode = true; // Flag to indicate read-only mode
+
+                    return View("PreviewSignedDocument");
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error loading preview: {ex.Message}");
             }
         }
 

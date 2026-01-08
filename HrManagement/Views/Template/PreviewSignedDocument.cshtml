@@ -1,0 +1,392 @@
+﻿@{
+    ViewData["Title"] = "Document Preview";
+    Layout = null;
+    var template = ViewBag.Template as HrManagement.Models.Template;
+    var allRecipients = ViewBag.AllRecipients as IEnumerable<HrManagement.Models.TemplateRecipient>;
+    var workflow = ViewBag.Workflow as HrManagement.Models.TemplateSignatureWorkflow;
+    var textFieldValues = ViewBag.TextFieldValues as IEnumerable<dynamic>;
+    var signatures = ViewBag.Signatures as IEnumerable<dynamic>;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@template?.Name - Preview</title>
+
+    <link href="@Url.Content("/assets/plugins/global/plugins.bundle.css")" rel="stylesheet" />
+    <link href="@Url.Content("/assets/css/style.bundle.css")" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a202c;
+            color: #fff;
+        }
+
+        /* Top Header */
+        .preview-header {
+            background: #2d3748;
+            padding: 16px 24px;
+            border-bottom: 1px solid #4a5568;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .header-left p {
+            font-size: 13px;
+            color: #a0aec0;
+        }
+
+        .preview-badge {
+            background: #3b82f6;
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Status Panel */
+        .status-panel {
+            background: #2d3748;
+            padding: 20px 24px;
+            border-bottom: 1px solid #4a5568;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+        }
+
+        .status-card {
+            background: #1a202c;
+            padding: 16px;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+        }
+
+        .status-card.completed {
+            border-left-color: #10b981;
+        }
+
+        .status-card.pending {
+            border-left-color: #fbbf24;
+        }
+
+        .status-card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .status-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .status-info h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 2px;
+        }
+
+        .status-info p {
+            font-size: 12px;
+            color: #a0aec0;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .status-badge.completed {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-badge.pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-badge.viewed {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        /* Document Container */
+        .document-container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        /* A4 Page */
+        .page-container {
+            background: #fff;
+            padding: 60px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            position: relative;
+            width: 794px;
+            min-height: 1123px;
+            overflow: visible;
+            color: #000;
+        }
+
+        /* Read-only overlay on fillable fields */
+        .doc-element[data-type="signature"],
+        .doc-element[data-type="text-field"],
+        .doc-element[data-type="date"],
+        .doc-element[data-type="initials"],
+        .doc-element[data-type="checkbox"] {
+            pointer-events: none;
+            cursor: default;
+        }
+
+        /* Signed signature styling */
+        .doc-element[data-type="signature"].is-signed {
+            border: 2px solid #10b981 !important;
+            background: white !important;
+            padding: 8px !important;
+            overflow: hidden !important;
+        }
+
+        .signature-signer-name {
+            font-size: 10px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 4px;
+        }
+
+        .signature-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .signature-display img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Text field styling */
+        .textfield-field.signed {
+            border-color: #10b981;
+            background: #f0fdf4;
+            padding: 8px 12px;
+        }
+
+        .textfield-field.signed p {
+            color: #111827;
+            font-weight: 500;
+            font-size: 12px;
+            margin: 0;
+        }
+
+        /* Pending field styling */
+        .doc-element[data-type="signature"]:not(.is-signed),
+        .doc-element[data-type="text-field"]:not(.is-signed) {
+            opacity: 0.6;
+        }
+
+        .signature-field:not(.signed),
+        .textfield-field:not(.signed) {
+            border: 2px dashed #d1d5db;
+            background: #f9fafb;
+        }
+
+        /* Close button */
+        .close-button {
+            position: fixed;
+            top: 20px;
+            right: 24px;
+            padding: 12px 24px;
+            background: #6b7280;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+        }
+
+        .close-button:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="preview-header">
+        <div class="header-left">
+            <h2>@template?.Name</h2>
+            <p>By @template?.CreatedBy</p>
+        </div>
+        <div class="header-right">
+            <span class="preview-badge">
+                <i class="fas fa-eye"></i>
+                Preview Mode (Read-Only)
+            </span>
+            <button onclick="window.close()" class="close-button">
+                <i class="fas fa-times"></i> Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Status Panel -->
+    <div class="status-panel">
+        <h3 style="margin-bottom: 16px; font-size: 16px; font-weight: 600;">Signature Status</h3>
+        <div class="status-grid">
+            @if (allRecipients != null && allRecipients.Any())
+            {
+                var colorClasses = new[] { "avatar-color-1", "avatar-color-2", "avatar-color-3", "avatar-color-4", "avatar-color-5" };
+                var index = 0;
+                foreach (var recipient in allRecipients)
+                {
+                    var colorClass = colorClasses[index % colorClasses.Length];
+                    var statusClass = recipient.Status == "Completed" ? "completed" : "pending";
+                    var nameParts = recipient.RecipientName?.Split(' ') ?? new[] { "U" };
+                    var initials = string.Join("", nameParts.Select(n => n.FirstOrDefault())).ToUpper();
+                    if (initials.Length > 2) initials = initials.Substring(0, 2);
+
+                    <div class="status-card @statusClass">
+                        <div class="status-card-header">
+                            <div class="status-avatar">@initials</div>
+                            <div class="status-info">
+                                <h4>@recipient.RecipientName</h4>
+                                <p>@recipient.RecipientEmail</p>
+                            </div>
+                        </div>
+                        <div>
+                            @if (recipient.Status == "Completed")
+                            {
+                                <span class="status-badge completed">
+                                    <i class="fas fa-check-circle"></i>
+                                    Completed @(recipient.SignedDate?.ToString("MMM dd, yyyy") ?? "")
+                                </span>
+                            }
+                            else if (recipient.Status == "Viewed")
+                            {
+                                <span class="status-badge viewed">
+                                    <i class="fas fa-eye"></i>
+                                    Viewed @(recipient.ViewedDate?.ToString("MMM dd, yyyy") ?? "")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="status-badge pending">
+                                    <i class="fas fa-clock"></i>
+                                    Pending
+                                </span>
+                            }
+                        </div>
+                    </div>
+                    index++;
+                }
+            }
+        </div>
+    </div>
+
+    <!-- Document Content -->
+    <div class="document-container">
+        @Html.Raw(template.HtmlContent)
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            console.log('🔍 Preview Mode - Loading saved data...');
+
+            // Load text field values
+            const textFieldValues = @Html.Raw(Json.Serialize(textFieldValues ?? new List<object>()));
+            const signatures = @Html.Raw(Json.Serialize(signatures ?? new List<object>()));
+
+            console.log('📥 Text fields:', textFieldValues.length);
+            console.log('📥 Signatures:', signatures.length);
+
+            // Apply text field values
+            textFieldValues.forEach(function(saved) {
+                const $element = $(`#${saved.ElementId}`);
+                if ($element.length > 0 && $element.attr('data-type') === 'text-field') {
+                    const $field = $element.find('.textfield-field');
+                    $field.addClass('signed').css({
+                        'border-color': '#10b981',
+                        'background': '#f0fdf4',
+                        'padding': '8px 12px'
+                    });
+                    $field.html(`<p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${saved.FieldValue}</p>`);
+                    $element.addClass('is-signed');
+                    console.log(`✅ Loaded text field: ${saved.ElementId}`);
+                }
+            });
+
+            // Apply signatures
+            signatures.forEach(function(saved) {
+                const $element = $(`#${saved.ElementId}`);
+                if ($element.length > 0 && $element.attr('data-type') === 'signature') {
+                    const signerName = $element.attr('data-signer') || saved.RecipientEmail;
+                    $element.addClass('is-signed').css({
+                        'border': '2px solid #10b981',
+                        'background': 'white',
+                        'padding': '8px'
+                    });
+                    $element.html(`
+                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%;">
+                            <div class="signature-signer-name">${signerName}</div>
+                            <div class="signature-display">
+                                <img src="${saved.SignatureData}" alt="Signature">
+                            </div>
+                        </div>
+                    `);
+                    console.log(`✅ Loaded signature: ${saved.ElementId}`);
+                }
+            });
+
+            console.log('✅ Preview loaded successfully');
+        });
+    </script>
+</body>
+</html>
