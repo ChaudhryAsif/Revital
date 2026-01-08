@@ -899,8 +899,8 @@ END";
                         {
                             StatusCode = 200,
                             Message = emailSent
-                                ? $"Signature completed. Email sent to next recipient: {nextRecipient.Name}"
-                                : $"Signature completed. Failed to send email to next recipient: {nextRecipient.Name}",
+                                ? $"Thanks"
+                                : $"Signature completed",
                             NextRecipient = nextRecipient,
                             EmailSent = emailSent
                         });

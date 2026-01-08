@@ -85,13 +85,13 @@
             border-left: 4px solid #3b82f6;
         }
 
-        .status-card.completed {
-            border-left-color: #10b981;
-        }
+            .status-card.completed {
+                border-left-color: #10b981;
+            }
 
-        .status-card.pending {
-            border-left-color: #fbbf24;
-        }
+            .status-card.pending {
+                border-left-color: #fbbf24;
+            }
 
         .status-card-header {
             display: flex;
@@ -135,20 +135,20 @@
             font-weight: 600;
         }
 
-        .status-badge.completed {
-            background: #d1fae5;
-            color: #065f46;
-        }
+            .status-badge.completed {
+                background: #d1fae5;
+                color: #065f46;
+            }
 
-        .status-badge.pending {
-            background: #fef3c7;
-            color: #92400e;
-        }
+            .status-badge.pending {
+                background: #fef3c7;
+                color: #92400e;
+            }
 
-        .status-badge.viewed {
-            background: #dbeafe;
-            color: #1e40af;
-        }
+            .status-badge.viewed {
+                background: #dbeafe;
+                color: #1e40af;
+            }
 
         /* Document Container */
         .document-container {
@@ -157,28 +157,38 @@
             padding: 0 20px;
         }
 
-        /* A4 Page */
+        /* ✅ CRITICAL: A4 Page Container - MUST MATCH DESIGNER AND SIGNDOCUMENT EXACTLY */
         .page-container {
             background: #fff;
-            padding: 60px;
+            padding: 40px !important; /* ✅ MATCH DESIGNER'S 40px */
             margin-bottom: 30px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
-            position: relative;
-            width: 794px;
-            min-height: 1123px;
-            overflow: visible;
+            position: relative !important; /* ✅ CRITICAL for absolute positioning */
+            width: 794px !important; /* A4 width at 96 DPI */
+            min-height: 1123px !important; /* A4 height at 96 DPI */
+            overflow: visible !important; /* ✅ Allow absolute positioned elements */
+            box-sizing: border-box !important;
             color: #000;
         }
 
-        /* Read-only overlay on fillable fields */
+        /* ✅ CRITICAL: Ensure fillable elements maintain absolute positioning */
         .doc-element[data-type="signature"],
         .doc-element[data-type="text-field"],
         .doc-element[data-type="date"],
         .doc-element[data-type="initials"],
         .doc-element[data-type="checkbox"] {
+            position: absolute !important; /* ✅ PRESERVE ABSOLUTE POSITIONING */
             pointer-events: none;
             cursor: default;
+        }
+
+        /* ✅ Hide designer-specific UI elements */
+        .element-toolbar,
+        .element-drag-handle,
+        .resize-handle,
+        .page-menu-container {
+            display: none !important;
         }
 
         /* Signed signature styling */
@@ -187,27 +197,34 @@
             background: white !important;
             padding: 8px !important;
             overflow: hidden !important;
+            box-sizing: border-box !important;
         }
 
-        .signature-signer-name {
-            font-size: 10px;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 4px;
-        }
+            /* ✅ Signed signature with signer name at top - CONSTRAINED */
+            .doc-element[data-type="signature"].is-signed .signature-signer-name {
+                font-size: 10px;
+                font-weight: 600;
+                color: #374151;
+                margin-bottom: 4px;
+                padding: 0;
+                flex-shrink: 0;
+            }
 
-        .signature-display {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-        }
+            .doc-element[data-type="signature"].is-signed .signature-display {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                flex: 1;
+            }
 
-        .signature-display img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
+                .doc-element[data-type="signature"].is-signed .signature-display img {
+                    max-width: 100%;
+                    max-height: 100%;
+                    width: auto;
+                    height: auto;
+                    object-fit: contain;
+                }
 
         /* Text field styling */
         .textfield-field.signed {
@@ -216,12 +233,12 @@
             padding: 8px 12px;
         }
 
-        .textfield-field.signed p {
-            color: #111827;
-            font-weight: 500;
-            font-size: 12px;
-            margin: 0;
-        }
+            .textfield-field.signed p {
+                color: #111827;
+                font-weight: 500;
+                font-size: 12px;
+                margin: 0;
+            }
 
         /* Pending field styling */
         .doc-element[data-type="signature"]:not(.is-signed),
@@ -253,9 +270,33 @@
             z-index: 1000;
         }
 
-        .close-button:hover {
-            background: #4b5563;
+            .close-button:hover {
+                background: #4b5563;
+            }
+
+        /* ✅ Ensure text elements from designer are styled correctly */
+        .element-content h1,
+        .element-content h2,
+        .element-content h3,
+        .element-content h4,
+        .element-content h5,
+        .element-content h6,
+        .element-content p {
+            color: inherit;
+            margin: 0;
         }
+
+        /* Table styling */
+        .element-content table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+            .element-content table th,
+            .element-content table td {
+                padding: 8px;
+                border: 1px solid #d1d5db;
+            }
     </style>
 </head>
 <body>

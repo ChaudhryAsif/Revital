@@ -1061,7 +1061,8 @@
         }
 
                 // ✅ CRITICAL FIX: Expose onSignatureComplete to window object
-                               // ✅ CRITICAL FIX: Save signature to database when signed
+         // Find the onSignatureComplete function (around line 839) and REPLACE it with this:
+        // ✅ FIXED: Store signature temporarily, don't save to DB yet
         window.onSignatureComplete = function($element, signatureDataUrl, type) {
             console.log('✅ onSignatureComplete called', { element: $element, type, dataUrl: signatureDataUrl });
 
@@ -1071,10 +1072,10 @@
             }
 
             const elementId = $element.attr('id');
-            const fieldSigner = $element.attr('data-signer'); // Email for validation
-            const signerName = $element.attr('data-signer-name') || fieldSigner; // Name for display
+            const fieldSigner = $element.attr('data-signer');
+            const signerName = $element.attr('data-signer-name') || fieldSigner;
 
-            // ✅ SECURITY CHECK: Verify field ownership before signing
+            // ✅ SECURITY CHECK: Verify field ownership
             if (fieldSigner !== currentRecipientEmail) {
                 console.error('❌ Security violation: Attempted to sign field belonging to:', fieldSigner);
                 Swal.fire({
@@ -1083,18 +1084,10 @@
                     icon: 'error',
                     confirmButtonText: 'OK'
                 });
-                return; // Block signature from being saved
+                return;
             }
 
-            console.log('📝 Signature data:', {
-                elementId,
-                fieldSigner,
-                signerName,
-                currentUser: currentRecipientEmail,
-                type
-            });
-
-            // ✅ CRITICAL: Store original dimensions before modifying
+            // ✅ CRITICAL: Store original dimensions
             const originalWidth = $element.width();
             const originalHeight = $element.height();
             const originalTop = $element.css('top');
@@ -1102,76 +1095,58 @@
             const pageContainer = $element.closest('.page-container');
             const pageNumber = pageContainer.length > 0 ? pageContainer.attr('data-page') : 1;
 
-            console.log('📏 Original dimensions:', { width: originalWidth, height: originalHeight, page: pageNumber });
-
-            // ✅ SAVE SIGNATURE TO DATABASE FIRST
-            $.ajax({
-                url: '/api/template/signature/save',
-                method: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({
-                    TemplateId: templateId,
-                    ElementId: elementId,
-                    RecipientEmail: currentRecipientEmail,
-                    SignatureData: signatureDataUrl,
-                    Width: Math.round(originalWidth),
-                    Height: Math.round(originalHeight),
-                    PositionX: parseInt(originalLeft) || 0,
-                    PositionY: parseInt(originalTop) || 0,
-                    PageNumber: parseInt(pageNumber) || 1
-                }),
-                success: function(response) {
-                    console.log('✅ Signature saved to database successfully');
-
-                    // Update UI after successful save
-                    $element.addClass('is-signed').css({
-                        'border': '2px solid #10b981',
-                        'background': 'white',
-                        'padding': '8px',
-                        'border-radius': '6px',
-                        'width': originalWidth + 'px',
-                        'height': originalHeight + 'px',
-                        'overflow': 'hidden',
-                        'box-sizing': 'border-box',
-                        'top': originalTop,
-                        'left': originalLeft
-                    });
-
-                    // Display signature with signer name
-                    $element.html(`
-                        <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
-                            <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">
-                                ${signerName}
-                            </div>
-                            <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
-                                <img src="${signatureDataUrl}"
-                                     style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;"
-                                     alt="Signature">
-                            </div>
-                        </div>
-                    `);
-
-                    filledFields++;
-                    updateProgress();
-
-                    console.log('✓ Signature completed for element:', elementId);
-                },
-                error: function(error) {
-                    console.error('❌ Failed to save signature:', error);
-                    Swal.fire({
-                        title: 'Error',
-                        text: 'Failed to save signature. Please try again.',
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                }
+            // ✅ NEW: Store signature data in element's data attribute (temporary storage)
+            $element.data('signature-pending', {
+                signatureData: signatureDataUrl,
+                width: Math.round(originalWidth),
+                height: Math.round(originalHeight),
+                positionX: parseInt(originalLeft) || 0,
+                positionY: parseInt(originalTop) || 0,
+                pageNumber: parseInt(pageNumber) || 1
             });
+
+            // ✅ Update UI immediately (but don't save to DB yet)
+            $element.addClass('is-signed signature-pending').css({
+                'border': '2px solid #10b981',
+                'background': 'white',
+                'padding': '8px',
+                'border-radius': '6px',
+                'width': originalWidth + 'px',
+                'height': originalHeight + 'px',
+                'overflow': 'hidden',
+                'box-sizing': 'border-box',
+                'top': originalTop,
+                'left': originalLeft
+            });
+
+            // Display signature with pending indicator
+            $element.html(`
+                <div style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                    <div class="signature-signer-name" style="font-size: 10px; font-weight: 600; color: #374151; margin-bottom: 4px; flex-shrink: 0;">
+                        ${signerName} <span style="color: #f59e0b; font-size: 8px;">(Pending)</span>
+                    </div>
+                    <div class="signature-display" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                        <img src="${signatureDataUrl}"
+                             style="max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;"
+                             alt="Signature">
+                    </div>
+                </div>
+            `);
+
+            filledFields++;
+            updateProgress();
+
+            console.log('✓ Signature marked as pending (not saved yet):', elementId);
         };
 
         // Update the onTextFieldComplete function to save to database
+                // ✅ FIXED: Store text field value temporarily, don't save to DB yet
         function onTextFieldComplete($element, value) {
             const $field = $element.find('.textfield-field');
             const wasAlreadyFilled = $element.hasClass('is-signed');
+
+            // ✅ Store value temporarily in data attribute
+            $element.data('textfield-pending', value);
 
             // Mark as signed and display value with EDIT ICON
             $field.addClass('signed').css({
@@ -1183,12 +1158,12 @@
 
             $field.html(`
                 <div style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
-                    <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value}</p>
+                    <p style="color: #111827; font-weight: 500; font-size: 12px; margin: 0;">${value} <span style="color: #f59e0b; font-size: 8px;">(Pending)</span></p>
                     <i class="fas fa-edit" style="color: #6b7280; font-size: 10px; opacity: 0; transition: opacity 0.2s;"></i>
                 </div>
             `);
 
-            $element.addClass('is-signed').css({
+            $element.addClass('is-signed textfield-pending').css({
                 'pointer-events': 'auto',
                 'cursor': 'pointer'
             });
@@ -1205,7 +1180,7 @@
             $element.on('click', function(e) {
                 e.stopPropagation();
 
-                const currentValue = $field.find('p').text();
+                const currentValue = $field.find('p').text().replace(' (Pending)', '');
                 const placeholder = 'Enter value...';
 
                 $field.html(`
@@ -1243,41 +1218,107 @@
                 });
             });
 
-            // ✅ SAVE TO DATABASE IMMEDIATELY
-            $.ajax({
-                url: '/api/template/textfield/save',
-                method: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify({
-                    TemplateId: templateId,
-                    ElementId: $element.attr('id'),
-                    RecipientEmail: currentRecipientEmail,
-                    FieldValue: value
-                }),
-                success: function(response) {
-                    console.log('✅ Text field value saved to database');
-                },
-                error: function(error) {
-                    console.error('❌ Failed to save text field value:', error);
-                    Swal.fire({
-                        title: 'Warning',
-                        text: 'Failed to save field value. Please try again.',
-                        icon: 'warning',
-                        confirmButtonText: 'OK'
-                    });
-                }
-            });
-
             if (!wasAlreadyFilled) {
                 filledFields++;
-                console.log('✅ Text field completed (NEW):', $element.attr('id'), 'Value:', value, `Progress: ${filledFields}/${totalFields}`);
-            } else {
-                console.log('✏️ Text field updated (EXISTING):', $element.attr('id'), 'Value:', value);
+                console.log('✅ Text field marked as pending (not saved yet):', $element.attr('id'), 'Value:', value);
             }
 
             updateProgress();
         }
 
+                // ✅ NEW: Function to save all pending signatures and text fields
+        function saveAllPendingData() {
+            const pendingSignatures = [];
+            const pendingTextFields = [];
+
+            // Collect all pending signatures
+            $('.doc-element.signature-pending').each(function() {
+                const $element = $(this);
+                const signatureData = $element.data('signature-pending');
+
+                if (signatureData) {
+                    pendingSignatures.push({
+                        TemplateId: templateId,
+                        ElementId: $element.attr('id'),
+                        RecipientEmail: currentRecipientEmail,
+                        SignatureData: signatureData.signatureData,
+                        Width: signatureData.width,
+                        Height: signatureData.height,
+                        PositionX: signatureData.positionX,
+                        PositionY: signatureData.positionY,
+                        PageNumber: signatureData.pageNumber
+                    });
+                }
+            });
+
+            // Collect all pending text fields
+            $('.doc-element.textfield-pending').each(function() {
+                const $element = $(this);
+                const textValue = $element.data('textfield-pending');
+
+                if (textValue) {
+                    pendingTextFields.push({
+                        TemplateId: templateId,
+                        ElementId: $element.attr('id'),
+                        RecipientEmail: currentRecipientEmail,
+                        FieldValue: textValue
+                    });
+                }
+            });
+
+            console.log('💾 Saving all pending data:', {
+                signatures: pendingSignatures.length,
+                textFields: pendingTextFields.length
+            });
+
+            // Show loading indicator
+            Swal.fire({
+                title: 'Saving...',
+                text: 'Please wait while we save your signatures',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            // Save all signatures
+            const signatureSavePromises = pendingSignatures.map(sig =>
+                $.ajax({
+                    url: '/api/template/signature/save',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(sig)
+                })
+            );
+
+            // Save all text fields
+            const textFieldSavePromises = pendingTextFields.map(field =>
+                $.ajax({
+                    url: '/api/template/textfield/save',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(field)
+                })
+            );
+
+            // Wait for all saves to complete
+            Promise.all([...signatureSavePromises, ...textFieldSavePromises])
+                .then(() => {
+                    console.log('✅ All data saved successfully');
+                    // Now complete the signature workflow
+                    completeSignature();
+                })
+                .catch((error) => {
+                    console.error('❌ Error saving data:', error);
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Failed to save some data. Please try again.',
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                });
+        }
         // Helper function to update text field without incrementing counter
         function updateTextFieldValue($element, value) {
             const $field = $element.find('.textfield-field');
@@ -1357,10 +1398,11 @@
                 cancelButtonText: 'Cancel'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    completeSignature();
+                    saveAllPendingData();
                 }
             });
         });
+
 
         function completeSignature() {
             $.ajax({
