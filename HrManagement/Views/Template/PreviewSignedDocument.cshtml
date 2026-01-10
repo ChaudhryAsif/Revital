@@ -19,7 +19,14 @@
     <link href="@Url.Content("/assets/css/style.bundle.css")" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
+    <!-- ✅ CRITICAL: Import designer CSS to match styling exactly -->
+    <link href="~/css/designerpage.css" rel="stylesheet" />
+
     <style>
+        /* Preview-specific overrides */
+        body {
+            background: #1a202c !important;
+        }
         * {
             margin: 0;
             padding: 0;
@@ -158,19 +165,19 @@
         }
 
         /* ✅ CRITICAL: A4 Page Container - MUST MATCH DESIGNER AND SIGNDOCUMENT EXACTLY */
-        .page-container {
+        /* .page-container {
             background: #fff;
-            padding: 40px !important; /* ✅ MATCH DESIGNER'S 40px */
+            padding: 40px !important; 
             margin-bottom: 30px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
-            position: relative !important; /* ✅ CRITICAL for absolute positioning */
-            width: 794px !important; /* A4 width at 96 DPI */
-            min-height: 1123px !important; /* A4 height at 96 DPI */
-            overflow: visible !important; /* ✅ Allow absolute positioned elements */
+            position: relative !important;
+            width: 794px !important;
+            min-height: 1123px !important;
+            overflow: visible !important;
             box-sizing: border-box !important;
             color: #000;
-        }
+        } */
 
         /* ✅ CRITICAL: Ensure fillable elements maintain absolute positioning */
         .doc-element[data-type="signature"],
@@ -324,17 +331,65 @@
             border: none !important;
         }
 
-        /* ✅ Make document text non-selectable but visible */
-        .page-container * {
-            user-select: none !important;
-            cursor: default !important;
+        /* ✅ CRITICAL: Match designer's exact text rendering */
+        .page-container {
+            background: #fff;
+            padding: 40px !important; /* All sides */
+            padding-right: 60px !important; /* ✅ Extra padding on right for scrollbar space */
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            position: relative !important;
+            width: 794px !important;
+            min-height: 1123px !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+            color: #000;
+            /* ✅ Match designer's text rendering */
+            font-size: 16px !important;
+            line-height: 1.6 !important;
+            word-spacing: normal !important;
+            letter-spacing: normal !important;
         }
 
-        /* ✅ CRITICAL: Remove all contenteditable from document elements */
-        .element-content *[contenteditable],
-        .doc-element *[contenteditable] {
-            -webkit-user-modify: read-only !important;
-            contenteditable: false !important;
+            /* ✅ Paragraphs should have more spacing */
+/*             .page-container p {
+                margin: 0 0 1em 0 !important;
+                padding: 0 !important;
+                line-height: 1.6 !important;
+                font-size: 16px !important;
+            }
+
+            .page-container ul,
+            .page-container ol {
+                margin: 0 0 1em 0 !important;
+                padding-left: 2em !important;
+                line-height: 1.6 !important;
+            }
+
+            .page-container li {
+                margin-bottom: 0.5em !important;
+                line-height: 1.6 !important;
+            }
+ */
+            /* ✅ Headings */
+            .page-container h1,
+            .page-container h2,
+            .page-container h3,
+            .page-container h4,
+            .page-container h5,
+            .page-container h6 {
+                margin: 0 0 0.75em 0 !important;
+                line-height: 1.4 !important;
+            }
+
+        /* ✅ Keep contenteditable styling */
+        [contenteditable="true"],
+        [contenteditable] {
+            pointer-events: auto !important;
+            cursor: default !important;
+            outline: none !important;
+            min-height: 1em !important;
         }
     </style>
 </head>
@@ -417,30 +472,41 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
-            $(document).ready(function() {
+        $(document).ready(function() {
             console.log('🔍 Preview Mode - Loading saved data...');
 
-            // ✅ CRITICAL: Remove ALL contenteditable attributes from the entire document
+            // ✅ UPDATED: Keep contenteditable but make it read-only
             $('[contenteditable]').each(function() {
-                $(this).removeAttr('contenteditable');
-                $(this).attr('contenteditable', 'false');
-                this.contentEditable = 'false';
-            });
+                // Keep contenteditable="true" but prevent all editing
+                $(this).attr('contenteditable', 'true');
 
-            // ✅ Disable all input elements
-            $('input, textarea, select').each(function() {
-                $(this).prop('disabled', true);
+                // Make read-only through event blocking
+                $(this).on('keydown keypress keyup paste cut drop input', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                });
+
+                // Prevent focus
+                $(this).on('focus', function() {
+                    $(this).blur();
+                });
+
+                // Prevent mouse interactions
                 $(this).css({
-                    'pointer-events': 'none',
                     'cursor': 'default',
-                    'opacity': '1'
+                    'user-select': 'none',
+                    '-webkit-user-select': 'none',
+                    '-moz-user-select': 'none'
                 });
             });
 
             // ✅ Prevent any text editing on the entire page
-            $(document).on('keydown keypress keyup', function(e) {
-                e.preventDefault();
-                return false;
+            $(document).on('keydown keypress keyup paste cut drop', function(e) {
+                if (!$(e.target).closest('.doc-element[data-type]').length) {
+                    e.preventDefault();
+                    return false;
+                }
             });
 
             // ✅ Prevent context menu
@@ -484,7 +550,9 @@
             signatures.forEach(function(saved) {
                 const $element = $(`#${saved.ElementId}`);
                 if ($element.length > 0 && $element.attr('data-type') === 'signature') {
-                    const signerName = $element.attr('data-signer') || saved.RecipientEmail;
+                    // ✅ UPDATED: Use data-signer-name instead of data-signer
+                    const signerName = $element.attr('data-signer-name') || $element.attr('data-signer') || saved.RecipientEmail;
+
                     $element.addClass('is-signed').css({
                         'border': '2px solid #10b981',
                         'background': 'white',
@@ -500,7 +568,7 @@
                             </div>
                         </div>
                     `);
-                    console.log(`✅ Loaded signature: ${saved.ElementId}`);
+                    console.log(`✅ Loaded signature: ${saved.ElementId} for ${signerName}`);
                 }
             });
 
