@@ -25,6 +25,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
 
+    <!-- ✅ CRITICAL: Import designer CSS to match styling exactly -->
+<link href="~/css/designerpage.css" rel="stylesheet" />
+
     <style>
         * {
             margin: 0;
@@ -97,21 +100,6 @@
             max-width: 900px;
             margin: 40px auto;
             padding: 0 20px;
-        }
-
-        /* ✅ A4 Page Dimensions - MATCH DESIGNER EXACTLY */
-        .page-container {
-            background: #fff;
-            padding: 40px !important; /* ✅ CHANGED from 60px to 40px to match designer */
-            margin-bottom: 30px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-            border-radius: 8px;
-            position: relative !important; /* ✅ Positioning context for absolute children */
-            width: 794px !important; /* A4 width at 96 DPI */
-            min-height: 1123px !important; /* A4 height at 96 DPI */
-            overflow: visible !important; /* ✅ Allow absolute positioned elements */
-            box-sizing: border-box !important;
-            color: #000; /* Reset text color for document content */
         }
 
         /* ✅ CRITICAL: Don't override positioning from designer */
@@ -279,7 +267,7 @@
             }
 
         /* ✅ Ensure text elements from designer are styled correctly */
-        .element-content h1,
+/*         .element-content h1,
         .element-content h2,
         .element-content h3,
         .element-content h4,
@@ -288,7 +276,7 @@
         .element-content p {
             color: inherit;
             margin: 0;
-        }
+        } */
 
         /* Table styling */
         .element-content table {
@@ -480,6 +468,102 @@
             background: transparent !important;
             border: none !important;
         }
+
+        .page-container {
+            background: #fff;
+            padding: 40px !important; /* Match designer's 40px padding */
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            position: relative !important;
+            width: 794px !important;
+            min-height: 1123px !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+            color: #000;
+            /* ✅ Match designer's text rendering */
+            font-size: 16px !important;
+            line-height: 1.6 !important;
+        }
+
+            /* ✅ Paragraphs with proper spacing */
+            .page-container p {
+                margin: 0 0 1em 0 !important;
+                line-height: 1.6 !important;
+            }
+
+            /* ✅ Lists with proper spacing */
+            .page-container ul,
+            .page-container ol {
+                margin: 0 0 1em 0 !important;
+                padding-left: 2em !important;
+                line-height: 1.6 !important;
+            }
+
+            .page-container li {
+                margin-bottom: 0.5em !important;
+                line-height: 1.6 !important;
+            }
+
+            /* ✅ Headings with proper spacing */
+        .element-content h1,
+        .element-content h2,
+        .element-content h3,
+        .element-content h4,
+        .element-content h5,
+        .element-content h6 {
+            color: inherit;
+            margin: 0 0 0.75em 0 !important;
+            line-height: 1.4 !important;
+        }
+
+            /* ✅ Images - maintain designer dimensions and margins */
+            .page-container img {
+                display: block;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                max-width: 100% !important;
+                height: auto !important;
+            }
+
+        .element-content p {
+            color: inherit;
+            margin: 0 0 1em 0 !important;
+            line-height: 1.6 !important;
+            word-break: normal !important;
+            word-wrap: break-word !important;
+            white-space: normal !important;
+        }
+
+            /* ✅ Preserve image wrapper margins from designer */
+            .page-container .doc-element[data-type="image"] {
+                margin-bottom: 1em;
+            }
+
+            /* ✅ Bold text styling */
+        .element-content strong,
+        .element-content b {
+            font-weight: 700;
+        }
+
+            /* ✅ Ensure contenteditable elements maintain spacing */
+            .page-container [contenteditable="true"] {
+                min-height: 1em;
+            }
+
+            /* ✅ Element content wrapper spacing */
+            .page-container .element-content {
+                line-height: inherit;
+            }
+
+                /* ✅ Remove any conflicting margin resets */
+                .page-container .element-content > *:first-child {
+                    margin-top: 0 !important;
+                }
+
+                .page-container .element-content > *:last-child {
+                    margin-bottom: 0 !important;
+                }
 
         /* ✅ Make document text non-selectable but visible */
         .page-container * {
