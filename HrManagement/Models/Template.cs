@@ -15,7 +15,9 @@
         public DateTime? ModifiedDate { get; set; }
         public bool IsActive { get; set; }
         public bool IsPublished { get; set; }
-        public bool IsTemplateEnabled { get; set; } // ✅ NEW: Flag to track if "Use Template" was clicked
+        public bool IsTemplateEnabled { get; set; } // Flag to track if "Use Template" was clicked
+        public string Status { get; set; } // Draft, WaitingForOthers, Completed
+        public DateTime? CompletedDate { get; set; } // NEW: Date when marked as completed
     }
 
     public class TemplatePageElement

@@ -33,22 +33,30 @@ namespace HrManagement.Controllers
                     connection.Open();
 
                     var query = @"
-SELECT 
-    Id,
-    Name,
-    Description,
-    CreatedDate,
-    ModifiedDate,
-    IsPublished
-FROM Templates
-WHERE IsActive = 1
-ORDER BY CreatedDate DESC";
+                                    SELECT 
+                                        Id,
+                                        Name,
+                                        Description,
+                                        CreatedDate,
+                                        ModifiedDate,
+                                        IsPublished,
+                                        Status,
+                                        CompletedDate
+                                    FROM Templates
+                                    WHERE IsActive = 1
+                                    ORDER BY CreatedDate DESC";
 
                     var templates = (await connection.QueryAsync<TemplateViewModel>(query)).ToList();
 
                     // Calculate PageCount, load recipients, and check for signatures
                     foreach (var template in templates)
                     {
+                        // Set default status if null
+                        if (string.IsNullOrEmpty(template.Status))
+                        {
+                            template.Status = "Draft";
+                        }
+
                         // Count pages from JsonData
                         var countQuery = "SELECT JsonData FROM Templates WHERE Id = @Id";
                         var jsonData = await connection.QueryFirstOrDefaultAsync<string>(countQuery, new { Id = template.Id });
@@ -72,16 +80,16 @@ ORDER BY CreatedDate DESC";
 
                         // Load recipients for this template
                         var recipientsQuery = @"
-SELECT 
-    Id,
-    RecipientName AS Name,
-    RecipientEmail AS Email,
-    Status,
-    IsPrimary,
-    SigningOrder
-FROM TemplateRecipients
-WHERE TemplateId = @TemplateId AND IsActive = 1
-ORDER BY SigningOrder";
+                                                SELECT 
+                                                    Id,
+                                                    RecipientName AS Name,
+                                                    RecipientEmail AS Email,
+                                                    Status,
+                                                    IsPrimary,
+                                                    SigningOrder
+                                                FROM TemplateRecipients
+                                                WHERE TemplateId = @TemplateId AND IsActive = 1
+                                                ORDER BY SigningOrder";
 
                         var recipients = await connection.QueryAsync<RecipientSummary>(recipientsQuery, new { TemplateId = template.Id });
 
@@ -96,17 +104,33 @@ ORDER BY SigningOrder";
 
                         template.Recipients = recipients.ToList();
 
-                        // ✅ NEW: Check if template has any signatures or text field responses
+                        // Check if template has any signatures or text field responses
                         var hasSignaturesQuery = @"
-SELECT CASE 
-    WHEN EXISTS (SELECT 1 FROM SignatureFields WHERE TemplateId = @TemplateId AND IsActive = 1)
-         OR EXISTS (SELECT 1 FROM TextFieldResponses WHERE TemplateId = @TemplateId AND IsActive = 1)
-    THEN 1 
-    ELSE 0 
-END";
+                                                    SELECT CASE 
+                                                        WHEN EXISTS (SELECT 1 FROM SignatureFields WHERE TemplateId = @TemplateId AND IsActive = 1)
+                                                             OR EXISTS (SELECT 1 FROM TextFieldResponses WHERE TemplateId = @TemplateId AND IsActive = 1)
+                                                        THEN 1 
+                                                        ELSE 0 
+                                                    END";
 
                         template.HasSignatures = await connection.QueryFirstOrDefaultAsync<bool>(
                             hasSignaturesQuery, new { TemplateId = template.Id });
+
+                        // ✅ NEW: Determine status based on recipients if not explicitly set
+                        if (template.Status == "Draft" && template.Recipients.Any())
+                        {
+                            var allCompleted = template.Recipients.All(r => r.Status == "Completed");
+                            var anyInProgress = template.Recipients.Any(r => r.Status == "Viewed" || r.Status == "Completed");
+
+                            if (allCompleted)
+                            {
+                                template.Status = "Completed";
+                            }
+                            else if (anyInProgress)
+                            {
+                                template.Status = "WaitingForOthers";
+                            }
+                        }
                     }
 
                     return View(templates);
@@ -121,7 +145,6 @@ END";
                 return View(new List<TemplateViewModel>());
             }
         }
-
 
         public IActionResult Designer(int? id)
         {
@@ -1629,6 +1652,150 @@ END";
                 {
                     StatusCode = 500,
                     Message = "Error fetching user fields",
+                    Error = ex.Message
+                });
+            }
+        }
+
+        // ✅ NEW: API endpoint to finish/complete a template
+        [HttpPost]
+        [Route("api/template/finish/{id}")]
+        public async Task<IActionResult> FinishTemplate(int id)
+        {
+            try
+            {
+                var loggedinUserId = Convert.ToInt32(HttpContext.Session.GetString("UserId"));
+                var loggedinUserFirstName = HttpContext.Session.GetString("FirstName");
+                var loggedinUserLastName = HttpContext.Session.GetString("LastName");
+                var fullName = $"{loggedinUserFirstName} {loggedinUserLastName}";
+
+                using (var connection = _context.CreateConnection())
+                {
+                    connection.Open();
+                    using (var transaction = connection.BeginTransaction())
+                    {
+                        try
+                        {
+                            // 1. Get template information
+                            var templateQuery = @"
+							                        SELECT Id, Name, HtmlContent 
+							                        FROM Templates 
+							                        WHERE Id = @Id AND IsActive = 1";
+
+                            var template = await connection.QueryFirstOrDefaultAsync<Template>(
+                                templateQuery, new { Id = id }, transaction);
+
+                            if (template == null)
+                            {
+                                return NotFound(new { StatusCode = 404, Message = "Template not found" });
+                            }
+
+                            // 2. Update template status to Completed
+                            var updateTemplateQuery = @"
+								                        UPDATE Templates 
+								                        SET Status = 'Completed',
+								                            CompletedDate = @CompletedDate,
+								                            ModifiedById = @ModifiedById,
+								                            ModifiedBy = @ModifiedBy,
+								                            ModifiedDate = @ModifiedDate
+								                        WHERE Id = @Id AND IsActive = 1";
+
+                            await connection.ExecuteAsync(updateTemplateQuery, new
+                            {
+                                Id = id,
+                                CompletedDate = DateTime.Now,
+                                ModifiedById = loggedinUserId,
+                                ModifiedBy = fullName,
+                                ModifiedDate = DateTime.Now
+                            }, transaction);
+
+                            // 3. Get primary recipient or first recipient to associate the document
+                            var recipientQuery = @"
+							                        SELECT TOP 1 
+							                            RecipientEmail,
+							                            RecipientName
+							                        FROM TemplateRecipients
+							                        WHERE TemplateId = @TemplateId 
+							                            AND IsActive = 1
+							                        ORDER BY 
+							                            CASE WHEN IsPrimary = 1 THEN 0 ELSE 1 END,
+							                            SigningOrder";
+
+                            var recipient = await connection.QueryFirstOrDefaultAsync<dynamic>(
+                                recipientQuery, new { TemplateId = id }, transaction);
+
+                            // 4. Get employee code from recipient email if available
+                            string employeeCode = null;
+                            if (recipient != null)
+                            {
+                                var employeeCodeQuery = @"
+							                            SELECT EmployeeCode 
+							                            FROM Employee 
+							                            WHERE Email = @Email AND Status = 1";
+
+                                employeeCode = await connection.QueryFirstOrDefaultAsync<string>(
+                                    employeeCodeQuery, new { Email = recipient.RecipientEmail }, transaction);
+                            }
+
+                            // 5. Generate document URL (you can customize this to save the actual document)
+                            var documentUrl = $"/Template/Preview/{template.Id}";
+                            var documentName = $"{template.Name}.pdf"; // or .html depending on your requirement
+
+                            // 6. Insert entry into EmployeeDocuments table
+                            var insertDocumentQuery = @"
+								                        INSERT INTO EmployeeDocuments 
+								                        (EmployeeCode, DocumentName, DocumentUrl, CreatedById, CreatedBy, CreatedDate, IsActive)
+								                        VALUES 
+								                        (@EmployeeCode, @DocumentName, @DocumentUrl, @CreatedById, @CreatedBy, @CreatedDate, 1)";
+
+                            await connection.ExecuteAsync(insertDocumentQuery, new
+                            {
+                                EmployeeCode = employeeCode,
+                                DocumentName = documentName,
+                                DocumentUrl = documentUrl,
+                                CreatedById = loggedinUserId,
+                                CreatedBy = fullName,
+                                CreatedDate = DateTime.Now
+                            }, transaction);
+
+                            // 7. Update workflow status if exists
+                            var updateWorkflowQuery = @"
+								                        UPDATE TemplateSignatureWorkflow 
+								                        SET WorkflowStatus = 'Completed',
+								                            CompletedDate = @CompletedDate,
+								                            ModifiedDate = @ModifiedDate
+								                        WHERE TemplateId = @TemplateId AND IsActive = 1";
+
+                            await connection.ExecuteAsync(updateWorkflowQuery, new
+                            {
+                                TemplateId = id,
+                                CompletedDate = DateTime.Now,
+                                ModifiedDate = DateTime.Now
+                            }, transaction);
+
+                            transaction.Commit();
+
+                            return Ok(new
+                            {
+                                StatusCode = 200,
+                                Message = "Template marked as completed and saved to employee documents",
+                                DocumentUrl = documentUrl
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            transaction.Rollback();
+                            throw new Exception($"Failed to complete template: {ex.Message}", ex);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    StatusCode = 500,
+                    Message = "An error occurred while marking the template as completed",
                     Error = ex.Message
                 });
             }

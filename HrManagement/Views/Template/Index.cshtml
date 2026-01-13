@@ -31,6 +31,61 @@
         font-size: 0.875rem;
     }
 
+    /* ✅ NEW: Status Tabs Styling */
+    .status-tabs {
+        display: flex;
+        gap: 8px;
+        border-bottom: 2px solid #e5e7eb;
+        margin-bottom: 0;
+        padding: 0;
+        background: transparent;
+    }
+
+    .status-tab {
+        padding: 12px 24px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #6b7280;
+        background: transparent;
+        border: none;
+        border-bottom: 3px solid transparent;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+        .status-tab:hover {
+            color: #374151;
+            background: #f9fafb;
+        }
+
+        .status-tab.active {
+            color: #3b82f6;
+            border-bottom-color: #3b82f6;
+            background: transparent;
+        }
+
+    .status-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 700;
+        background: #e5e7eb;
+        color: #6b7280;
+    }
+
+    .status-tab.active .status-count {
+        background: #dbeafe;
+        color: #3b82f6;
+    }
+
     /* Recipient Avatars */
     .recipient-avatars {
         display: flex;
@@ -296,6 +351,26 @@
                 </div>
             </div>
 
+            <!-- ✅ NEW: Status Tabs Section -->
+            <div class="card mb-5">
+                <div class="card-body p-0">
+                    <div class="status-tabs">
+                        <button class="status-tab active" data-status="Draft" onclick="filterByStatus('Draft')">
+                            <span>Draft</span>
+                            <span class="status-count" id="draftCount">0</span>
+                        </button>
+                        <button class="status-tab" data-status="WaitingForOthers" onclick="filterByStatus('WaitingForOthers')">
+                            <span>Waiting for Others</span>
+                            <span class="status-count" id="waitingCount">0</span>
+                        </button>
+                        <button class="status-tab" data-status="Completed" onclick="filterByStatus('Completed')">
+                            <span>Completed</span>
+                            <span class="status-count" id="completedCount">0</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Templates Table Card -->
             <div class="card">
                 <div class="card-header border-0 pt-6">
@@ -307,7 +382,7 @@
                     @if (Model == null || !Model.Any())
                     {
                         <!-- Empty State -->
-                        <div class="text-center py-10">
+                        <div class="text-center py-10" id="emptyState">
                             <i class="fas fa-file-alt fa-4x text-muted mb-4"></i>
                             <h4 class="fw-bold mb-3">No Templates Yet</h4>
                             <p class="text-muted mb-5">Get started by creating your first template</p>
@@ -347,7 +422,8 @@
                                     @foreach (var template in Model)
                                     {
                                         <tr class="template-row"
-                                            data-status="@(template.IsPublished ? "published" : "draft")"
+                                            data-status="@(template.Status ?? "Draft")"
+                                            data-template-id="@template.Id"
                                             data-name="@template.Name.ToLower()"
                                             data-date="@template.CreatedDate.Ticks">
                                             <td>
@@ -441,9 +517,13 @@
                                                 }
                                             </td>
                                             <td class="text-center">
-                                                @if (template.IsPublished)
+                                                @if (template.Status == "Completed")
                                                 {
-                                                    <span class="badge badge-light-success">Published</span>
+                                                    <span class="badge badge-light-success">Completed</span>
+                                                }
+                                                else if (template.Status == "WaitingForOthers")
+                                                {
+                                                    <span class="badge badge-light-info">Waiting for Others</span>
                                                 }
                                                 else
                                                 {
@@ -464,6 +544,19 @@
                                                 </span>
                                             </td>
                                             <td class="text-end">
+                                                <!-- ✅ NEW: Finish Button (visible only for non-completed templates) -->
+                                                @if (template.Status != "Completed")
+                                                {
+                                                    <button class="btn btn-icon btn-bg-light btn-active-color-success btn-sm me-1"
+                                                            onclick="finishTemplate(@template.Id, '@template.Name')"
+                                                            title="Mark as Completed">
+                                                        <i class="ki-duotone ki-check-circle fs-2">
+                                                            <span class="path1"></span>
+                                                            <span class="path2"></span>
+                                                        </i>
+                                                    </button>
+                                                }
+
                                                 <!-- Preview Button (visible only for published templates with at least one signature) -->
                                                 @if (template.IsPublished && template.HasSignatures)
                                                 {
@@ -489,7 +582,7 @@
                                                     </i>
                                                 </a>
 
-                                                <!-- ✅ NEW: Duplicate Button -->
+                                                <!-- Duplicate Button -->
                                                 <button class="btn btn-icon btn-bg-light btn-active-color-info btn-sm me-1"
                                                         onclick="duplicateTemplate(@template.Id, '@template.Name')"
                                                         title="Duplicate">
@@ -516,6 +609,13 @@
                                     }
                                 </tbody>
                             </table>
+                        </div>
+
+                        <!-- ✅ NEW: Empty State for Filtered Tabs -->
+                        <div class="text-center py-10 d-none" id="emptyFilteredState">
+                            <i class="fas fa-inbox fa-4x text-muted mb-4"></i>
+                            <h4 class="fw-bold mb-3">No Templates Found</h4>
+                            <p class="text-muted mb-0">No templates match the selected status</p>
                         </div>
                     }
                 </div>
@@ -545,34 +645,175 @@
     </div>
 </div>
 
-@section Scripts {
+<!-- ✅ NEW: Finish Template Modal -->
+<div class="modal fade" id="finishModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Mark Template as Completed</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to mark the template <strong id="finishTemplateName"></strong> as completed?</p>
+                <p class="text-warning mb-0"><i class="fas fa-exclamation-triangle me-2"></i>This will mark the template as completed even if some recipients haven't signed yet.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="confirmFinishBtn">
+                    <i class="fas fa-check me-2"></i>Mark as Completed
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
     <script src="~/scripts/Template/list.js"></script>
     <script>
-        // Recipient dropdown toggle
+        // ✅ NEW: Global variables for status filtering
+        let currentStatusFilter = 'Draft';
+
+        // ✅ NEW: Filter templates by status tabs
+        function filterByStatus(status) {
+            currentStatusFilter = status;
+
+            // Update active tab
+            $('.status-tab').removeClass('active');
+            $(`.status-tab[data-status="${status}"]`).addClass('active');
+
+            // Filter rows
+            let visibleCount = 0;
+            $('.template-row').each(function() {
+                const rowStatus = $(this).data('status') || 'Draft';
+                const matches = (rowStatus === status);
+
+                $(this).toggle(matches);
+                if (matches) visibleCount++;
+            });
+
+            // Show/hide empty state
+            if (visibleCount === 0) {
+                $('#templatesTable').hide();
+                $('#emptyFilteredState').removeClass('d-none');
+            } else {
+                $('#templatesTable').show();
+                $('#emptyFilteredState').addClass('d-none');
+            }
+        }
+
+        // ✅ NEW: Update status counts
+        function updateStatusCounts() {
+            const draftCount = $(`.template-row[data-status="Draft"]`).length;
+            const waitingCount = $(`.template-row[data-status="WaitingForOthers"]`).length;
+            const completedCount = $(`.template-row[data-status="Completed"]`).length;
+
+            $('#draftCount').text(draftCount);
+            $('#waitingCount').text(waitingCount);
+            $('#completedCount').text(completedCount);
+        }
+
+        // ✅ NEW: Finish template function
+        let finishTemplateId = null;
+
+        window.finishTemplate = function(id, name) {
+            finishTemplateId = id;
+            $('#finishTemplateName').text(name);
+            new bootstrap.Modal(document.getElementById('finishModal')).show();
+        };
+
+        // ✅ FIXED: Confirm finish with page reload for fresh data
+        $('#confirmFinishBtn').on('click', async function() {
+            if (!finishTemplateId) return;
+
+            try {
+                showSpinner();
+
+                const token = localStorage.getItem('jwtToken');
+                const response = await fetch(`/api/template/finish/${finishTemplateId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.StatusCode === 200) {
+                    // Hide modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('finishModal'));
+                    if (modal) {
+                        modal.hide();
+                    }
+                    
+                    // Hide spinner
+                    hideSpinner();
+
+                    // Show success message THEN reload
+                    if (typeof toastr !== 'undefined') {
+                        toastr.success('Template marked as completed and saved to employee documents');
+                        // Wait a moment for the toast to show, then reload
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 1000);
+                    } else {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success',
+                            text: 'Template marked as completed and saved to employee documents',
+                            timer: 2000,
+                            showConfirmButton: false,
+                            didClose: () => {
+                                // Reload page to get fresh data from database
+                                window.location.reload();
+                            }
+                        });
+                    }
+                } else {
+                    throw new Error(result.Message || 'Failed to mark template as completed');
+                }
+            } catch (error) {
+                console.error('Finish error:', error);
+                
+                // Hide spinner
+                hideSpinner();
+                
+                if (typeof toastr !== 'undefined') {
+                    toastr.error(error.message || 'Failed to mark template as completed');
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: error.message || 'Failed to mark template as completed'
+                    });
+                }
+            }
+
+            finishTemplateId = null;
+        });
+
+        // Initialize on page load
         $(document).ready(function() {
-            // Close dropdown when clicking outside
+            updateStatusCounts();
+            filterByStatus('Draft');
+
+            // Recipient dropdown toggle
             $(document).on('click', function(e) {
                 if (!$(e.target).closest('.recipient-avatars').length) {
                     $('.recipients-dropdown').hide();
                 }
             });
 
-            // Toggle dropdown on avatar click
             $(document).on('click', '.recipient-avatars', function(e) {
                 e.stopPropagation();
                 var $dropdown = $(this).find('.recipients-dropdown');
-
-                // Hide all other dropdowns
                 $('.recipients-dropdown').not($dropdown).hide();
-
-                // Toggle current dropdown
                 $dropdown.toggle();
             });
 
-            // Prevent dropdown from closing when clicking inside it
             $(document).on('click', '.recipients-dropdown', function(e) {
                 e.stopPropagation();
             });
         });
     </script>
+}
 }

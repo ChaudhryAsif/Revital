@@ -9,9 +9,10 @@
         public DateTime? ModifiedDate { get; set; }
         public bool IsPublished { get; set; }
         public int PageCount { get; set; }
-
-        // ✅ NEW: Add flag to show if template has any signatures
         public bool HasSignatures { get; set; }
+        public string Status { get; set; } // Template status
+        public DateTime? CompletedDate { get; set; } // Completion date
+
 
         // Recipient information
         public List<RecipientSummary> Recipients { get; set; } = new List<RecipientSummary>();
